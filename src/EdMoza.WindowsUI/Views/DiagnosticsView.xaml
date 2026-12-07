@@ -1,0 +1,80 @@
+<UserControl x:Class="EdMoza.WindowsUI.Views.DiagnosticsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="600" d:DesignWidth="900">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <GroupBox Grid.Row="0" Header="Diagnostics Controls" Padding="5">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton Content="Replay Mode" GroupName="Mode" IsChecked="True" Margin="0,0,10,0"/>
+                <RadioButton Content="Live Mode" GroupName="Mode" Margin="0,0,10,0"/>
+                <Button Content="Load Scenario" Width="100" Height="25" Click="LoadScenario_Click"/>
+                <Button Content="Run Test" Width="80" Height="25" Click="RunTest_Click"/>
+                <CheckBox Content="Hardware-Enabled" IsChecked="False" Margin="10,0,0,0"/>
+            </StackPanel>
+        </GroupBox>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1*"/>
+                <ColumnDefinition Width="1*"/>
+            </Grid.ColumnDefinitions>
+            
+            <GroupBox Grid.Column="0" Header="Signal Monitor" Padding="5">
+                <ScrollViewer>
+                    <DataGrid AutoGenerateColumns="False" CanUserAddRows="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Timestamp" Binding="{Binding Timestamp}" Width="100"/>
+                            <DataGridTextColumn Header="Effect Type" Binding="{Binding EffectType}" Width="120"/>
+                            <DataGridTextColumn Header="Magnitude" Binding="{Binding Magnitude}" Width="80"/>
+                            <DataGridTextColumn Header="Duration (ms)" Binding="{Binding Duration}" Width="100"/>
+                            <DataGridTextColumn Header="Axis" Binding="{Binding Axis}" Width="60"/>
+                            <DataGridTextColumn Header="Effect Block" Binding="{Binding EffectBlock}" Width="80"/>
+                            <DataGridTextColumn Header="FFB Cmd ID" Binding="{Binding FfbCmdId}" Width="80"/>
+                            <DataGridTextColumn Header="Source Cause" Binding="{Binding SourceCause}" Width="150"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </ScrollViewer>
+            </GroupBox>
+
+            <GroupBox Grid.Column="1" Header="Cause → Effect" Padding="5">
+                <ScrollViewer>
+                    <DataGrid AutoGenerateColumns="False" CanUserAddRows="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Journal Event" Binding="{Binding JournalEvent}" Width="150"/>
+                            <DataGridTextColumn Header="State Flag" Binding="{Binding StateFlag}" Width="120"/>
+                            <DataGridTextColumn Header="Mapped Effect" Binding="{Binding MappedEffect}" Width="120"/>
+                            <DataGridTextColumn Header="Duration (ms)" Binding="{Binding Duration}" Width="100"/>
+                            <DataGridTextColumn Header="Wait For Release" Binding="{Binding WaitForRelease}" Width="120"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </ScrollViewer>
+            </GroupBox>
+        </Grid>
+
+        <GroupBox Grid.Row="2" Header="Latency Statistics" Padding="5">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                
+                <TextBlock Grid.Column="0" Text="NFR-1 Target: ≤50ms (best)" Foreground="Green" FontWeight="Bold" Margin="10"/>
+                <TextBlock Grid.Column="1" Text="NFR-1 Target: ≤100ms (acceptable)" Foreground="Orange" Margin="10"/>
+                <TextBlock Grid.Column="2" Text="Current P50: " FontWeight="Bold" Margin="10"/>
+                <TextBlock Grid.Column="3" Text="Current P95: " FontWeight="Bold" Margin="10"/>
+                <TextBlock Grid.Column="4" Text="Current Mean: " FontWeight="Bold" Margin="10"/>
+            </Grid>
+        </GroupBox>
+    </Grid>
+</UserControl>

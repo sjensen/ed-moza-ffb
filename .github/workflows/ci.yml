@@ -1,0 +1,59 @@
+name: CI
+
+# Automatic, non-bypassable build + full test gate.
+#   - Every pull_request to develop must stay green (block merge-on-red).
+#   - Every push to develop/main is also verified (integration branch stays green).
+# The src/EdMozaHarness.sln delegates ALL test projects (Harness.Tests,
+# Memory.Tests, AvaloniaUI.Tests), so a single `dotnet test` on the solution
+# enumerates every test project; any build or test failure fails the job and
+# blocks the merge.
+on:
+  pull_request:
+    branches: [ develop ]
+  push:
+    branches: [ develop, main ]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: build + test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows is the primary SDK/Harness target (P/Invoke onto MOZA_SDK.dll).
+        # Per the repo convention "Linux build MUST pass", ubuntu-latest is kept
+        # in the matrix and verified: build is 0-warn/0-err and all 120 tests
+        # pass on Linux as well as Windows. Both must stay green.
+        os: [ ubuntu-latest, windows-latest ]
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      DOTNET_NOLOGO: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore src/EdMozaHarness.sln
+
+      - name: Build (warnings are errors)
+        # Policy (documented, not a silent default): the codebase builds 0-warn/0-err,
+        # so warnings fail the build for every project in the solution. A new warning
+        # now blocks the merge instead of slipping through.
+        run: dotnet build src/EdMozaHarness.sln -c Release --no-restore -warnaserror
+
+      - name: Test (all test projects)
+        # Fails the job on ANY test failure. The solution already builds the test
+        # projects; --no-build keeps the test run pinned to the warn-as-error build.
+        run: dotnet test src/EdMozaHarness.sln -c Release --no-build --no-restore

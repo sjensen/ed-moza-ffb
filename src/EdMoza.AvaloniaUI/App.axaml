@@ -1,0 +1,25 @@
+<Application xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="EdMoza.AvaloniaUI.App"
+        RequestedThemeVariant="Dark">
+    <Application.Styles>
+        <FluentTheme/>
+
+        <!-- Elite-Dangerous HUD theme palette (wt/t_edtheme-20261027, gold-on-navy):
+             shadows the FluentTheme Dark palette with navy surfaces + star-gold
+             accent + grey regular foreground. Red error brushes stay as-is. -->
+        <StyleInclude Source="avares://EdMoza.AvaloniaUI/Theme.axaml"/>
+
+        <!-- App-level theme defaults: the navy canvas and grey regular text are
+             inherited down the tree from each Window, and bold/emphasis text is the
+             star-gold accent. Interactive controls keep their FluentTheme Dark
+             surfaces (readable); only text is re-themed here. -->
+        <Style Selector="Window">
+            <Setter Property="Background" Value="#0A0E22"/>
+            <Setter Property="Foreground" Value="#C8C8C8"/>
+        </Style>
+        <Style Selector="TextBlock[FontWeight=Bold]">
+            <Setter Property="Foreground" Value="#D9B462"/>
+        </Style>
+    </Application.Styles>
+</Application>

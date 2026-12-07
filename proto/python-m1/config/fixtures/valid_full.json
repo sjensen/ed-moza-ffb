@@ -1,0 +1,16 @@
+{
+  "gain": 0.7,
+  "telemetry_dir": "C:\\Users\\you\\fixtures\\ed-telemetry",
+  "effects": {
+    "FSDJump": {
+      "type": "sine",
+      "magnitude": 0.4,
+      "duration_ms": 500,
+      "axis": "xy",
+      "envelope": { "attack_ms": 30, "fade_ms": 80 }
+    },
+    "DockingGranted": {
+      "enabled": false
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{"timestamp":"2026-09-22T10:00:00Z","event":"Fileheader","part":1}
+{"timestamp":"2026-09-22T10:00:05Z","event":"StartJump","JumpType":"Supercruise"}
+{"timestamp":"2026-09-22T10:00:15Z","event":"FSDJump","StarSystem":"Shinrarta Dezhra"}
+{"timestamp":"2026-09-22T10:00:45Z","event":"UnderAttack","Target":"You"}
+{"timestamp":"2026-09-22T10:01:10Z","event":"HullDamage","Health":0.95}
+{"timestamp":"2026-09-22T10:01:20Z","event":"Docked","StationName":"Jameson Memorial"}

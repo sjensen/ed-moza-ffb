@@ -1,0 +1,5 @@
+gain: 0.66
+telemetry_dir: /tmp/telem
+effects:
+  HullDamage:
+    magnitude: 0.8

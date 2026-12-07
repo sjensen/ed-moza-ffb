@@ -1,0 +1,266 @@
+ED-MOZA FFB -- RELEASE NOTES -- v1.1.0
+=====================================
+
+WHAT'S NEW IN v1.1.0
+--------------------
+ADAPTER TRACE TOGGLE (Configure > Logging)
+  New checkbox: "Trace every FFB command to adapter-trace.log".
+  Lets you audit an actual flight session at the wire level -- every command the
+  bridge sends, with its magnitude and direction, recorded per command.
+  * OFF by default. The quiet log stays quiet; nothing changes for normal flights.
+  * FAIL lines are still written unconditionally, as before.
+  * Use only for audit sessions: adapter-trace.log has no rotation and grows fast.
+  * Exposed in the GUI for the first time; previously CLI-only (--trace-successes).
+
+TEST + CI HARDENING
+  * Windows CI flake fixed: the LiveBridge fresh-history shutdown tests shared a
+    List<Signal> with a background tailer and could throw "Collection was modified"
+    on the windows-latest runner. Now a ConcurrentQueue. Suite is stable on both legs.
+  * New REAL-clock regression coverage for the hyperspace path: FSD charge release at
+    FSDJump (including the overlap-suppressed arrival case) and tunnel-sway engage/
+    defer. Three tests on the production-default engine -- real UtcNow, real timer,
+    no fake-clock seam. These guard behavior already fixed in v1.0; they exist so a
+    regression fails loudly instead of silently.
+
+NOTE: no FFB voice, magnitude, period, or direction changed in this release. The
+tuning you fly is byte-for-byte what v1.0 shipped.
+
+ED-MOZA FFB -- RELEASE NOTES -- v3.6
+====================================
+
+Branch   : build/v3.6-fsd-kick-delay
+Commit   : 415ca86
+Date     : 2026-10-17 (EDT)
+
+WHAT'S NEW IN v3.6
+------------------
+FSD ENTRY/END KICKS WAIT 3 SECONDS (operator: 'the hyperspace and FSD bump occur
+too early. they need to wait 3 sec then fire.')
+  The hyperspace-ENTRY jolt and the FSDJump end-kick ('FSD bump') no longer slam the
+  base the instant their journal event is seen. Each is DEFERRED EffectTuning.FsdKickDelayMs
+  (3000ms) after the event, then the same register/send/start lands unmodified.
+  * NEW guarded StartDelayMs seam on EffectSpec (default 0 = byte-for-byte unchanged for
+    every other voice). FireOneShot routes a StartDelayMs>0 spec through a background
+    cadence timer that mirrors the scoop-timeline pattern (same lock/timer/landfall
+    discipline; a re-fire cancels a pending delayed fire; the base block is allocated at
+    LANDFALL, not schedule time).
+  * ONLY the two entry/end kicks carry the delay: HyperspaceEntryRecipe()
+    (StartJump hyperspace lead-in jolt) and the FSDJump end-kick. The FSD-charge buzz,
+    the space-turbulence sway, supercruise entry/exit kicks, gear/hardpoints/cargo
+    scoop, combat, docking, overheat -- ALL other voices fire immediately as before.
+  * Delay is read from an EffectTuning const (FsdKickDelayMs) for a one-line later tune;
+    no GUI knob required.
+
+FSD THRUST SCALE GUI KNOB (operator: 'I also want the thrust vector GAIN for FSD
+exposed in the UI. I believe we reduced it. This should be configurable.')
+  The FSD/supercruise thrust-vector gain is now a drag-able 'FSD Thrust Scale' knob in
+  Configure > Thrust Vectors (0..2, increment 0.05), next to the SRV Surge/Sway knobs.
+  * Shown == run == tuned: the knob writes MemoryForceConfig.FsdThrustScale
+    (json fsdThrustScale, default 0.6) -> ConfigMapper (clamped [0,2]) ->
+    MotionTranslationConfig.FsdThrustScale -> MemoryBridge's in-system Supercruise
+    surge->Y gain. A cold/fresh config resolves the same 0.6 as
+    EffectTuning.SupercruiseThrustScale; a persisted older value round-trips.
+  * Couples ONLY to the in-system Supercruise surge pull: Hyperspace FSDJump and
+    NormalSpace stay full; SRV surge, X/sway and every one-shot voice are untouched.
+
+TEST CONFIRMATION (2026-10-17)
+-----------------------------
+  EdMoza.Harness.Tests : 492 passed / 0 failed
+      incl. NEW FsdKickStartDelayTests (default-sync, no-emit-at-t0 + landfall after
+      delay, landfall clock, recipe resolution, re-fire cancel, Reset cancel, only-2-
+      voices-deferred) + NEW FSD/supercruise thrust-scale wiring tests in MemoryWireTests.
+  EdMoza.Sdk.Tests     : 80 passed / 0 failed
+  EdMoza.Memory.Tests  : 200 passed / 0 failed
+  EdMoza.AvaloniaUI    : 246 passed; the 8 pre-existing MozaEventSuppression failures
+      are unchanged and unrelated. (LiveValuesRestartRepro is a known timing-flaky test,
+      passes in isolation.) incl. NEW FSD Thrust Scale round-trip / default / clamp /
+      decoupling tests.
+
+HARD RULE COMPLIANCE: no CJK characters emitted in any artifact of this release.
+
+ED-MOZA FFB -- RELEASE NOTES -- v3.5
+====================================
+
+Branch   : build/v3.5-ed-detect
+Commit   : 8aee77c
+Date     : 2026-10-17 (EDT)
+
+WHAT'S NEW IN v3.5
+------------------
+ED AUTO-DETECT + AUTO-CONNECT -- no more hunting for the Start button
+  After the GUI launches it now polls "is Elite Dangerous running AND is a live
+  journal present?" on a ~2.5s background cadence. Until ED + journal are both
+  present the status reads RED 'not connected -- waiting for Elite Dangerous'.
+  The instant both appear, the engine auto-starts (the identical Start a manual
+  click does: attach the FFB write path + start the live harness) and the status
+  flips GREEN 'connected -- engine started'. A manual Stop LATCHES auto-connect
+  off (the supervisor keeps showing the readout but will not restart) until you
+  click Start again or relaunch.
+
+  * NEW colored status indicator in the toolbar: RED (waiting / latched stopped),
+    AMBER (detected but connecting / write path pending), GREEN (engine + FFB
+    write path live), plus a human readout beside the dot. Manual Start/Stop
+    buttons are untouched.
+  * NEW EdDetector (src/EdMoza.Harness/LiveConnect) -- headless, stateless,
+    never-throwing predicates reusing the existing seams (ProcessMemory.ResolvePid
+    for the process half, LiveBridge.ResolveTelemetryDir then newest non-empty
+    Journal*.log for the journal half).
+  * Connected is DERIVED from real engine state (IsRunning && FfbWritePathActive),
+    never a drifting bool; double-tick on a connected engine is a no-op.
+
+  Verified tests: Harness 481 / Sdk 80 / Memory 200 / AvaloniaUI 242 (incl. new
+  EdDetectorTests + AutoConnectSupervisorTests). The 8 pre-existing
+  MozaEventSuppression failures are unchanged and unrelated. MOZA_SDK.dll
+  byte-identical to v3.4.3 live (9ea187a8, 14,552,576 bytes) in BOTH gui/ and
+  cli/; cli/ ships EdMoza.Sdk.exe + .dll + deps.json + runtimeconfig.json +
+  MOZA_SDK.dll.
+
+ED-MOZA FFB -- RELEASE NOTES -- v3.4
+====================================
+
+Branch   : build/v3.4-srv-surge-scale
+Commit   : 8b61a86
+Date     : 2026-10-17 (EDT)
+
+WHAT'S NEW IN v3.4
+------------------
+SRV SURGE SCALE -- GUI "SRV Surge Scale" knob (parser, 2026-10-17, operator)
+  A new SRV-ONLY dampener on the surge->Y stick-force path in the SRV. Raw
+  surge in the SRV reads 11+ on hard maneuvers and the old Y mapping
+  (|surge| x 0.7) slammed the 0.85 ceiling. This release adds a tunable scale
+  so the operator can bring SRV surge back under the ceiling without a rebuild.
+
+  * Authoritative source = the GUI Thrust Vectors "SRV Surge Scale" knob,
+    bound to Config.MemoryForces.srvSurgeScale. DEFAULT 1.0 = v3.3 feel / no
+    change. A fresh or lifted config with NO srvSurgeScale key falls back to
+    1.0, so behaviour is byte-identical to v3.3 until the knob is moved.
+  * STRICTLY a Y/surge dampener: the scale multiplies ONLY the surge->Y gain
+    (RegimeScopedSurgeGain, which feeds yTarget alone at the translator's
+    surge->pitch mapping). X/sway stays at SwayGain; Ship and supercruise are
+    untouched. Verified by tests (surge gain feeds yTarget only, sway uses
+    SwayGain) and enforced by gating on sample.Mode == VehicleMode.Srv.
+  * Applied independent of the flight-regime/game-state gate: the SRV branch
+    sits ahead of the _gameState early-return so SRV damping always applies
+    for SRV samples.
+  * Live tuning: cli/EdMoza.Sdk.exe ffb-save --srv-thrust <scale> [--path config.json]
+    writes the SAME config.json field. The GUI config is authoritative on load;
+    the CLI is a secondary convenience writer. Whichever the operator uses, the
+    engine runs the value on the next start. No rebuild to retune.
+
+  (Operator tuning note: start around 0.25 to comfortably pull SRV surge from
+   11+ under the 0.85 ceiling, then live-tune via the knob / --srv-thrust.)
+
+(code delta on top of v3.3: added srvSurgeScale to MemoryForceConfig (JSON key
+"exponent"/gMax/surgeGain/swayGain all preserved), ConfigMapper maps it into
+MotionTranslationConfig.SrvSurgeScale (NEW, default 1.0), MemoryBridge
+RegimeScopedSurgeGain now takes the MemorySample and multiplies by SrvSurgeScale
+when Mode == VehicleMode.Srv, ConfigureView adds the SRV Surge Scale NumericUpDown
+(0..2.0, step 0.05), and Program.cs ffb-save gains --srv-thrust. All confined to
+surge->Y; X/sway and Ship/supercruise paths are untouched.)
+
+TEST CONFIRMATION (2026-10-17)
+-----------------------------
+  EdMoza.Harness.Tests : 458 passed / 0 failed
+      incl. NEW: SRV surge scale applies to VehicleMode.Srv Y gain but not Ship,
+      leaves X/sway untouched, default 1.0 is a no-change, JSON + mapper round-trip.
+  EdMoza.Sdk.Tests     :  80 passed / 0 failed
+  EdMoza.Memory.Tests  : 200 passed / 0 failed
+
+  (Known pre-existing failure set -- EdMoza.AvaloniaUI MozaEventSuppression (8) --
+  is NOT part of this v3.4 change and is not chased; verified identical on the
+  pristine v3.3 base. Two unrelated timing-flaky live/restart tests may blink on
+  the full AvaloniaUI run but pass in isolation.)
+
+HARD RULE COMPLIANCE: no CJK characters emitted in any artifact of this release.
+ED-MOZA FFB -- RELEASE NOTES -- v3.4.1
+======================================
+
+Branch   : build/v3.4.1-srv-mode-seed
+Commit   : 51c45b1 (on base 8b61a86 / v3.4)
+Date     : 2026-10-17 (EDT)
+
+WHAT'S NEW IN v3.4.1
+--------------------
+1) FRESH-START SRV MODE SEED (bug fix, operator 2026-10-17, reproduced live)
+   If the engine STARTS while the player is already in the SRV, the
+   VehicleModeTracker stayed Ship for the whole session -- killing the v3.4 SRV
+   surge scale (gated on sample.Mode == VehicleMode.Srv) and the memory-reader
+   chain selection. Root cause: on a FRESH Start (no resume watermark) the
+   tailer opens at the LIVE END of the newest journal and never re-drains
+   pre-bridge history (the boot-stick-jump protection), but the state-tracker
+   seed only ran on the resume-watermark path -- so a LaunchSRV that happened
+   BEFORE the engine launched was never folded into VehicleModeTracker.
+   FIX: SeedStateFromJournalHistory now seeds on a FRESH start too, using the
+   live-end byte position of the newest journal as the seed boundary (the exact
+   history the tailer will not re-read). It folds the same event names through
+   the trackers' OWN HandleEvent (journal-driven, never telemetry-inferred) and
+   is STATE-ONLY -- never fires FFB, so the boot stick-jump protection for
+   effect fire stays intact. Mode is now correct from the very first frame.
+
+2) SRV SWAY SCALE (X) knob (operator 2026-10-17) -- lateral mirror of v3.4's
+   "SRV Surge Scale". GUI Thrust Vectors gains "SRV Sway Scale (X)"
+   (Config.MemoryForces.srvSwayScale), the sway->X counterpart. It multiplies
+   the sway->X gain ONLY when the harness sees a VehicleMode.Srv sample;
+   Y/surge stays at SurgeGain, Ship + supercruise untouched. DEFAULT 1.0 =
+   current feel / no change. Tuning live: GUI knob, or
+   cli/EdMoza.Sdk.exe ffb-save --srv-sway <scale> [--path config.json].
+
+TEST CONFIRMATION (2026-10-17)
+-----------------------------
+  EdMoza.Harness.Tests : 465 passed / 0 failed
+      incl. NEW: fresh-start seeds SRV mode + OnPlanet atmosphere; seed is
+      state-only (no FFB); SRV sway scale applies to Srv X but not Ship, leaves
+      Y/surge untouched, default 1.0 no-change, per-axis independence.
+  EdMoza.Sdk.Tests     :  80 passed / 0 failed
+  EdMoza.Memory.Tests  : 200 passed / 0 failed
+  EdMoza.AvaloniaUI    : 233 passed; the 8 pre-existing MozaEventSuppression
+      failures are unchanged and unrelated (verified identical on pristine v3.4).
+
+HARD RULE COMPLIANCE: no CJK characters emitted in any artifact of this release.
+ED-MOZA FFB -- RELEASE NOTES -- v3.4.3
+======================================
+
+Branch   : build/v3.4.3-cargo-collect
+Commit   : a66b1d9 (on base 75e5f06 / v3.4.2)
+Date     : 2026-10-17 (EDT)
+
+WHAT'S NEW IN v3.4.3
+--------------------
+CARGO-COLLECT FFB VOICE (operator-tuned live 2026-10-17, FINAL)
+  A NEW voice fires on the MaterialCollected journal event (ED emits it on
+  EVERY cargo canister / material scoop pickup). Prior builds had NO voice for
+  it, so scooping gave the operator the scoop-deploy click but no collection
+  feel. The approved gesture is a 4-phase multi-phase timeline played as ONE
+  contiguous gesture on ONE block:
+    phase1 square   0.25 /   60ms   THUNK            (dirY 18000 BACK)
+    phase2 constant 0.00 /  500ms   PAUSE            (silent gap)
+    phase3 triangle 0.08 / 2400ms @30ms (~33Hz) MOVE  (dirY 0 FORWARD)
+    phase4 square   0.18 /   40ms   END CLICK
+    TOTAL = 3.0s (3000ms). Each phase carries its OWN DirectionY, mirroring the
+    operator-approved feel (thunk pulls BACK, long hydraulic move pushes FORWARD).
+
+  * Wired as a JOURNAL event via EffectMap.ForJournalEvent("MaterialCollected"),
+    deliberately NOT in ShipClassJournalEvents -- collection fires for ANY
+    vehicle scooping (ship OR SRV), and not in any MOZA-overlap suppression set.
+  * EffectTuning.MaterialCollectedPhases() / MaterialCollectedSpec() follow the
+    fighter/scoop multi-phase machinery (ONE block timeline, never per-phase
+    opens). Overlay-editable post-deploy via
+    cli/EdMoza.Sdk.exe ffb-save --seq MaterialCollected <phases>.
+  * t_sotgap: a stale single-phase recorded overlay cannot clobber the compiled
+    multi-phase default (like the other multi-phase voices).
+  * t_henopause: the GUI default catalog carries an ENABLED MaterialCollected
+    row seeded from the authoritative phase-1 values, so a fresh/stale config
+    never leaves the voice off; RecipeVersion 3 -> 4.
+
+TEST CONFIRMATION (2026-10-17)
+-----------------------------
+  EdMoza.Harness.Tests : 470 passed / 0 failed
+      incl. NEW MaterialCollectedVoiceTests: exact 4-phase timeline + per-phase
+      directions + 3.0s total, real-timer one-block playback, stale-overlay /
+      stale-config-override non-clobber, and SRV-mode firing.
+  EdMoza.Sdk.Tests     :  80 passed / 0 failed
+  EdMoza.AvaloniaUI    : 234 passed; the 8 pre-existing MozaEventSuppression
+      failures are unchanged and unrelated. (LiveValuesRestartRepro is a known
+      timing-flaky test, passes in isolation.)
+
+HARD RULE COMPLIANCE: no CJK characters emitted in any artifact of this release.

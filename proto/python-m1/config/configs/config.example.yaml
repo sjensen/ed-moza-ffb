@@ -1,0 +1,63 @@
+# ED-MOZA Bridge — human-editable configuration example (YAML)
+# =============================================================
+# SAVE AS:  edmoza.yaml   (next to the bridge executable)
+# Copy the shipped default (configs/edmoza.default.json) to edmoza.yaml and
+# edit what you want. Every field is optional; anything you leave out falls
+# back to a safe default (FR-40). Magnitudes are NORMALIZED 0.0..1.0 and are
+# mapped to the SDK's native 0..10000 range internally (FR-39).
+
+# ---------------------------------------------------------------------------
+# Top level
+# ---------------------------------------------------------------------------
+version: 1          # schema version (currently 1). Not meant to be changed.
+gain: 0.5           # MASTER gain, 0.0..1.0 — scales every effect magnitude (FR-36).
+telemetry_dir: ""   # OPTIONAL. Overrides the ED telemetry directory for testing
+                    #   (FR-8). Empty string "" = use the ED default:
+                    #   %USERPROFILE%\Saved Games\Frontier Developments\Elite Dangerous
+                    #   e.g.  telemetry_dir: C:\Users\you\fixtures\elite-dangerous
+
+# ---------------------------------------------------------------------------
+# Effects
+# ---------------------------------------------------------------------------
+# A map keyed by event/state identifier (named in the PRD 9.1 Flags and 9.2
+# journal events; the M1 journal parser and Status monitor emit these ids).
+effects:
+
+  FSDJump:                       # e.g. jump arrival pulse
+    enabled: true                # enable/disable this effect (FR-37)
+    type: sine                   # constant|ramp|square|sine|triangle|
+                                 #   sawtooth_up|sawtooth_down|spring|damper|
+                                 #   inertia|friction
+    magnitude: 0.40              # normalized 0.0..1.0 (after master gain)
+    duration_ms: 500             # effect length in ms; 0 = until released
+    axis: xy                     # which axes: x | y | xy
+    direction: 0                 # direction in degrees 0..359
+    period: 200                  # ms per cycle (periodic types)
+    envelope:                    # optional attack/fade ramp (MSDK Envelope)
+      attack_ms: 30              #   ramp-in time
+      fade_ms: 80                #   ramp-out time
+      attack_level: 0.0          #   normalized start level
+      fade_level: 0.0            #   normalized end level
+
+  HullDamage:                    # judder on taking hull damage
+    enabled: true
+    type: sine
+    magnitude: 0.45
+    duration_ms: 350
+    axis: xy
+    envelope:
+      attack_ms: 10
+      fade_ms: 60
+
+  Overheating:                   # continuous while the flag is ON (duration 0)
+    enabled: true
+    type: sine
+    magnitude: 0.30
+    duration_ms: 0               # 0 => runs until the OFF transition (FR-35)
+    axis: xy
+    period: 150
+
+  # Effects not listed use the safe first-run defaults. To disable an effect
+  # shipped by default, list it here with "enabled: false":
+  # DockingRequested:
+  #   enabled: false

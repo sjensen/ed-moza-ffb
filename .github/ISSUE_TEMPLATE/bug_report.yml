@@ -1,0 +1,102 @@
+name: Bug report
+description: File a bug against ED-MOZA FFB. Please fill in everything you can — the answers come from the app's Diagnostics pane.
+title: "[Bug] "
+labels: [bug, question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. This is a **public** repository — read
+        `docs/USER-MANUAL.md` section 10 (Reporting a problem) and **redact your Windows
+        username, commander name and journal paths** from any log before posting. Never paste
+        licence keys or anything from MOZA Cockpit.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From Diagnostics → VERSION.
+      placeholder: e.g. 1.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: build-id
+    attributes:
+      label: Build id / built
+      description: From Diagnostics → BUILD ID and BUILT.
+      placeholder: e.g. 271f4c3 · 2026-12-03
+    validations:
+      required: true
+
+  - type: dropdown
+    id: base-model
+    attributes:
+      label: Base model
+      description: Which MOZA flight base are you using?
+      options:
+        - AB6
+        - AB9
+        - AY90
+        - AY210
+        - other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: adapter-trace
+    attributes:
+      label: Adapter trace enabled?
+      description: Was the "Trace every FFB command to adapter-trace.log" checkbox on in Configure → Logging Settings? (A trace on/off changes the log we can read.)
+      options:
+        - "No"
+        - "Yes"
+      default: 0
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happens
+    attributes:
+      label: What happens
+      description: Describe the problem. For force issues, which effect (e.g. FSD charge, landing gear, hardpoints) and in what game state (supercruise, orbital cruise, docked)?
+      placeholder: "e.g. The hyperspace sway never fires, or the landing-gear buzz is far too strong."
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The exact sequence. A numbered list beats a paragraph.
+      placeholder: "1. Start MOZA Cockpit\n2. Start ED-MOZA FFB and press Start\n3. Launch ED and supercruise…"
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: Expected vs actual
+      description: What you expected to happen, and what actually happened.
+    validations:
+      required: true
+
+  - type: markdown
+    id: attach
+    attributes:
+      value: |
+        ### Attach these two files (they answer the questions faster than prose)
+        - Run Diagnostics → **Save Diagnostics** and attach the file it writes.
+        - Attach **`%LOCALAPPDATA%\EDMozaBridge\bridge.log`** (1 MB, 3 backups — the newest
+          content is in `bridge.log` itself).
+        - If your problem is **force-related** you answered "Yes" to *Adapter trace enabled*:
+          also attach **`%LOCALAPPDATA%\EDMozaBridge\adapter-trace.log`** (this file has **no
+          rotation**, so only attach it for a session you deliberately traced).
+        - **Redact your Windows username, commander name and journal paths from all files**
+          before posting.
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: Optional — e.g. did it ever work, or is it new after an update?

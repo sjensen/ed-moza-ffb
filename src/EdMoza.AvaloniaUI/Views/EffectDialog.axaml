@@ -1,0 +1,109 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:EdMoza.AvaloniaUI.Views"
+        x:Class="EdMoza.AvaloniaUI.Views.EffectDialog"
+        Title="Add Effect"
+        Width="440"
+        Height="600"
+        MinWidth="440"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        ShowInTaskbar="False">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16" Spacing="10">
+
+            <TextBlock Text="Add Effect"
+                       FontWeight="Bold" FontSize="18"/>
+            <TextBlock Text="Enter the ACTION (the journal/event name to fire on, e.g.\nSrvTurret:On, LaunchSRV, FSDJump) then set its type and parameters.\nThe Action must be unique — it cannot duplicate an existing row."
+                       TextWrapping="Wrap" Opacity="0.8"/>
+
+            <TextBlock Text="Action (journal/event name)"/>
+            <TextBox Text="{Binding Name, Mode=TwoWay}"
+                     Watermark="e.g. SrvTurret:On, LaunchSRV"/>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <CheckBox IsChecked="{Binding Enabled, Mode=TwoWay}"
+                          Content="Enabled"
+                          VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                <TextBlock Grid.Column="0" Grid.Row="0" Text="Effect Type"
+                           VerticalAlignment="Center"/>
+                <ComboBox Grid.Column="1" Grid.Row="0"
+                          ItemsSource="{x:Static local:ConfigureView.EffectTypeOptions}"
+                          SelectedItem="{Binding TypeName, Mode=TwoWay}"/>
+
+                <TextBlock Grid.Column="0" Grid.Row="1" Text="Magnitude (0-1)"
+                           VerticalAlignment="Center"/>
+                <NumericUpDown Grid.Column="1" Grid.Row="1"
+                               Minimum="0" Maximum="1" Increment="0.05"
+                               Value="{Binding Mag, Mode=TwoWay}"/>
+
+                <TextBlock Grid.Column="0" Grid.Row="2" Text="Duration (ms; 0 = continuous)"
+                           VerticalAlignment="Center"/>
+                <NumericUpDown Grid.Column="1" Grid.Row="2"
+                               Minimum="0" Maximum="65535" Increment="10"
+                               Value="{Binding DurationMs, Mode=TwoWay}"/>
+
+                <TextBlock Grid.Column="0" Grid.Row="3" Text="Axis"
+                           VerticalAlignment="Center"/>
+                <ComboBox Grid.Column="1" Grid.Row="3"
+                          ItemsSource="{x:Static local:ConfigureView.EffectAxisOptions}"
+                          SelectedItem="{Binding AxisName, Mode=TwoWay}"/>
+            </Grid>
+
+            <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto">
+                <TextBlock Grid.Column="0" Grid.Row="0" Text="Direction X (-100..100)"
+                           VerticalAlignment="Center"/>
+                <NumericUpDown Grid.Column="1" Grid.Row="0"
+                               Minimum="-100" Maximum="100" Increment="1"
+                               Value="{Binding DirectionX, Mode=TwoWay}"/>
+
+                <TextBlock Grid.Column="0" Grid.Row="1" Text="Direction Y (-100..100)"
+                           VerticalAlignment="Center"/>
+                <NumericUpDown Grid.Column="1" Grid.Row="1"
+                               Minimum="-100" Maximum="100" Increment="1"
+                               Value="{Binding DirectionY, Mode=TwoWay}"/>
+            </Grid>
+
+            <TextBlock Text="Envelope" FontWeight="Bold" Margin="0,8,0,0"/>
+
+            <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                <TextBlock Grid.Column="0" Grid.Row="0" Text="Attack Level (0-1)"
+                           VerticalAlignment="Center"/>
+                <NumericUpDown Grid.Column="1" Grid.Row="0"
+                               Minimum="0" Maximum="1" Increment="0.05"
+                               Value="{Binding AttackLevel, Mode=TwoWay}"/>
+
+                <TextBlock Grid.Column="0" Grid.Row="1" Text="Fade Level (0-1)"
+                           VerticalAlignment="Center"/>
+                <NumericUpDown Grid.Column="1" Grid.Row="1"
+                               Minimum="0" Maximum="1" Increment="0.05"
+                               Value="{Binding FadeLevel, Mode=TwoWay}"/>
+
+                <TextBlock Grid.Column="0" Grid.Row="2" Text="Attack (ms)"
+                           VerticalAlignment="Center"/>
+                <NumericUpDown Grid.Column="1" Grid.Row="2"
+                               Minimum="0" Maximum="65535" Increment="10"
+                               Value="{Binding AttackMs, Mode=TwoWay}"/>
+
+                <TextBlock Grid.Column="0" Grid.Row="3" Text="Fade (ms)"
+                           VerticalAlignment="Center"/>
+                <NumericUpDown Grid.Column="1" Grid.Row="3"
+                               Minimum="0" Maximum="65535" Increment="10"
+                               Value="{Binding FadeMs, Mode=TwoWay}"/>
+            </Grid>
+
+            <TextBlock Name="ErrorText" Text="{Binding DialogError}" Foreground="Red"
+                       TextWrapping="Wrap" IsVisible="False"/>
+
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Content="Cancel" Click="OnCancel"/>
+                <Button Content="Add Effect" Click="OnAdd" IsDefault="True"/>
+            </StackPanel>
+
+        </StackPanel>
+    </ScrollViewer>
+</Window>

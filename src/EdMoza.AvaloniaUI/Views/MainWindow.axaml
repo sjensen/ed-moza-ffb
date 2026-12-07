@@ -1,0 +1,107 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:viewmodels="using:EdMoza.AvaloniaUI.ViewModels"
+        xmlns:local="using:EdMoza.AvaloniaUI.Views"
+        x:Class="EdMoza.AvaloniaUI.Views.MainWindow"
+        Title="ED-MOZA Bridge — Config &amp; Diagnostics"
+        Width="1200" Height="800"
+        MinWidth="800" MinHeight="600">
+
+  <Design.DataContext>
+    <viewmodels:MainViewModel/>
+  </Design.DataContext>
+
+  <Grid RowDefinitions="Auto,*,Auto">
+    <StackPanel Grid.Row="0" Orientation="Horizontal" Background="#0D1126" Spacing="4">
+      <Button Name="StartButton" Content="Start" Click="StartButton_Click"/>
+      <Button Name="StopButton" Content="Stop" Click="StopButton_Click"/>
+      <Rectangle Width="1" Height="28" Fill="#808080" VerticalAlignment="Center" Margin="4,0"/>
+      <Button Name="SaveButton" Content="Save" Click="SaveButton_Click"/>
+      <Button Name="LoadButton" Content="Load" Click="LoadButton_Click"/>
+      <Button Name="ResetButton" Content="Reset" Click="ResetButton_Click"/>
+      <Button Name="ExportButton" Content="Export" Click="ExportButton_Click"/>
+      <Button Name="ImportButton" Content="Import" Click="ImportButton_Click"/>
+
+      <!-- v3.5 ED CONNECT STATUS indicator: colored dot (RED = waiting for Elite
+           Dangerous / latched stopped, AMBER = detected but connecting, GREEN =
+           engine + FFB write path live) plus the human readout, bound to the
+           auto-connect supervisor. Manual Start/Stop buttons above stay as-is. -->
+      <Rectangle Width="1" Height="28" Fill="#808080" VerticalAlignment="Center" Margin="8,0,4,0"/>
+      <Grid Width="16" Height="16" VerticalAlignment="Center">
+        <Ellipse Fill="#C62828" IsVisible="{Binding IsDisconnected}"/>
+        <Ellipse Fill="#C8920B" IsVisible="{Binding IsDetecting}"/>
+        <Ellipse Fill="#1E8E4E" IsVisible="{Binding IsConnected}"/>
+      </Grid>
+      <TextBlock Text="{Binding ConnectionStatusText}" VerticalAlignment="Center" Margin="6,0,16,0"
+                 ToolTip.Tip="{Binding ConnectionState}"/>
+      <TextBlock Text="{Binding StatusBarText}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+    </StackPanel>
+
+    <TabControl Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+      <TabItem Header="Configure">
+        <!-- Always-visible loaded-config banner: states what config is active,
+             whether it is SAVED (persisted) vs has unsaved changes (dirty), and
+             whether it is APPLIED LIVE to a running engine. This is the
+             "applied (live)" vs "persisted (saved)" distinction — edits apply
+             immediately to the live state; Save is persistence only. -->
+        <!-- The banner (Auto row) stays pinned; the ConfigureView (star row) gets a
+             BOUNDED viewport so its root ScrollViewer can actually overflow and scroll.
+             Hosting it in a vertical StackPanel would measure it UNBOUNDED (per the
+             pitfall documented in DiagnosticsView.axaml) and wheel/swipe/pinch would
+             do nothing, leaving overflow content unreachable. -->
+        <Grid RowDefinitions="Auto,*">
+          <Border Grid.Row="0" Background="#141930" BorderBrush="#D9B462" BorderThickness="1"
+                  CornerRadius="4" Padding="8,5" Margin="8,4,8,2">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Config:" FontWeight="Bold"/>
+              <TextBlock Text="{Binding LoadedConfigName}" FontWeight="SemiBold"/>
+              <TextBlock Text="·" VerticalAlignment="Center"/>
+              <TextBlock Text="● saved" Foreground="#1E8E4E" IsVisible="{Binding IsClean}"/>
+              <TextBlock Text="● unsaved changes" Foreground="#C8920B" IsVisible="{Binding IsDirty}"/>
+              <TextBlock Text="·" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding LiveApplyState}"/>
+            </StackPanel>
+          </Border>
+          <ContentControl Grid.Row="1" Content="{Binding ConfigureView}"
+                          VerticalAlignment="Stretch" HorizontalAlignment="Stretch"/>
+        </Grid>
+      </TabItem>
+      <!-- t_5663d1d8: the voice + FFB config sections (Master Gain, MOZA ED Events,
+           Thrust Vectors, Configured Actions/voices/flags/events) moved out of the
+           Configure tab into their own tab, hosted with the same ConfigureViewModel
+           so every TwoWay binding stays live on the shared config. Hosted directly in
+           a ContentControl (like Diagnostics) so its root ScrollViewer gets a BOUNDED
+           viewport and the tall content actually overflows + scrolls (the t_aca9621f
+           pitfall: never host a root ScrollViewer inside a vertical StackPanel). -->
+      <TabItem Header="Voices &amp; FFB">
+        <ContentControl Content="{Binding VoicesFfbView}"
+                        VerticalAlignment="Stretch" HorizontalAlignment="Stretch"/>
+      </TabItem>
+      <TabItem Header="Diagnostics">
+        <ContentControl Content="{Binding DiagnosticsView}"/>
+      </TabItem>
+    </TabControl>
+
+    <!-- Whole error surface is gated by the single HasError state, so a clean
+         config shows NEITHER the thin red strip NOR the '!' text banner — no
+         phantom red bar at the bottom. -->
+    <Border Grid.Row="2" Height="4"
+            IsVisible="{Binding HasError}"
+            Background="Red"
+            VerticalAlignment="Top"/>
+
+    <!-- Validation Error Banner: only visible when there is an error message. -->
+    <Border Grid.Row="2" Height="30"
+            IsVisible="{Binding HasError}"
+            Background="Red"
+            Padding="16,0,16,0"
+            VerticalAlignment="Top">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock IsVisible="{Binding HasError}" Text="!" FontWeight="Bold" FontSize="16" Foreground="White"/>
+        <TextBlock Text="{Binding ErrorMessage}" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="White"/>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

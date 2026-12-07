@@ -1,0 +1,52 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EdMoza.Harness", "EdMoza.Harness\EdMoza.Harness.csproj", "{AA626816-FC0F-469E-A26A-8784BB43A11C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EdMoza.Harness.Tests", "EdMoza.Harness.Tests\EdMoza.Harness.Tests.csproj", "{B5575372-DA22-4A73-B570-BFDD42DA544D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EdMoza.Memory", "EdMoza.Memory\EdMoza.Memory.csproj", "{32A08B47-B6F8-4A0C-B84A-101E5DC37E6B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EdMoza.Memory.Tests", "EdMoza.Memory.Tests\EdMoza.Memory.Tests.csproj", "{DA0A7953-0017-4590-93A7-5016715B0BF6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EdMoza.AvaloniaUI", "EdMoza.AvaloniaUI\EdMoza.AvaloniaUI.csproj", "{41EFCD2A-A562-420A-8253-8D13ACA5910A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EdMoza.AvaloniaUI.Tests", "EdMoza.AvaloniaUI.Tests\EdMoza.AvaloniaUI.Tests.csproj", "{9FF1ADF6-4CDA-42B1-ABEF-2B8DF71A8148}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{AA626816-FC0F-469E-A26A-8784BB43A11C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AA626816-FC0F-469E-A26A-8784BB43A11C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AA626816-FC0F-469E-A26A-8784BB43A11C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AA626816-FC0F-469E-A26A-8784BB43A11C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B5575372-DA22-4A73-B570-BFDD42DA544D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B5575372-DA22-4A73-B570-BFDD42DA544D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B5575372-DA22-4A73-B570-BFDD42DA544D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B5575372-DA22-4A73-B570-BFDD42DA544D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{32A08B47-B6F8-4A0C-B84A-101E5DC37E6B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{32A08B47-B6F8-4A0C-B84A-101E5DC37E6B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{32A08B47-B6F8-4A0C-B84A-101E5DC37E6B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{32A08B47-B6F8-4A0C-B84A-101E5DC37E6B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DA0A7953-0017-4590-93A7-5016715B0BF6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DA0A7953-0017-4590-93A7-5016715B0BF6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DA0A7953-0017-4590-93A7-5016715B0BF6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DA0A7953-0017-4590-93A7-5016715B0BF6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{41EFCD2A-A562-420A-8253-8D13ACA5910A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{41EFCD2A-A562-420A-8253-8D13ACA5910A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{41EFCD2A-A562-420A-8253-8D13ACA5910A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{41EFCD2A-A562-420A-8253-8D13ACA5910A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9FF1ADF6-4CDA-42B1-ABEF-2B8DF71A8148}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9FF1ADF6-4CDA-42B1-ABEF-2B8DF71A8148}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9FF1ADF6-4CDA-42B1-ABEF-2B8DF71A8148}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9FF1ADF6-4CDA-42B1-ABEF-2B8DF71A8148}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,101 @@
+<UserControl x:Class="EdMoza.WindowsUI.Views.ConfigureView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="600" d:DesignWidth="900">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <GroupBox Grid.Row="0" Header="Global Settings" Padding="5">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="150"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="150"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                
+                <TextBlock Grid.Column="0" Text="Master Gain:" VerticalAlignment="Center" Margin="5"/>
+                <Slider Grid.Column="1" x:Name="MasterGainSlider" Minimum="0" Maximum="1" Value="{Binding Config.MasterGain}" TickFrequency="0.01" />
+                <TextBlock Grid.Column="2" Text="{Binding Config.MasterGain}" VerticalAlignment="Center" Margin="5" Width="50"/>
+            </Grid>
+        </GroupBox>
+
+        <ScrollViewer Grid.Row="1">
+            <DataGrid ItemsSource="{Binding EffectsList}" AutoGenerateColumns="False" CanUserAddRows="True">
+                <DataGrid.Columns>
+                    <DataGridCheckBoxColumn Header="Enabled" Binding="{Binding Enabled}" Width="50"/>
+                    <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="120"/>
+                    <DataGridComboBoxColumn Header="Type" 
+                                            x:Name="TypeComboBox"
+                                            ItemsSource="{Binding Path=DataContext.EffectTypeMap.Keys, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            SelectedItemBinding="{Binding Type}"
+                                            Width="100"/>
+                    <DataGridTemplateColumn Header="Magnitude" Width="100">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Slider Minimum="0" Maximum="1" Value="{Binding Mag}" TickFrequency="0.01" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Duration (ms)" Width="100">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <NumericUpDown Value="{Binding DurationMs}" Minimum="0" Maximum="65535"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGridTemplateColumn>
+                    <DataGridComboBoxColumn Header="Axis" 
+                                            ItemsSource="{Binding Path=DataContext.EffectTypeMap.Keys, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            SelectedItemBinding="{Binding Axis}"
+                                            Width="80"/>
+                    <DataGridTemplateColumn Header="Direction [X, Y]" Width="120">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding Direction[0]}" TextAlignment="Right"/>
+                                    <TextBox Grid.Column="1" Text="{Binding Direction[1]}" TextAlignment="Right"/>
+                                </Grid>
+                            </DataTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Envelope" Width="120">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox Content="Enable Envelope" IsChecked="{Binding Envelope != null}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Actions" Width="80">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Content="Remove" Command="{Binding DataContext.RemoveEffect, RelativeSource={RelativeSource AncestorType=UserControl}}" 
+                                        CommandParameter="{Binding}" Margin="5"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="10">
+            <Button Content="Import Config" Width="120" Height="30" Margin="5" 
+                    Command="{Binding ImportConfig}" 
+                    CommandParameter="{Binding Path=ConfigFilePath, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+            <Button Content="Export Config" Width="120" Height="30" Margin="5" Click="ExportConfig_Click"/>
+            <Button Content="Save" Width="80" Height="30" Margin="5" IsDefault="True" Click="Save_Click"/>
+            <Button Content="Reset Defaults" Width="120" Height="30" Margin="5" Click="Reset_Click"/>
+            <Button Content="Add Effect" Width="100" Height="30" Margin="5" Click="AddEffect_Click"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

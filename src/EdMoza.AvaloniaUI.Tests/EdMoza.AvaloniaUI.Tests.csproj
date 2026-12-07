@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+    <!-- HEADLESS UI RENDER-AND-ASSERT (2026-09-25): real Avalonia views are mounted
+         offscreen (no display, no Windows) so "done" means rendered-verified.
+         Version MUST stay pinned to Avalonia 11.0.10 (matches the UI project). -->
+    <PackageReference Include="Avalonia.Headless.XUnit" Version="11.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EdMoza.AvaloniaUI\EdMoza.AvaloniaUI.csproj" />
+  </ItemGroup>
+
+</Project>

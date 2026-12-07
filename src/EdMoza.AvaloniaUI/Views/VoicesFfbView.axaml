@@ -1,0 +1,553 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EdMoza.AvaloniaUI.Views"
+             xmlns:vm="using:EdMoza.AvaloniaUI.ViewModels"
+             x:Class="EdMoza.AvaloniaUI.Views.VoicesFfbView">
+    <!-- Voices & FFB tab (t_5663d1d8): the voice + FFB config sections moved out of the
+         Configure tab into their own tab. The row templates are EXACTLY the per-row data
+         templates previously inlined in ConfigureView, so every TwoWay binding, the
+         enable-left CheckBox, and the enabled-greyed Opacity are preserved — they are just
+         shared (via x:Key) across the grouped subcategory ItemsControls below. The static
+         option lists / SuppressedTipConverter remain on ConfigureView (also referenced by
+         the EffectDialog), so the x:Static lookups below keep resolving. -->
+    <UserControl.Resources>
+        <!-- EVENTS: a Configured Actions row — every parameter one TwoWay column. -->
+        <DataTemplate x:Key="ActionRowTemplate" DataType="vm:EffectItemViewModel">
+            <Border BorderBrush="#22FFFFFF" BorderThickness="0,0,0,1" Padding="0,2"
+                    Opacity="{Binding RowOpacity}"
+                    ToolTip.Tip="{Binding IsSuppressed, Converter={x:Static local:ConfigureView.SuppressedTipConverter}}">
+                <Grid ColumnDefinitions="46,170,125,125,115,95,125,125,125,125,115,115,80,90,150">
+                    <TextBox Grid.Column="1" Text="{Binding Id, Mode=TwoWay}"
+                             VerticalAlignment="Center"
+                             Watermark="effect name"
+                             ToolTip.Tip="Logical effect name — edit to match a diagnostics signal, e.g. SrvTurret:On"/>
+                    <ComboBox Grid.Column="2" VerticalAlignment="Center"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding TypeChoices}"
+                              SelectedItem="{Binding TypeName, Mode=TwoWay}"
+                              ToolTip.Tip="Whether this action plays an SDK primitive (sine/ramp/…) or a whole named voice. Choose 'voice: &lt;id&gt;' to bind that voice to this journal event (same as the Voice column). In a voice row the numeric parameter cells edit a whole-voice override."/>
+                    <NumericUpDown Grid.Column="3" VerticalAlignment="Center"
+                                   Minimum="0" Maximum="1" Increment="0.05"
+                                   Value="{Binding Mag, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="4" VerticalAlignment="Center"
+                                   Minimum="0" Maximum="65535" Increment="10"
+                                   Value="{Binding DurationMs, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <ComboBox Grid.Column="5" VerticalAlignment="Center"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Static local:ConfigureView.EffectAxisOptions}"
+                              SelectedItem="{Binding AxisName, Mode=TwoWay}"
+                              ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="6" VerticalAlignment="Center"
+                                   Minimum="-100" Maximum="100" Increment="1"
+                                   Value="{Binding DirectionX, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="7" VerticalAlignment="Center"
+                                   Minimum="-100" Maximum="100" Increment="1"
+                                   Value="{Binding DirectionY, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="8" VerticalAlignment="Center"
+                                   Minimum="0" Maximum="1" Increment="0.05"
+                                   Value="{Binding AttackLevel, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="9" VerticalAlignment="Center"
+                                   Minimum="0" Maximum="1" Increment="0.05"
+                                   Value="{Binding FadeLevel, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="10" VerticalAlignment="Center"
+                                   Minimum="0" Maximum="65535" Increment="10"
+                                   Value="{Binding AttackMs, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="11" VerticalAlignment="Center"
+                                   Minimum="0" Maximum="65535" Increment="10"
+                                   Value="{Binding FadeMs, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <Button Grid.Column="12" Content="▶ Test" Click="TestAction" Tag="{Binding}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            ToolTip.Tip="Fire this row's CURRENT voice on the rig now — a bound voice plays the whole voice; a flat Type plays that exact effect"/>
+                    <Button Grid.Column="13" Content="Remove" VerticalAlignment="Center"
+                            Click="RemoveEffect" Tag="{Binding Effect}"/>
+                    <ComboBox Grid.Column="14" VerticalAlignment="Center"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding VoiceChoices}"
+                              SelectedItem="{Binding BoundVoice, Mode=TwoWay}"
+                              ToolTip.Tip="Named voice to play for this journal event instead of the flat effect above. '(none)' = no binding (use the flat effect). Applies with no rebuild — the engine reads the config binding live."/>
+                    <CheckBox Grid.Column="0" IsChecked="{Binding IsActiveChecked, Mode=TwoWay}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              ToolTip.Tip="Enabled"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- STATUS FLAGS: a flag-trigger row — same voice breadth as an action row
+             plus the edge selector, enable toggle leftmost (col 0). -->
+        <DataTemplate x:Key="FlagRowTemplate" DataType="vm:StatusFlagTriggerItemViewModel">
+            <Border BorderBrush="#22FFFFFF" BorderThickness="0,0,0,1" Padding="0,2"
+                    Opacity="{Binding RowOpacity}">
+                <Grid ColumnDefinitions="46,180,105,115,85,95,85,75,75,75,75,80,80,80,150">
+                    <TextBlock Grid.Column="1" Text="{Binding Flag}" VerticalAlignment="Center"/>
+                    <ComboBox Grid.Column="2" VerticalAlignment="Center"
+                              ItemsSource="{x:Static local:ConfigureView.FlagEdgeOptions}"
+                              SelectedItem="{Binding Edge, Mode=TwoWay}"/>
+                    <ComboBox Grid.Column="3" VerticalAlignment="Center"
+                              ItemsSource="{Binding TypeChoices}"
+                              SelectedItem="{Binding TypeName, Mode=TwoWay}"
+                              ToolTip.Tip="Whether this flag plays an SDK primitive (sine/ramp/…) or a whole named voice. Choose 'voice: &lt;id&gt;' to bind that voice to this flag transition (same as the Voice column). In a voice row the numeric parameter cells edit a whole-voice override."/>
+                    <NumericUpDown Grid.Column="4" VerticalAlignment="Center"
+                                   Minimum="0" Maximum="1" Increment="0.05"
+                                   Value="{Binding Mag, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="5" VerticalAlignment="Center"
+                                   Minimum="0" Maximum="65535" Increment="10"
+                                   Value="{Binding DurationMs, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <ComboBox Grid.Column="6" VerticalAlignment="Center"
+                              ItemsSource="{x:Static local:ConfigureView.EffectAxisOptions}"
+                              SelectedItem="{Binding AxisName, Mode=TwoWay}"
+                              ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="7" VerticalAlignment="Center"
+                                   Minimum="-100" Maximum="100" Increment="1"
+                                   Value="{Binding DirectionX, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="8" VerticalAlignment="Center"
+                                   Minimum="-100" Maximum="100" Increment="1"
+                                   Value="{Binding DirectionY, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="9" VerticalAlignment="Center"
+                                   Minimum="0" Maximum="1" Increment="0.05"
+                                   Value="{Binding AttackLevel, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="10" VerticalAlignment="Center"
+                                   Minimum="0" Maximum="1" Increment="0.05"
+                                   Value="{Binding FadeLevel, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="11" VerticalAlignment="Center"
+                                   Minimum="0" Maximum="65535" Increment="10"
+                                   Value="{Binding AttackMs, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <NumericUpDown Grid.Column="12" VerticalAlignment="Center"
+                                   Minimum="0" Maximum="65535" Increment="10"
+                                   Value="{Binding FadeMs, Mode=TwoWay}"
+                                   ToolTip.Tip="{Binding ParameterOverrideTip}"/>
+                    <CheckBox Grid.Column="0" IsChecked="{Binding IsActiveChecked, Mode=TwoWay}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Button Grid.Column="13" Content="▶ Test" Click="TestFlag" Tag="{Binding}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            ToolTip.Tip="Fire this flag's CURRENT voice on the rig now — a bound voice plays the whole voice; a flat Type plays that exact effect"/>
+                    <ComboBox Grid.Column="14" VerticalAlignment="Center"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding VoiceChoices}"
+                              SelectedItem="{Binding BoundVoice, Mode=TwoWay}"
+                              ToolTip.Tip="Named voice to play for this flag's transition(s) instead of the flat effect above. '(none)' = no binding (use the flat effect). A Set edge binds {Flag}:ON, a Cleared edge {Flag}:OFF, Both binds both. Applies with no rebuild."/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <!-- HorizontalScrollBarVisibility=Disabled constrains the page to the window width
+         so no child (e.g. a long-watermark TextBox) can stretch the layout past the
+         viewport — the page always fits, horizontal space is well-used. -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16,8,16,8">
+
+            <!-- Master Gain -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Master Gain" FontWeight="Bold"/>
+                    <TextBlock Text="Overall output gain (0.0 - 10.0)"/>
+                    <NumericUpDown Name="MasterGainNumeric" Minimum="0" Maximum="10" Increment="0.1"
+                                   Value="{Binding Config.MasterGain, Mode=TwoWay}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="-0.1" Click="AdjustMasterGainDown"/>
+                        <Button Content="+0.1" Click="AdjustMasterGainUp"/>
+                        <TextBlock Text="{Binding Config.MasterGain}" Margin="16,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+<!-- MOZA ED Events (t_c2893dab / per-event opt-in t_85278799): MOZA Cockpit
+                 fires all 8 predefined ED events natively, so our engine SKIPS every
+                 overlapping recipe by default (complementary coverage — each in-game
+                 moment is covered by exactly one side, no double FFB). Enabling a
+                 toggle TAKES that event OVER from MOZA: our engine now fires it, and
+                 the operator disables it in MOZA Cockpit. -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="MOZA ED Events" FontWeight="Bold"/>
+                    <TextBlock Text="MOZA Cockpit fires all 8 predefined ED events natively. By default our engine SUPPRESSES the overlapping recipes below (all toggles OFF, complementary coverage — each in-game moment is covered by exactly one side, no double FFB). Turning a toggle ON means our engine TAKES THAT EVENT OVER from MOZA: our engine fires it instead, and you must disable it in MOZA Cockpit. DANGER: do NOT leave MOZA Cockpit enabled AND this toggle ON for the same event — both would fire at once (double/runaway FFB). Default before starting a session: every toggle ON (takeover by default)." TextWrapping="Wrap"/>
+
+                    <TextBlock Text="MOZA ED Events — Take over from MOZA (ON by default = our engine takes it over and fires it, disable it in MOZA Cockpit; OFF = MOZA fires it natively and our overlapping recipe is suppressed)" FontWeight="Bold" Margin="0,4,0,0"/>
+                    <CheckBox Content="1. FSD Startup — take over from MOZA" IsChecked="{Binding MozaFsdStartup, Mode=TwoWay}"/>
+                    <CheckBox Content="2. Hyperspace Jump — take over from MOZA" IsChecked="{Binding MozaHyperspaceJump, Mode=TwoWay}"/>
+                    <CheckBox Content="3. FSD Shutdown — take over from MOZA" IsChecked="{Binding MozaFsdShutdown, Mode=TwoWay}"/>
+                    <CheckBox Content="4. Orbital Cruise — take over from MOZA" IsChecked="{Binding MozaOrbitalCruise, Mode=TwoWay}"/>
+                    <CheckBox Content="5. Ship Landing Gear Motion — take over from MOZA" IsChecked="{Binding MozaLandingGear, Mode=TwoWay}"/>
+                    <CheckBox Content="6. Overheat Warning — take over from MOZA" IsChecked="{Binding MozaOverheatWarning, Mode=TwoWay}"/>
+                    <CheckBox Content="7. System Shutdown — take over from MOZA" IsChecked="{Binding MozaSystemShutdown, Mode=TwoWay}"/>
+                    <CheckBox Content="8. Weapon Hardpoint Deployment — take over from MOZA" IsChecked="{Binding MozaWeaponHardpoint, Mode=TwoWay}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- t_thrustperaxis: the 360 surge+sway THRUST VOICE section (rebranded from
+                 the old "Memory Force", 2026-10-16 operator). Owns the force conditioning
+                 surface AND the thrust voice's per-axis enable switches + curve exponent,
+                 all serialized under thrustVectors and honored on the wire. -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Thrust Vectors" FontWeight="Bold"/>
+                    <TextBlock Text="The 360 surge+sway thrust voice — two independent axis forces (Y = surge, forward/back acceleration; X = sway, lateral acceleration). The stick leans opposite the ship's net acceleration. Tune the curve here, and switch either axis on/off independently." TextWrapping="Wrap"/>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Enabled" VerticalAlignment="Center"/>
+                        <CheckBox IsChecked="{Binding Config.MemoryForces.Enabled, Mode=TwoWay}"
+                                  Content="Apply thrust force to the stick"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Enable X (sway / lateral)" VerticalAlignment="Center"/>
+                        <CheckBox IsChecked="{Binding Config.MemoryForces.EnableThrustX, Mode=TwoWay}"/>
+                        <TextBlock Text="Enable Y (surge / fwd-back acceleration)" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        <CheckBox IsChecked="{Binding Config.MemoryForces.EnableThrustY, Mode=TwoWay}"/>
+                    </StackPanel>
+
+                    <TextBlock Text="Curve / alpha"/>
+                    <NumericUpDown Minimum="0.1" Maximum="5.0" Increment="0.1"
+                                   Value="{Binding Config.MemoryForces.Exponent, Mode=TwoWay}"/>
+                    <TextBlock Text="Curve shape: lower (e.g. 0.5) = sub-linear — full 1G thrust feels lighter while boost stays relatively harder; 1.0 = linear (force grows in direct proportion to G); higher = punchier, force stays light until you push toward high G." TextWrapping="Wrap" FontSize="12" Foreground="#B8B8B8"/>
+
+                    <TextBlock Text="Max G (force ceiling)"/>
+                    <NumericUpDown Minimum="1.0" Maximum="10.0" Increment="0.5"
+                                   Value="{Binding Config.MemoryForces.GMax, Mode=TwoWay}"/>
+                    <TextBlock Text="Max G the stick maps to full force — boost reads ~4 G. Above this, extra acceleration cannot get harder. Default 4 G: full 1G thrust reads ~0.42 of full force, boost ~4G reads ~0.85." TextWrapping="Wrap" FontSize="12" Foreground="#B8B8B8"/>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <StackPanel Spacing="4" Width="170">
+                            <TextBlock Text="Surge Gain (Y)"/>
+                            <NumericUpDown Minimum="0" Maximum="2.0" Increment="0.05"
+                                           Value="{Binding Config.MemoryForces.SurgeGain, Mode=TwoWay}"/>
+                            <TextBlock Text="Longitudinal (forward/back accel) lightening. 1.0 = full; lower lightens the Y axis." TextWrapping="Wrap" FontSize="11" Foreground="#B8B8B8"/>
+                        </StackPanel>
+                        <StackPanel Spacing="4" Width="170">
+                            <TextBlock Text="Sway Gain (X)"/>
+                            <NumericUpDown Minimum="0" Maximum="2.0" Increment="0.05"
+                                           Value="{Binding Config.MemoryForces.SwayGain, Mode=TwoWay}"/>
+                            <TextBlock Text="Lateral (left/right drift) lightening. Default 0.6 keeps sway softer than surge — raise to add thrust feel on the lateral axis." TextWrapping="Wrap" FontSize="11" Foreground="#B8B8B8"/>
+                        </StackPanel>
+                        <!-- v3.4 (2026-10-17) / v3.4.2 (2026-10-17): the SRV-only surge dampening knob.
+                             Applied to the surge-to-Y gain ONLY when driving an SRV (VehicleMode
+                             Srv sample); X/sway untouched, Ship/supercruise untouched. 0.6 equals
+                             the default out-of-the-box dampening (v3.4.2); lower damps harder, higher
+                             strengthens. The knob is the authoritative value the engine runs (the CLI
+                             srv-thrust flag writes this same config). -->
+                        <StackPanel Spacing="4" Width="170">
+                            <TextBlock Text="SRV Surge Scale"/>
+                            <NumericUpDown Minimum="0" Maximum="2.0" Increment="0.05"
+                                           Value="{Binding Config.MemoryForces.SrvSurgeScale, Mode=TwoWay}"/>
+                            <TextBlock Text="SRV-only surge dampening. 0.6 = default out of the box; lower dampens the Y/surge axis in the SRV harder. Applies only when driving an SRV; X/sway untouched." TextWrapping="Wrap" FontSize="11" Foreground="#B8B8B8"/>
+                        </StackPanel>
+                        <!-- v3.4.1 (2026-10-17) / v3.4.2 (2026-10-17): the SRV-only sway/X dampening knob —
+                             the lateral counterpart to SRV Surge Scale. Applied to the sway-to-X
+                             gain ONLY when driving an SRV (VehicleMode Srv sample); Y/surge untouched,
+                             Ship/supercruise untouched. 0.6 equals the default out-of-the-box dampening
+                             (v3.4.2); lower damps harder, higher strengthens. The knob
+                             is the authoritative value the engine runs (the CLI srv-sway flag writes
+                             this same config). -->
+                        <StackPanel Spacing="4" Width="170">
+                            <TextBlock Text="SRV Sway Scale (X)"/>
+                            <NumericUpDown Minimum="0" Maximum="2.0" Increment="0.05"
+                                           Value="{Binding Config.MemoryForces.SrvSwayScale, Mode=TwoWay}"/>
+                            <TextBlock Text="SRV-only lateral (X/sway) dampening. 0.6 = default out of the box; lower dampens the SRV X/sway axis harder. Applies only when driving an SRV; Y/surge untouched." TextWrapping="Wrap" FontSize="11" Foreground="#B8B8B8"/>
+                        </StackPanel>
+                        <!-- v3.6 (2026-10-17, operator): the FSD/supercruise thrust-vector GAIN knob.
+                             Mirrors EffectTuning.SupercruiseThrustScale (0.6) — the operator reduced it and
+                             wants it drag-able live. Applies ONLY in the in-system Supercruise regime to the
+                             surge->Y pull; Hyperspace FSDJump / NormalSpace stay full, SRV scales and the
+                             surge/sway gains are untouched. Authoritative: the knob is the value the engine
+                             runs (shown == run == tuned). -->
+                        <StackPanel Spacing="4" Width="170">
+                            <TextBlock Text="FSD Thrust Scale"/>
+                            <NumericUpDown Minimum="0" Maximum="2.0" Increment="0.05"
+                                           Value="{Binding Config.MemoryForces.FsdThrustScale, Mode=TwoWay}"/>
+                            <TextBlock Text="FSD/supercruise thrust gain. 0.6 = default (reduced from full); 1.0 = full thrust feel while cruising a system; 0 = no supercruise pull. Hyperspace FSDJump and NormalSpace stay full; SRV scales untouched." TextWrapping="Wrap" FontSize="11" Foreground="#B8B8B8"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Channel" VerticalAlignment="Center"/>
+                        <TextBox Width="90" Text="{Binding Config.MemoryForces.Channel, Mode=TwoWay}"/>
+                        <TextBlock Text="Axis" VerticalAlignment="Center"/>
+                        <TextBox Width="70" Text="{Binding Config.MemoryForces.Axis, Mode=TwoWay}"/>
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="90,110,90,110" RowDefinitions="*,*,*">
+                        <TextBlock Grid.Column="0" Grid.Row="0" Text="Threshold" VerticalAlignment="Center"/>
+                        <NumericUpDown Grid.Column="1" Grid.Row="0" Minimum="0" Maximum="1000" Increment="0.01"
+                                       Value="{Binding Config.MemoryForces.Threshold, Mode=TwoWay}"/>
+                        <TextBlock Grid.Column="2" Grid.Row="0" Text="Scale" VerticalAlignment="Center"/>
+                        <NumericUpDown Grid.Column="3" Grid.Row="0" Minimum="0" Maximum="10" Increment="0.05"
+                                       Value="{Binding Config.MemoryForces.Scale, Mode=TwoWay}"/>
+
+                        <TextBlock Grid.Column="0" Grid.Row="1" Text="Max Force" VerticalAlignment="Center"/>
+                        <NumericUpDown Grid.Column="1" Grid.Row="1" Minimum="0" Maximum="1" Increment="0.05"
+                                       Value="{Binding Config.MemoryForces.MaxForce, Mode=TwoWay}"/>
+                        <TextBlock Grid.Column="2" Grid.Row="1" Text="Damping" VerticalAlignment="Center"/>
+                        <NumericUpDown Grid.Column="3" Grid.Row="1" Minimum="0" Maximum="1" Increment="0.05"
+                                       Value="{Binding Config.MemoryForces.Damping, Mode=TwoWay}"/>
+
+                        <TextBlock Grid.Column="0" Grid.Row="2" Text="Attack (ms)" VerticalAlignment="Center"/>
+                        <NumericUpDown Grid.Column="1" Grid.Row="2" Minimum="0" Maximum="10000" Increment="10"
+                                       Value="{Binding Config.MemoryForces.AttackMs, Mode=TwoWay}"/>
+                        <TextBlock Grid.Column="2" Grid.Row="2" Text="Decay (ms)" VerticalAlignment="Center"/>
+                        <NumericUpDown Grid.Column="3" Grid.Row="2" Minimum="0" Maximum="10000" Increment="10"
+                                       Value="{Binding Config.MemoryForces.DecayMs, Mode=TwoWay}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+<!-- ============ Configured Actions — 4-Layer Layout ============
+                 PRIMITIVES (read-only SDK palette) / VOICES / STATUS FLAGS /
+                 EVENTS. Pure presentation — the per-row surfaces are untouched:
+                 every TwoWay binding, voice editor, and the Enabled-first grey-out
+                 ride the same EffectItemViewModel / StatusFlagTriggerItemViewModel
+                 rows, now grouped under data-driven subcategory headers. -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="12">
+
+                    <!-- Layer 1: PRIMITIVES (read-only reference palette) -->
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Configured Actions" FontWeight="Bold" FontSize="20"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="PRIMITIVES" FontWeight="Bold" Foreground="#D9B462" FontSize="15" VerticalAlignment="Center"/>
+                            <TextBlock Text="SDK force-path primitives available to build voices — reference, not editable" Foreground="#C8C8C8" FontSize="12" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <WrapPanel>
+                            <Border Background="#141A33" BorderBrush="#333333" BorderThickness="1" CornerRadius="3" Padding="8,3" Margin="0,0,6,6"><TextBlock Text="constant"/></Border>
+                            <Border Background="#141A33" BorderBrush="#333333" BorderThickness="1" CornerRadius="3" Padding="8,3" Margin="0,0,6,6"><TextBlock Text="ramp"/></Border>
+                            <Border Background="#141A33" BorderBrush="#333333" BorderThickness="1" CornerRadius="3" Padding="8,3" Margin="0,0,6,6"><TextBlock Text="sine"/></Border>
+                            <Border Background="#141A33" BorderBrush="#333333" BorderThickness="1" CornerRadius="3" Padding="8,3" Margin="0,0,6,6"><TextBlock Text="square"/></Border>
+                            <Border Background="#141A33" BorderBrush="#333333" BorderThickness="1" CornerRadius="3" Padding="8,3" Margin="0,0,6,6"><TextBlock Text="triangle"/></Border>
+                            <Border Background="#141A33" BorderBrush="#333333" BorderThickness="1" CornerRadius="3" Padding="8,3" Margin="0,0,6,6"><TextBlock Text="sawtoothUp"/></Border>
+                            <Border Background="#141A33" BorderBrush="#333333" BorderThickness="1" CornerRadius="3" Padding="8,3" Margin="0,0,6,6"><TextBlock Text="sawtoothDown"/></Border>
+                            <Border Background="#141A33" BorderBrush="#333333" BorderThickness="1" CornerRadius="3" Padding="8,3" Margin="0,0,6,6"><TextBlock Text="spring"/></Border>
+                            <Border Background="#141A33" BorderBrush="#333333" BorderThickness="1" CornerRadius="3" Padding="8,3" Margin="0,0,6,6"><TextBlock Text="damper"/></Border>
+                            <Border Background="#141A33" BorderBrush="#333333" BorderThickness="1" CornerRadius="3" Padding="8,3" Margin="0,0,6,6"><TextBlock Text="inertia"/></Border>
+                            <Border Background="#141A33" BorderBrush="#333333" BorderThickness="1" CornerRadius="3" Padding="8,3" Margin="0,0,6,6"><TextBlock Text="friction"/></Border>
+                        </WrapPanel>
+                    </StackPanel>
+
+                    <!-- Layer 2: VOICES -->
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="VOICES" FontWeight="Bold" Foreground="#D9B462" FontSize="15" VerticalAlignment="Center"/>
+                            <TextBlock Text="Named voice library — test, edit, and (from the EVENTS / STATUS FLAGS layers) assign to journal events and flag transitions" Foreground="#C8C8C8" FontSize="12" VerticalAlignment="Center"/>
+                            <Button Content="+ Add New Voice" Click="AddVoice" Margin="16,0,0,0"
+                                    VerticalAlignment="Center"
+                                    ToolTip.Tip="Create a new BLANK voice (empty chain — no default steps) and open it in the editor to build step-by-step. It appears in the voices list and every voice-assignment dropdown, and persists when saved."/>
+                        </StackPanel>
+
+                        <!-- Named Voices — Live Test (t_e03753ef V4) -->
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <Grid ColumnDefinitions="160,*,160,120,90,70,85" Margin="0,4,0,0">
+                                    <TextBlock Grid.Column="0" Text="Name" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="Id" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="Composition" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="3" Text="Test Timing" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="4" Text="▶ Test" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="5" Text="Edit" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="6" Text="Delete" FontWeight="Bold" VerticalAlignment="Center"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding VoiceItems}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="#22FFFFFF" BorderThickness="0,0,0,1" Padding="0,2">
+                                                <Grid ColumnDefinitions="160,*,160,120,90,70,85">
+                                                    <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Id}" VerticalAlignment="Center" FontFamily="Consolas,Courier New" FontSize="12" TextWrapping="Wrap"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Composition}" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="3" Text="{Binding Timing}" VerticalAlignment="Center"/>
+                                                    <Button Grid.Column="4" Content="▶ Test" Click="TestVoice" Tag="{Binding}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Fire this whole named voice on the rig now (no ED)"/>
+                                                    <Button Grid.Column="5" Content="Edit" Click="OpenVoiceEditor" Tag="{Binding}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Open this voice's timeline editor (add/remove tracks &amp; steps, edit every field)"/>
+                                                    <Button Grid.Column="6" Content="Delete" Click="DeleteVoice" Tag="{Binding}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Delete this named voice from every assignment (events and status flags fall back to their flat effect)"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Named Voices — Editor (t_a6c644c1 V5) -->
+                        <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8"
+                                IsVisible="{Binding IsVoiceEditorOpen}">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="Named Voices — Editor" FontWeight="Bold" FontSize="16" VerticalAlignment="Center"/>
+                                    <Button Content="Test" Click="TestVoiceEditor" VerticalAlignment="Center"
+                                            ToolTip.Tip="Fire the EDITED voice as it currently sits in the editor on the rig (no ED) — feel the CURRENT edits before saving"/>
+                                    <Button Content="Save" Click="SaveVoiceEditor" VerticalAlignment="Center"
+                                            ToolTip.Tip="Commit the edited voice (already live in Config.Voices) and persist the whole config to disk; the running engine picks it up with no rebuild"/>
+                                    <Button Content="Cancel" Click="CancelVoiceEditor" VerticalAlignment="Center"
+                                            ToolTip.Tip="Close the editor DISCARDING unsaved edits (restore the voice to how it was when the editor opened)"/>
+                                    <Button Content="— Back to list" Click="CloseVoiceEditor" HorizontalAlignment="Right"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock Text="Id:" VerticalAlignment="Center" FontWeight="Bold"/>
+                                        <TextBlock Text="{Binding VoiceEditor.Id}" VerticalAlignment="Center" FontFamily="Consolas,Courier New"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock Text="Name:" VerticalAlignment="Center" FontWeight="Bold"/>
+                                        <TextBox Text="{Binding VoiceEditor.Name, Mode=TwoWay}" MinWidth="220"/>
+                                    </StackPanel>
+                                    <Button Content="+ Track" Click="AddVoiceTrack" VerticalAlignment="Center" ToolTip.Tip="Add a new parallel track to this voice"/>
+                                </StackPanel>
+                                <Border Background="#1E1E1E" CornerRadius="4" Padding="8,6">
+                                    <TextBlock Text="{Binding VoiceEditor.ReadableTimeline}" FontFamily="Consolas,Courier New" TextWrapping="Wrap"/>
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding VoiceEditor.Tracks}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="#22FFFFFF" BorderThickness="0,1,0,0" Padding="0,6" Margin="0,2,0,0">
+                                                <StackPanel Spacing="4">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <TextBlock Text="{Binding Label}" FontWeight="Bold" VerticalAlignment="Center" MinWidth="70"/>
+                                                        <Button Content="+ Step" Click="AddVoiceStep" Tag="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Add a step to this track"/>
+                                                        <Button Content="Remove Track" Click="RemoveVoiceTrack" Tag="{Binding}" VerticalAlignment="Center" ToolTip.Tip="Remove this whole track"/>
+                                                    </StackPanel>
+                                                    <StackPanel>
+                                                        <Grid ColumnDefinitions="*,120,130,130,*,130,130,130,80" Margin="78,0,0,0">
+                                                            <TextBlock Grid.Column="0" Text="Step Type" FontWeight="Bold" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="1" Text="Mag" FontWeight="Bold" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="2" Text="Dur(ms)" FontWeight="Bold" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="3" Text="Period(ms)" FontWeight="Bold" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="4" Text="Axis" FontWeight="Bold" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="5" Text="DirX" FontWeight="Bold" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="6" Text="DirY" FontWeight="Bold" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="7" Text="Phase" FontWeight="Bold" VerticalAlignment="Center"/>
+                                                        </Grid>
+                                                        <ItemsControl ItemsSource="{Binding Steps}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Grid ColumnDefinitions="*,120,130,130,*,130,130,130,80" Margin="78,1,0,1">
+                                                                        <ComboBox Grid.Column="0" VerticalAlignment="Center" ItemsSource="{x:Static local:ConfigureView.EffectTypeOptions}" SelectedItem="{Binding TypeName, Mode=TwoWay}"/>
+                                                                        <NumericUpDown Grid.Column="1" VerticalAlignment="Center" Minimum="0" Maximum="1" Increment="0.05" Value="{Binding Mag, Mode=TwoWay}"/>
+                                                                        <NumericUpDown Grid.Column="2" VerticalAlignment="Center" Minimum="0" Maximum="65535" Increment="10" Value="{Binding DurMs, Mode=TwoWay}"/>
+                                                                        <NumericUpDown Grid.Column="3" VerticalAlignment="Center" Minimum="0" Maximum="65535" Increment="10" Value="{Binding PeriodMs, Mode=TwoWay}"/>
+                                                                        <ComboBox Grid.Column="4" VerticalAlignment="Center" ItemsSource="{x:Static local:ConfigureView.EffectAxisOptions}" SelectedItem="{Binding AxisName, Mode=TwoWay}"/>
+                                                                        <NumericUpDown Grid.Column="5" VerticalAlignment="Center" Minimum="0" Maximum="36000" Increment="9000" Value="{Binding DirX, Mode=TwoWay}" ToolTip.Tip="Lateral ThrustVector corner (SDK units): 0, 9000 (LEFT), 27000 (RIGHT)"/>
+                                                                        <NumericUpDown Grid.Column="6" VerticalAlignment="Center" Minimum="0" Maximum="36000" Increment="9000" Value="{Binding DirY, Mode=TwoWay}" ToolTip.Tip="Forward/back ThrustVector corner (SDK units): 0 (FWD), 18000 (BACK)"/>
+                                                                        <NumericUpDown Grid.Column="7" VerticalAlignment="Center" Minimum="0" Maximum="36000" Increment="90" Value="{Binding Phase, Mode=TwoWay}"/>
+                                                                        <Button Grid.Column="8" Content="Remove" Click="RemoveVoiceStep" Tag="{Binding}" VerticalAlignment="Center"/>
+                                                                    </Grid>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Layer 3: STATUS FLAGS -->
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="STATUS FLAGS" FontWeight="Bold" Foreground="#D9B462" FontSize="15" VerticalAlignment="Center"/>
+                            <TextBlock Text="Status Flag Triggers" FontWeight="Bold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock Text="Per-flag voices for Status.json flag transitions. Enable a flag and choose the edge it fires on (Set / Cleared / Both); enabled flags pre-empt the matching EVENTS row above. All flags are OFF by default, so existing behavior is unchanged." TextWrapping="Wrap"/>
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <Grid ColumnDefinitions="46,180,105,115,85,95,85,75,75,75,75,80,80,80,150" Margin="0,4,0,0">
+                                    <TextBlock Grid.Column="0" Text="Enabled" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Check to enable this flag. Unchecked entries are disabled and greyed out, listed below enabled ones within their subcategory."/>
+                                    <TextBlock Grid.Column="1" Text="Status Flag" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="Edge" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="3" Text="Type" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="4" Text="Mag" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="5" Text="Dur(ms)" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="6" Text="Axis" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="7" Text="DirX" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="8" Text="DirY" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="9" Text="AtkLvl" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="10" Text="FadeLvl" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="11" Text="AtkMs" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="12" Text="FadeMs" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="13" Text="▶ Test" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Fire this flag's CURRENT voice on the rig now"/>
+                                    <TextBlock Grid.Column="14" Text="Voice" FontWeight="Bold" VerticalAlignment="Center"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding FlagGroups}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <Border Background="#121830" CornerRadius="2" Padding="6,2" Margin="0,8,0,0">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="#D9B462" FontSize="13"/>
+                                                </Border>
+                                                <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource FlagRowTemplate}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </StackPanel>
+
+                    <!-- Layer 4: EVENTS -->
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="EVENTS" FontWeight="Bold" Foreground="#D9B462" FontSize="15" VerticalAlignment="Center"/>
+                            <TextBlock Text="Configured journal events — one line per action, each parameter in an aligned editable column. Enabled entries sort above disabled within each subcategory." Foreground="#C8C8C8" FontSize="12" VerticalAlignment="Center"/>
+                        </StackPanel>
+
+                        <Border Background="#3A0505" Padding="12" BorderBrush="#FF0000" BorderThickness="1" IsVisible="{Binding IsErrorVisible}">
+                            <TextBlock Text="{Binding ErrorMessage}" Foreground="Red"/>
+                        </Border>
+
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <!-- Sticky header row (shared horizontal scroll with the grouped rows):
+                                     names every parameter column; SAME fixed ColumnDefinitions as the
+                                     ActionRowTemplate row grids so header and rows align. -->
+                                <Grid ColumnDefinitions="46,170,125,125,115,95,125,125,125,125,115,115,80,90,150" Margin="0,4,0,0">
+                                    <TextBlock Grid.Column="0" Text="Enabled" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Check to enable this action. Unchecked entries are disabled and greyed out, listed below enabled ones within their subcategory."/>
+                                    <TextBlock Grid.Column="1" Text="Action" FontWeight="Bold" VerticalAlignment="Center" ToolTip.Tip="Logical effect name — edit to match a diagnostics signal, e.g. SrvTurret:On"/>
+                                    <TextBlock Grid.Column="2" Text="Type" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="3" Text="Mag" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="4" Text="Dur(ms)" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="5" Text="Axis" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="6" Text="DirX" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="7" Text="DirY" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="8" Text="AtkLvl" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="9" Text="FadeLvl" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="10" Text="AtkMs" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="11" Text="FadeMs" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="12" Text="▶ Test" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Fire this row's CURRENT voice on the rig now"/>
+                                    <TextBlock Grid.Column="13" Text="Remove" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="14" Text="Voice" FontWeight="Bold" VerticalAlignment="Center"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding EffectGroups}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <Border Background="#121830" CornerRadius="2" Padding="6,2" Margin="0,8,0,0">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="#D9B462" FontSize="13"/>
+                                                </Border>
+                                                <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource ActionRowTemplate}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <Button Content="Add Effect" Click="AddEffect" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

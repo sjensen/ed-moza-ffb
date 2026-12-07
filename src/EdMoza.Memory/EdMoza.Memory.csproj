@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Bundled community offset documents (MIT + BSD-3), loaded at runtime as
+         data so fix-imports are a data-only change, never a code change. Copied
+         to output so OffsetDataCatalog can read them from AppContext.BaseDirectory. -->
+    <Content Include="Offsets\Data\*.xml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Offsets\Data\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

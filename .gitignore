@@ -1,0 +1,74 @@
+# Build artifacts
+bin/
+obj/
+dist/
+build/
+*.user
+*.suo
+
+# .NET
+*.dll
+*.pdb
+*.exe
+!src/** /*.dll
+project.lock.json
+
+# Test / coverage
+coverage/
+*.coverage
+.coverage
+
+# Runtime probe/capture artifacts (test-run junk; evidence lives in docs/)
+out/
+
+# Environment / secrets (never commit)
+.env
+*.env.local
+secrets/
+*.key
+*.pem
+**/appsettings.Local.json
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Logs / runtime
+*.log
+logs/
+# but DO commit sanitized ED journal fixtures (never real personal journals)
+!fixtures/**/Journal*.log
+
+# Hermes / kanban
+.hermes/
+kanban.db
+*.sqlite3
+kanban/boards/*/workspaces/
+
+# Vendor SDK (MOZA_SDK.dll is a proprietary vendored artifact — see NOTICE)
+vendor/sdk/**/*.dll
+
+# ED fixtures (never commit real personal journals — use sanitized fixtures)
+fixtures/private/
+
+# Local probes / scratch (never commit)
+**/Probe2/
+probe*.cs
+src/*.csproj.bak
+proto/python-m1/*/__pycache__/
+proto/python-m1/*/.pytest_cache/
+.worktrees/
+
+# Python caches (stdlib tooling under scripts/)
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Live-log follow probe (local diagnostic, t_698aef07)
+**/LiveLogFollowProbe/
+livelog-follow-probe.txt

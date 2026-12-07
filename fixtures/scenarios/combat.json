@@ -1,0 +1,14 @@
+{
+  "name": "combat + flight state",
+  "clock_ms": 300,
+  "latency_ms": 8,
+  "steps": [
+    { "kind": "journal", "name": "SupercruiseEntry", "detail": "drop from supercruise" },
+    { "kind": "status", "name": "Hardpoints", "on": true, "detail": "deploy hardpoints" },
+    { "kind": "journal", "name": "UnderAttack", "detail": "taking enemy fire" },
+    { "kind": "status", "name": "Hardpoints", "on": false, "detail": "retract hardpoints" },
+    { "kind": "status", "name": "MassLocked", "on": true, "detail": "mass locked near station" },
+    { "kind": "journal", "name": "CockpitBreached", "detail": "cockpit breached!" },
+    { "kind": "status", "name": "MassLocked", "on": false, "detail": "mass lock released" }
+  ]
+}

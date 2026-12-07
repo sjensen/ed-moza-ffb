@@ -1,0 +1,244 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="EdMoza.AvaloniaUI.Views.DiagnosticsView">
+  <!-- DIAG live-log visibility: the log pane gets its own resizable lower row
+       (drag the splitter) so many more event lines are visible at once. The
+       info/actions area stays in the scrolling upper row. -->
+  <Grid RowDefinitions="*,Auto,*">
+    <!-- Upper: scrolling status sections + action buttons -->
+    <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Auto">
+      <StackPanel Margin="16,8,16,8" Spacing="12">
+        <TextBlock Text="Diagnostics" FontWeight="Bold" FontSize="20" Margin="0,0,16,0"/>
+
+        <!-- UX pass (t_26013d57): headline live data in a prominent top strip — the three
+             numbers a pilot glances at first (engine state, fired-signal total, latency)
+             rendered large and fixed. A Grid (not an unbounded horizontal StackPanel) whose
+             last group is flexible ('*') plus TextWrapping on the latency readout means the
+             strip can never push past the Border at a narrow window. -->
+        <Border Background="#141930" BorderBrush="#D9B462" BorderThickness="1"
+                CornerRadius="4" Padding="14,10" Margin="0,0,0,4">
+          <Grid ColumnDefinitions="Auto,Auto,*">
+            <StackPanel Grid.Column="0" Orientation="Vertical" VerticalAlignment="Top">
+              <TextBlock Text="ENGINE" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+              <TextBlock Text="{Binding EngineState}" FontSize="20" FontWeight="Bold"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Vertical" VerticalAlignment="Top"
+                        Margin="28,0,0,0">
+              <TextBlock Text="SIGNALS FIRED" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+              <TextBlock Text="{Binding EngineSignals}" FontSize="20" FontWeight="Bold"
+                         HorizontalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Vertical" VerticalAlignment="Top" Margin="28,0,0,0">
+              <TextBlock Text="LATENCY" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+              <TextBlock Text="{Binding LatencyReadout}" FontSize="15" FontWeight="SemiBold"
+                         TextWrapping="Wrap"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- t_19d96e04: BUILD IDENTITY — Version + Build ID at a glance so the operator
+             and support can tell which shipped build is running (multiple concurrent deploy
+             dirs otherwise make this unknowable without digging into BUILD.txt/commit).
+             Read from the deployed package at startup (BuildIdentityLoader), never a
+             hardcoded constant; Unknown leaves every field as 'unknown'. -->
+        <Border BorderBrush="#D9B462" BorderThickness="1" Padding="14,10" Margin="0,0,0,4">
+          <Grid ColumnDefinitions="Auto,Auto,Auto,*">
+            <StackPanel Grid.Column="0" Orientation="Vertical" VerticalAlignment="Top">
+              <TextBlock Text="VERSION" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+              <TextBlock Text="{Binding BuildVersionReadout}" FontSize="20" FontWeight="Bold"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Vertical" VerticalAlignment="Top" Margin="28,0,0,0">
+              <TextBlock Text="BUILD ID" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+              <TextBlock Text="{Binding BuildIdReadout}" FontSize="14" FontWeight="SemiBold"
+                         TextWrapping="Wrap"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Vertical" VerticalAlignment="Top" Margin="28,0,0,0">
+              <TextBlock Text="BUILT" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+              <TextBlock Text="{Binding BuildDateReadout}" FontSize="13" TextWrapping="Wrap"/>
+            </StackPanel>
+            <StackPanel Grid.Column="3" Orientation="Vertical" VerticalAlignment="Top" Margin="28,0,0,0">
+              <TextBlock Text="MOZA_SDK.dll" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+              <TextBlock Text="{Binding MozaSdkVersionReadout}" FontSize="13" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- Affiliation disclaimer: shown in-app so it travels with the binary, not just
+             the repo. Frontier's Code of Conduct prohibits implying endorsement, and the
+             product name references Elite Dangerous and MOZA. -->
+        <TextBlock Text="Not affiliated with or endorsed by Frontier Developments plc or MOZA Racing. Elite Dangerous is a trademark of Frontier Developments plc; MOZA is a trademark of Shenzhen Gudsen Technology Co., Ltd."
+                   FontSize="11" Foreground="#8A8A8A" TextWrapping="Wrap" Margin="0,0,0,4"/>
+
+        <!-- t_ed5f8a7b: AUTO-UPDATE — "Update Available" row next to Version/Build. The
+             Install button is greyed (disabled) when no update is known; enabled once the
+             checker reports a newer, checksum-backed release. While checking/installing
+             the status text + progress bar drive the area. The engine-running guard
+             (same class as the Test-button guard, t_03a1dd52) refuses an install while
+             the engine is live. -->
+        <Border BorderBrush="#D9B462" BorderThickness="1" Padding="14,10" Margin="0,0,0,4">
+          <StackPanel Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <TextBlock Text="UPDATE" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"
+                         VerticalAlignment="Center"/>
+              <Button Content="Check for Updates" Click="CheckForUpdates_Click"
+                      IsEnabled="{Binding UpdateCheckEnabled}"/>
+              <Button Content="Install Update" Click="InstallUpdate_Click"
+                      IsEnabled="{Binding UpdateInstallEnabled}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding UpdateStatusText}" FontSize="13" TextWrapping="Wrap"
+                       Foreground="#D9B462" FontWeight="SemiBold"/>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding UpdateProgressVisible}">
+              <ProgressBar Minimum="0" Maximum="1"
+                           Value="{Binding UpdateProgressPercent}"
+                           Width="180" Height="12"/>
+              <TextBlock Text="{Binding UpdateProgressText}" FontSize="12" VerticalAlignment="Center"/>
+            </StackPanel>
+            <TextBlock Text="Installed — launch the new build from the desktop shortcut"
+                       FontSize="12" IsVisible="{Binding UpdateReadyToRestart}" Foreground="#2F7A4F"/>
+          </StackPanel>
+        </Border>
+
+        <!-- t_6c6bb70a: LIVE VALUES — the CURRENT values the engine reads, ALWAYS-ON.
+             Kept at the top directly under Version so the operator sees the live readout
+             (Yaw/Pitch/Roll, Surge/Sway/Heave/Speed) at a glance without scrolling past
+             the status/memory sections. Fed from the constant-monitor bridge's retained
+             raw sample regardless of the attach rung; before any sample arrives it shows
+             the placeholder readout (bound to LiveValuesReadout). HasLiveValues toggles
+             real values vs the placeholder, surfaced by the same LiveValuesReadout. -->
+        <Border Name="LiveValuesPanel" BorderBrush="#2F7A4F" BorderThickness="1" Padding="12,8">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Live Values" FontWeight="Bold"/>
+            <TextBlock Text="{Binding LiveValuesReadout}" FontFamily="Consolas" FontSize="13"
+                       Margin="16,0,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+
+        <!-- Status Overview -->
+        <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8">
+          <StackPanel Spacing="8">
+            <TextBlock Text="System Status" FontWeight="Bold"/>
+            <TextBlock Text="Overall status:" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding StatusText}" FontSize="14" Margin="16,0,0,0"/>
+            <TextBlock Text="{Binding StatusDetails}" FontStyle="Italic" FontSize="13" Margin="16,0"/>
+          </StackPanel>
+        </Border>
+
+        <!-- Memory Telemetry: its own readout area, broken out of System Status so the
+             memory path (state rung + source + signals count) is surfaced on its own. -->
+        <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Memory Telemetry" FontWeight="Bold"/>
+            <TextBlock Text="State rung:" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding MemoryStateRung}" FontSize="14" Margin="16,0,0,0"/>
+            <TextBlock Text="Source:" FontWeight="SemiBold" Margin="0,4,0,0"/>
+            <TextBlock Text="{Binding MemorySource}" FontSize="14" Margin="16,0,0,0"/>
+            <TextBlock Text="Signals counted:" FontWeight="SemiBold" Margin="0,4,0,0"/>
+            <TextBlock Text="{Binding MemorySignals, StringFormat='{}{0}'}" FontSize="14" Margin="16,0,0,0"/>
+            <TextBlock Text="{Binding MemoryDetail}" FontStyle="Italic" FontSize="13" Margin="16,8,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+
+        <!-- t_e1df8409: Locked Struct (live) — the REAL-TIME per-tick candidate readout.
+             Whenever a specific mem address is set (the tracker narrowed the survivors to a
+             winner and carried the lock address in the snapshot), surface the LIVE per-candidate
+             Speed/Pitch/Roll/Yaw table so the operator watches which struct's fields follow the
+             stick, with the journal game-state alongside to correlate. Hidden until the address
+             is set (IsVisible bound to HasLockedCandidates). -->
+        <Border Name="LockedStructPanel" BorderBrush="#2F7A4F" BorderThickness="1"
+                Padding="12,8" IsVisible="{Binding HasLockedCandidates}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Locked Struct (live)" FontWeight="Bold"/>
+            <TextBlock Text="{Binding LockedGameState}" FontStyle="Italic" FontSize="13" Margin="16,0,0,0" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding LockedCandidateReadout}" FontFamily="Consolas" FontSize="12"
+                       Margin="16,0,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+
+        <!-- t_5122906f: SHIP/SRV MODE indicator — which vehicle the live reader is
+             bound to (single source of truth = the VehicleMode that drives
+             MemoryMotionSource chain selection, surfaced through MemorySample.Mode).
+             Ship is the honest default; it flips to SRV the moment the journal mode is
+             SRV and stays SRV even while a dismissed ship emits ship-class events, and
+             through the docked-null AtRest gate (which preserves the sample's Mode). -->
+        <Border BorderBrush="#2F7A4F" BorderThickness="1" Padding="12,8">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Mode" FontWeight="Bold"/>
+            <TextBlock Text="{Binding VehicleModeReadout}" FontSize="14" FontWeight="Bold"
+                       Margin="16,0,0,0"/>
+          </StackPanel>
+        </Border>
+
+        <!-- Connection Info -->
+        <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Connection" FontWeight="Bold"/>
+            <TextBlock Text="Device state:" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding DeviceState}" Margin="16,0,0,0" FontSize="14"/>
+            <!-- t_03a1dd52: MOZA Cockpit DeviceService presence, refreshed on the
+                 same diagnostics cadence as Device state. Tells the operator whether
+                 signals can reach the stick at all. -->
+            <TextBlock Text="MOZA Cockpit:" FontWeight="SemiBold" Margin="0,4,0,0"/>
+            <TextBlock Text="{Binding MozaCockpitStatus}" Margin="16,0,0,0" FontSize="14"/>
+            <TextBlock Text="Last update:" Margin="16,4,0,0"/>
+            <TextBlock Text="{Binding LastUpdateTime}" Margin="16,0,0,0" FontSize="14"/>
+          </StackPanel>
+        </Border>
+
+        <!-- Engine Health -->
+        <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Engine Health" FontWeight="Bold"/>
+            <TextBlock Text="Engine feedback state:" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding EngineState}" Margin="16,0,0,0" FontSize="14"/>
+            <TextBlock Text="Engine diagnostics:" FontWeight="SemiBold" Margin="16,8,0,0"/>
+            <TextBlock Text="{Binding EngineDiagnostics}" Margin="16,0,0,0" FontSize="13" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+
+        <!-- Action Buttons -->
+        <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+          <Button Content="Refresh Diagnostics" Click="RefreshDiagnostics_Click"/>
+          <Button Content="Clear Logs" Click="ClearLogs_Click"/>
+          <Button Content="Save Diagnostics" Click="SaveDiagnostics_Click"/>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <GridSplitter Grid.Row="1" ResizeDirection="Rows"/>
+
+    <!-- Lower: Live Logs — fills remaining height, resizable via the splitter -->
+    <!-- The log pane MUST get a bounded viewport or it cannot overflow (and the live
+         follow/ScrollToEnd has nothing to scroll). A vertical StackPanel measures its
+         children with UNBOUNDED height, so a ScrollViewer child would never overflow
+         (ScrollBarMaximum.Y stays 0) and the log would not auto-tail. The header row is
+         therefore sized to content (Auto) and the ScrollViewer row to the remaining
+         star space, giving the StreamViewer a finite viewport that actually scrolls. -->
+    <Border Grid.Row="2" BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,4,0,0">
+      <Grid RowDefinitions="Auto,*" Margin="0">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+          <TextBlock Text="Live Logs" FontWeight="Bold"/>
+          <TextBlock Text="Filter:" FontWeight="SemiBold"/>
+          <ComboBox ItemsSource="{Binding LogFilterOptions}" SelectedIndex="{Binding LogFilterIndex}" Width="130"/>
+          <!-- Follow: live-log tailing toggle, ON by default (FollowLiveLog). When
+               checked the pane stays pinned to the newest line; uncheck (or just
+               scroll up) to read history without being yanked back down. -->
+          <CheckBox Name="LogFollowToggle" Content="Follow"
+                    IsChecked="{Binding FollowLiveLog, Mode=TwoWay}"/>
+          <TextBlock Text="  evt: actionable event    →: fired signal    •: lifecycle"
+                     FontSize="11" FontFamily="Consolas" Foreground="#B0B0B0"/>
+        </StackPanel>
+        <ScrollViewer Name="LogScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding LogEntries}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="Transparent" Padding="4">
+                  <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap"/>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>
