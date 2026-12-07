@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+<ItemGroup>
+    <InternalsVisibleTo Include="EdMoza.Harness.Tests" />
+    <!-- M3-MEM-WIRE: the harness engine consumes the memory-motion surface
+         (MemoryMotionSource + OffsetDataCatalog + MemoryView seams) so the
+         memory path is wired into the same live harness as journal/status. -->
+    <ProjectReference Include="..\EdMoza.Memory\EdMoza.Memory.csproj" />
+  </ItemGroup>
+
+</Project>

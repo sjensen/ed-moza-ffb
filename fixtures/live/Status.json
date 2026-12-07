@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-09-22T21:00:00Z",
+  "event": "Status",
+  "Flags": 1048581,
+  "Flags2": 0,
+  "Pips": [2, 2, 2],
+  "LegalState": "Clean",
+  "Fuel": { "FuelMain": 18.4, "FuelReservoir": 0.42 }
+}

@@ -1,0 +1,181 @@
+# Tooling & Environment — WSL vs Windows (AUTHORITATIVE)
+
+> **READ THIS FIRST.** Every new agent/instance on this project spends wasted turns
+> re-discovering which tools exist, where they run, and how they are invoked. This
+> document is the single source of truth. **SUPERSEDES `docs/.net-sdk-availability-summary.md`**
+> (that file is stale: it claimed .NET is unavailable — see Build below).
+
+---
+
+## 1. The host environment (unchangeable facts)
+
+Scott's machine runs **Windows 11 with WSL** (Ubuntu). Both sides matter:
+
+| Concern | Windows (`C:\` = `/mnt/c/`) | WSL (`/home/<user>/`) |
+|---|---|---|
+| Elite Dangerous | **Runs and lives here** (proc `EliteDangerous64`) | — |
+| ED game data | `C:\Users\<user>\Saved Games\Frontier Developments\Elite Dangerous\` *(= `/mnt/c/Users/<user>/Saved Games/...`)* | readable via `/mnt/c/...` |
+| ED process memory | **Only accessible from a process that sees it** (Windows or WSL-interop-spawned .exe) | — |
+| The MOZA bridge / harness | **Must run here** (attaches to ED memory, P/Invoke MOZA_SDK) | source checked out here |
+| Git / docs / analysis | — | **home of the repo** `/home/<user>/projects/ed-moza-ffb` |
+
+**Rule: ED memory is per-Windows-process.** To read the live `EliteDangerous64` memory you
+must run the harness as a Windows-executable. WSL CAN launch `.exe`s (Windows interop), and a
+WSL-launched .exe runs as a real Windows process — so it CAN read ED memory. But a pure-Linux
+process cannot.
+
+---
+
+## 2. Build & Tests
+
+- **The repo builds 0-warn/0-err, warnings are errors** (`-warnaserror`). CI enforces it.
+- **CI is authoritative and dual-OS**: `.github/workflows/ci.yml` runs `build` + `test` on
+  **both** `ubuntu-latest` and `windows-latest`. Convention: "Linux build MUST pass."
+- Solution: `src/EdMozaHarness.sln` aggregates ALL build+test projects
+  (Harness, Memory, AvaloniaUI tests). **One `dotnet test` on the .sln runs every test.**
+- CI command (mirror locally when dotnet is available):
+  ```bash
+  dotnet restore src/EdMozaHarness.sln
+  dotnet build    src/EdMozaHarness.sln -c Release --no-restore -warnaserror
+  dotnet test     src/EdMozaHarness.sln -c Release --no-build --no-restore
+  ```
+
+### .NET on THIS machine — the truth (was wrongly documented)
+- **WSL does NOT have `dotnet`/`dotnet-sdk` on PATH.** `which dotnet` → empty; exit 127.
+- **Windows DOES** host `.NET 8` — `C:\Program Files\dotnet\dotnet.exe` (SDK+Runtime).
+- **Do NOT invoke `dotnet.exe` from WSL with Linux paths.** The Windows installer refuses
+  to load a Linux-pathless invocation (`"The command could not be loaded"`) — Windows .NET
+  does not resolve `/home/...` build inputs. That probe fails; that is expected.
+- **How local build/test is actually done with confidence: rely on CI.** A local build needs
+  one of: (a) a per-user WSL `~/.dotnet` SDK (Microsoft `dotnet-install.sh`, no sudo), or
+  (b) `dotnet.exe` from PowerShell/cmd with `C:\` paths. Do NOT claim "can't build" — you CAN
+  build via CI, and Windows can build with Windows paths.
+
+---
+
+## 3. The harness tool (`EdMoza.Harness`) / CLI launcher (`EdMoza.Sdk`)
+
+Deployed `cli/` ships BOTH `EdMoza.Harness.exe` (replay/live/memscan) and
+`EdMoza.Sdk.exe` (the `ffb-fire` hardware-send launcher). A bare publish of the
+Harness project alone omits `EdMoza.Sdk.exe` — the Sdk project must be published
+into the same cli output dir.
+
+Built for Windows. Run it on Windows (or invoke the `.exe` from WSL via interop — it runs as a
+Windows process). In-repo usage text (`src/EdMoza.Harness/Program.cs`):
+
+```
+usage:
+  edmoza-harness replay <scenario.json> [--json] [--once]
+  edmoza-harness live   [--dir <telemetry>] [--json]
+  edmoza-harness memscan [--dir <out>] [--seconds N] [--hz H]
+```
+- `replay`  Feed fixture scenarios through the engine. **ZERO hardware needed** — pure logic.
+- `live`    Connect to ED while it runs (tail `Journal*.log` + poll `Status.json`).
+- `memscan` **SELF-VERIFY** the version-agnostic runtime memory location: attach the production
+  composition to the live `EliteDangerous64`, sample it, write per-field diagnostics +
+  live-gate trace to `bridge.log`. This is the **Surge-NaN / motion-struct search** tool.
+- `--dir <out>`  telemetry override for `live`, or `bridge.log` output dir for `memscan`.
+- `--seconds N`  memscan capture duration (default **12**).
+- `--hz H`       memscan sample rate (default **20**).
+- `--json`    newline-delimited JSON of signals+causes (for scripts/tests).
+- `--once`    replay runs to completion and exits (default).
+
+### Where output lands
+- **Recent real capture:** `C:\edmoza_probe\outflight1\bridge.log` (= `/mnt/c/edmoza_probe/outflight1/bridge.log`)
+- Probe root: `C:\edmoza_probe\` (= `/mnt/c/edmoza_probe/`) — the Windows scratch dir for live attaches.
+
+---
+
+## 4. ED game-state discovery (agents MUST use these — never guess)
+
+| Source | Path (Windows) | WSL path | Readable? |
+|---|---|---|---|
+| Live state | `C:\Users\<user>\Saved Games\Frontier Developments\Elite Dangerous\Status.json` | `/mnt/c/Users/<user>/Saved Games/Frontier Developments/Elite Dangerous/Status.json` | ✅ yes |
+| Journal | same dir, `Journal.YYYY-MM-DDTHHMMSS.01.log` (newest) | same | ✅ yes |
+
+- **`Status.json`** = live real-time state (Flags, Pips, Fuel, Balance). Updates every few seconds.
+- **Journal** = authoritative event log (`Fileheader` → `gameversion`; events like `Docked`,
+  `FSDJump`, `Shutdown`). Last event tells you the current state.
+- **Game-state is part of the discovery process (hard rule):** every scan pass reads
+  `Status.json` + journal tail, and scores candidates against journal-verified state.
+  Contradiction = reject. Deterministic predicates only: **Speed, Pitch, Roll, Yaw.**
+  Surge/Sway/Heave are sim-noise (read-only once struct locked, never pass/fail).
+
+### Memory fingerprint (ground truth — match this constellation)
+7 floats at Speed base: **+0x000=Speed, +0x268=Sway, +0x26C=Heave, +0x270=Surge,
++0x288=Pitch, +0x28C=Yaw, +0x290=Roll.** Relative offsets are the lock; absolute addresses
+differ per run. Wagnard Horizons geometry matches exactly (different base).
+
+---
+
+## 5. `HERMES_BIN` — the one runtime env every agent instance MUST know
+
+**Problem:** the Hermes `hermes-gateway-*.service` units launch via a tools-python launcher
+(`.hermes/bin/hermes`) that only makes `hermes_cli` importable *in its own process*. The kanban
+dispatcher therefore spawns every worker as `tools-python -m hermes_cli.main`, and a freshly
+spawned worker subprocess **cannot find `hermes_cli`** → every kanban worker crashes at boot
+(`ModuleNotFoundError: No module named 'hermes_cli'`).
+
+**Fix (already applied, do not touch):**
+- **Global source:** `~/.config/environment.d/hermes.conf` → `HERMES_BIN=/home/<user>/.local/bin/hermes`
+  (applies to all user systemd services; survives `hermes update`).
+- **Per-unit drop-ins (redundant now):** `~/.config/systemd/user/hermes-gateway-{chief,dnd,tech,trader}.service.d/hermes-bin.conf` (same value).
+- **Effect:** dispatchers spawn workers via the venv-backed launcher (`/home/<user>/.local/bin/hermes`)
+  which **does** resolve `hermes_cli`. Verified working — a spawned judge worker now survives boot.
+- **Any card that spawns a worker on ANY gateway (chief/dnd/tech/trader) depends on this.**
+  If you ever see `ModuleNotFoundError: hermes_cli` in a worker's `worker_output`, re-check
+  `HERMES_BIN` is set on the dispatching gateway before anything else.
+
+---
+
+## 6. Deploy pipeline (how builds reach Windows)
+
+- **`dist/`** in the repo holds versioned live-deploy packages `edmoza-live-YYYYMMDD-HHMM/`
+  (plus `.zip`). These are what get unpacked to Windows for real ED attaches.
+- Deploy dir on Windows: `C:\Users\<user>\edmoza-live-<version>/` was the old convention;
+  **current/past packages have been cleaned from C:\ to reclaim disk** — do not assume a
+  package is still on disk; rebuild or re-unpack from `dist/` if needed.
+- Watcher cron keys on a **new `dist/edmoza-live-*` package** (newest name lexicographically >
+  previously seen, recorded in `~/.hermes/profiles/chief/scripts/.edmoza_pkg_seen`) → deploys +
+  runs the harness + verifies. Script: `~/.hermes/profiles/chief/scripts/edmoza_new_pkg.py`.
+
+### Single source of truth for FSD feel (t_sot_20261016) — MANDATORY deploy step
+**Every GUI deploy MUST ship a FRESH default `config.json`** (regenerate via the actual
+`new Config()` serialization, NOT copy a leftover). The FSD charge/cooldown feel voices are
+single-source: authoritative values live in `src/EdMoza.Harness/Engine/EffectTuning.cs`
+(charge 0.13, cooldown 0.09, turbulence 0.07); EffectEngine recipes, EffectMap, and the
+AvaloniaUI `Config.DefaultEffects()` all read it. A **stale leftover `config.json` is the
+root cause** of wrong FSD feel (2026-10-16: on-disk config carried 0.40/0.35 and overrode the
+tuned 0.13/0.09). On load, `Config.FromPersistedJson` reconciles any config whose
+`recipeVersion` is missing/older to the tuned values (shown == run == tuned); a config at the
+current version is preserved as deliberate tuning. Steps:
+1. Publish GUI; copy `MOZA_SDK.dll` app-local byte-identical (source + hash below).
+2. Generate a fresh default config: small `dotnet run` against `new Config()` → write to
+   `gui/config.json` (verified: FSDCharge 0.13, FsdCooldown 0.09, recipeVersion current).
+3. Deploy `gui/` + `BUILD.txt` to `/mnt/c/Users/<user>/edmoza/<pkg>/gui/`.
+4. Verify the DEPLOYED `gui/MOZA_SDK.dll` hash (read it back, not assumed).
+- MOZA_SDK source: `/mnt/c/Users/<user>/Documents/MOZA_SDK_1.0.0.6/MOZA_SDK_1.0.0.6/MOZA_SDK/x64-release/bin/MOZA_SDK.dll`
+  sha256 `9ea187a85461aa2562b8715991b573d6ceb593ac23d0370e636fadfc831b0c5f` (14,552,576 bytes).
+
+---
+
+## 7. Where things physically live (quick map)
+
+- Repo: `/home/<user>/projects/ed-moza-ffb` (WSL) — git, docs, src, tests, dist.
+- Git worktrees: `.worktrees/<card-id>/` for active cards (only develop + active card long-lived).
+- Harness/probe output: `/mnt/c/edmoza_probe/`, main log `bridge.log`.
+- ED data: `/mnt/c/Users/<user>/Saved Games/Frontier Developments/Elite Dangerous/`.
+- Hermes gateway units: `~/.config/systemd/user/hermes-gateway-*.service`.
+- Board (`ed-moza-ffb` kanban) is dispatched by the **chief** gateway; judge owns review+merge.
+
+---
+
+## 8. Standing directives
+
+- **If you change a tool, flag level, runtime path, deploy step, or ED-path, UPDATE THIS DOC
+  in the same change set.** Do not leave a stale doc to mislead the next instance.
+- Never guess game state — read `Status.json` + journal.
+- Judge owns review + merge; the author never self-reviews.
+- Reclaim a worker before archiving a card (orphan-leak lesson).
+- Working tree: only `develop` + the single active prototype card are long-lived; prune done
+  worktrees/branches.

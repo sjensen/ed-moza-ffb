@@ -1,0 +1,118 @@
+<!--
+  Elite-Dangerous HUD theme resources (wt/t_edtheme-20261027), gold-on-navy pass.
+  Included via StyleInclude AFTER FluentTheme so these keys shadow the theme
+  palette. The window is already flipped to the Dark variant in App.axaml, so every
+  FluentTheme control surface renders dark; these overrides tune it to the ED look:
+    - navy canvas / control surfaces (RGB(10,14,34) = #0A0E22-based ramp)
+    - star-gold (#D9B462) accent for active/highlight/hover states + bold text
+    - mid-light grey (#C8C8C8) for the regular foreground
+  Explicitly-foregrounded text in the views (section headers etc.) is styled to
+  match in the individual view XAML. Red error surfaces are left as-is on purpose.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Styles.Resources>
+        <ResourceDictionary>
+
+    <!-- Accent: star gold (matches the app-icon gold, #D9B462) -->
+    <Color x:Key="SystemAccentColor">#D9B462</Color>
+    <SolidColorBrush x:Key="SystemControlForegroundAccentBrush" Color="#D9B462"/>
+    <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#D9B462"/>
+    <SolidColorBrush x:Key="SystemControlHighlightAccent2Brush" Color="#D9B462"/>
+    <SolidColorBrush x:Key="SystemControlHighlightAccent3Brush" Color="#C8A04A"/>
+    <SolidColorBrush x:Key="SystemControlHighlightAltAccentBrush" Color="#D9B462"/>
+    <SolidColorBrush x:Key="SystemControlHighlightAltAccent2Brush" Color="#D9B462"/>
+    <SolidColorBrush x:Key="SystemControlHighlightAltAccent3Brush" Color="#C8A04A"/>
+    <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#3A2F16"/>
+    <SolidColorBrush x:Key="SystemControlHighlightListAccentMediumBrush" Color="#4A3C1B"/>
+
+    <!-- Regular foreground: mid-light grey (readable on navy), not pure white -->
+    <SolidColorBrush x:Key="SystemControlForegroundBaseHighBrush" Color="#C8C8C8"/>
+    <SolidColorBrush x:Key="SystemControlForegroundBaseMediumBrush" Color="#B0B0B0"/>
+    <SolidColorBrush x:Key="SystemControlForegroundBaseMediumHighBrush" Color="#C0C0C0"/>
+    <SolidColorBrush x:Key="SystemControlForegroundBaseLowBrush" Color="#909090"/>
+    <SolidColorBrush x:Key="SystemControlForegroundBaseMediumLowBrush" Color="#8A8A8A"/>
+
+    <!-- Navy canvas + navy control surfaces (RGB(10,14,34) ramp) -->
+    <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#0A0E22"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundAltMediumHighBrush" Color="#0D1126"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundAltMediumBrush" Color="#0F1429"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundAltMediumLowBrush" Color="#10152B"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundAltLowBrush" Color="#12172E"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundBaseLowBrush" Color="#161B32"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundBaseMediumLowBrush" Color="#1A2037"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundBaseMediumBrush" Color="#1F253C"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundBaseMediumHighBrush" Color="#242B42"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundBaseHighBrush" Color="#2A3149"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundChromeBlackLowBrush" Color="#0A0E22"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundChromeBlackMediumBrush" Color="#0D1126"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundChromeBlackHighBrush" Color="#10152B"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumBrush" Color="#1A2037"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumMediumBrush" Color="#1F253C"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumHighBrush" Color="#242B42"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumLowBrush" Color="#141930"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundChromeWhiteBrush" Color="#161B32"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundListLowBrush" Color="#161B32"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundListMediumBrush" Color="#1F253C"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundListMediumMediumBrush" Color="#242B42"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundAccentBrush" Color="#B3934F"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundAccentDarkBrush" Color="#D9B462"/>
+    <SolidColorBrush x:Key="SystemControlBackgroundAccentLightBrush" Color="#A8864A"/>
+
+    <!-- Grey hover/selection highlights (non-accent) -->
+    <SolidColorBrush x:Key="SystemControlHighlightBaseLowBrush" Color="#2A3149"/>
+    <SolidColorBrush x:Key="SystemControlHighlightBaseMediumBrush" Color="#333C55"/>
+    <SolidColorBrush x:Key="SystemControlHighlightBaseHighBrush" Color="#3A435E"/>
+    <SolidColorBrush x:Key="SystemControlHighlightAltBaseLowBrush" Color="#2A3149"/>
+    <SolidColorBrush x:Key="SystemControlHighlightAltBaseMediumBrush" Color="#3A435E"/>
+    <SolidColorBrush x:Key="SystemControlHighlightAltBaseHighBrush" Color="#4A5370"/>
+    <SolidColorBrush x:Key="SystemControlHighlightListLowBrush" Color="#222841"/>
+    <SolidColorBrush x:Key="SystemControlHighlightListMediumBrush" Color="#2A3149"/>
+    <SolidColorBrush x:Key="SystemControlHighlightListMediumMediumBrush" Color="#333C55"/>
+    <SolidColorBrush x:Key="SystemControlDividerBrush" Color="#2A3149"/>
+    <SolidColorBrush x:Key="SystemControlPageBackgroundMediumBrush" Color="#0A0E22"/>
+    <SolidColorBrush x:Key="SystemControlPageBackgroundLowBrush" Color="#0A0E22"/>
+    <SolidColorBrush x:Key="SystemControlHeaderTextBrush" Color="#D9B462"/>
+
+    <!-- Keep disabled surfaces dim, not white -->
+    <SolidColorBrush x:Key="SystemControlDisabledBaseLowBrush" Color="#333C55"/>
+    <SolidColorBrush x:Key="SystemControlDisabledBaseMediumBrush" Color="#333C55"/>
+    <SolidColorBrush x:Key="SystemControlDisabledBaseHighBrush" Color="#3A435E"/>
+    <SolidColorBrush x:Key="SystemControlDisabledTransparentBrush" Color="#252C45"/>
+    <SolidColorBrush x:Key="SystemControlDisabledTextBrush" Color="#6A6A6A"/>
+    <SolidColorBrush x:Key="SystemControlDisabledAccentBrush" Color="#6E5A2E"/>
+    <SolidColorBrush x:Key="SystemControlDisabledChromeDisabledLowBrush" Color="#222841"/>
+    <SolidColorBrush x:Key="SystemControlDisabledChromeDisabledHighBrush" Color="#2A3149"/>
+    <SolidColorBrush x:Key="SystemControlDisabledChromeMediumLowBrush" Color="#1A2037"/>
+    <SolidColorBrush x:Key="SystemControlDisabledChromeMediumBrush" Color="#1A2037"/>
+    <SolidColorBrush x:Key="SystemControlDisabledChromeMediumHighBrush" Color="#1A2037"/>
+    <SolidColorBrush x:Key="SystemControlDisabledChromeHighBrush" Color="#1A2037"/>
+
+    <!-- CheckBox contrast (fix 1): UNCHECKED the box border is a LIGHT grey so the
+         empty box is clearly visible against the navy canvas; CHECKED the box fill
+         is a bright GREEN (deliberately NOT the star-gold accent) with a DARK navy
+         checkmark — so checked vs unchecked is obvious at a glance and never
+         gold-on-gold. These are the exact resource keys the Fluent CheckBox
+         template resolves (its PART_NormalRectangle border + CheckGlyph path).
+         Values are deliberately hardcoded against the theme palette: the checked
+         fill is chosen to read as a distinct "on" hue against every gold accent. -->
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUnchecked" Color="#161B32"/>
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#E6E6E6"/>
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundUnchecked" Color="#0A0E22"/>
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#3FA35F"/>
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#3FA35F"/>
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#0A0E22"/>
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#5CC47E"/>
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#5CC47E"/>
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundUncheckedPointerOver" Color="#0A0E22"/>
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#0A0E22"/>
+    <SolidColorBrush x:Key="CheckBoxBackgroundChecked" Color="Transparent"/>
+    <SolidColorBrush x:Key="CheckBoxBorderBrushChecked" Color="Transparent"/>
+    <SolidColorBrush x:Key="CheckBoxForegroundChecked" Color="#C8C8C8"/>
+    <SolidColorBrush x:Key="CheckBoxBackgroundUnchecked" Color="Transparent"/>
+    <SolidColorBrush x:Key="CheckBoxBorderBrushUnchecked" Color="Transparent"/>
+    <SolidColorBrush x:Key="CheckBoxForegroundUnchecked" Color="#C8C8C8"/>
+      </ResourceDictionary>
+    </Styles.Resources>
+</Styles>

@@ -1,0 +1,14 @@
+{
+  "name": "latency sweep (mapping completeness)",
+  "clock_ms": 400,
+  "latency_ms": 10,
+  "steps": [
+    { "kind": "status", "name": "Gear", "on": true, "detail": "lower landing gear" },
+    { "kind": "journal", "name": "DockingGranted", "detail": "pad granted" },
+    { "kind": "status", "name": "CargoScoop", "on": true, "detail": "open scoop" },
+    { "kind": "journal", "name": "Liftoff", "detail": "leave pad" },
+    { "kind": "status", "name": "Scooping", "on": true, "detail": "scooping fuel" },
+    { "kind": "journal", "name": "FuelScoop", "detail": "scoop contact" },
+    { "kind": "status", "name": "LowFuel", "on": true, "detail": "running on reserve" }
+  ]
+}

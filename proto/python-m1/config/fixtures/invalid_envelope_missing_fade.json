@@ -1,0 +1,7 @@
+{
+  "effects": {
+    "FSDJump": {
+      "envelope": { "attack_ms": 30 }
+    }
+  }
+}

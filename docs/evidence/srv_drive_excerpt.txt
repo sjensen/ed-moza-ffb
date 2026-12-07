@@ -1,0 +1,35 @@
+# SRV-chain drive evidence excerpt (2026-09-29). Full capture: ~/.hermes/profiles/chief/cache/scratch/srv_srvchain_20260929_1453.log
+# Every line below is a genuine SRV-chain (5FAA950,10,10,20,...) reader sample. Chain base+hops resolve to SRV offsets; ship would read 5FAA950,8,2A0,420.
+# First complete resolved SRV sample:
+[21:04:11.082] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x0 raw=NaN gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.082] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x0 raw=NaN gate=reject(sanity) bound=±30 G refresh=not
+[21:04:11.082] lifecycle mem                  field field=Sway chain=[5FAA950,10,10,20,418,918] addr=0x0 raw=NaN gate=reject(sanity) bound=±30 G refresh=not
+[21:04:11.082] lifecycle mem                  field field=Heave chain=[5FAA950,10,10,20,418,91C] addr=0x0 raw=NaN gate=reject(sanity) bound=±30 G refresh=not
+[21:04:11.082] lifecycle mem                  field field=Roll chain=[5FAA950,10,10,20,9F8,3B0] addr=0x1F7D1DD8518 raw=-2.87576 gate=pass bound=±100 rad/s refresh=not
+[21:04:11.082] lifecycle mem                  field field=Pitch chain=[5FAA950,10,10,20,9F8,3AC] addr=0x1F7D1DD8514 raw=-3.01802 gate=pass bound=±100 rad/s refresh=not
+[21:04:11.082] lifecycle mem                  field field=Yaw chain=[5FAA950,10,10,20,418,980] addr=0x0 raw=NaN gate=reject(sanity) bound=±100 rad/s refresh=not
+# Representative drive-phase samples (non-zero SRV Speed/Surge):
+[21:04:11.236] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x1F7D2BA09F8 raw=-0.107678 gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.236] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x1F7D2BA09F8 raw=-0.117134 gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.237] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x1F7D2BA09F8 raw=-0.13492 gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.237] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x1F7D2BA09F8 raw=-0.143934 gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.238] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x1F7D2BA09F8 raw=-0.155098 gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.238] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x1F7D2BA09F8 raw=-0.171724 gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.239] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x1F7D2BA09F8 raw=-0.180763 gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.239] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x1F7D2BA09F8 raw=-0.199044 gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.240] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x1F7D2BA09F8 raw=-0.208395 gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.240] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x1F7D2BA09F8 raw=-0.219033 gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.241] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x1F7D2BA09F8 raw=-0.235111 gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.241] lifecycle mem                  field field=Speed chain=[5FAA950,10,10,20,418,920] addr=0x1F7D2BA09F8 raw=-0.243966 gate=reject(sanity) bound=0..3000 m/s refresh=not
+[21:04:11.233] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x1F7D2BA0A38 raw=-0.274509 gate=pass bound=±30 G refresh=not
+[21:04:11.233] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x1F7D2BA0A38 raw=-0.274491 gate=pass bound=±30 G refresh=not
+[21:04:11.234] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x1F7D2BA0A38 raw=-0.274437 gate=pass bound=±30 G refresh=not
+[21:04:11.234] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x1F7D2BA0A38 raw=-0.274401 gate=pass bound=±30 G refresh=not
+[21:04:11.235] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x1F7D2BA0A38 raw=-0.274357 gate=pass bound=±30 G refresh=not
+[21:04:11.235] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x1F7D2BA0A38 raw=-0.274267 gate=pass bound=±30 G refresh=not
+[21:04:11.235] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x1F7D2BA0A38 raw=-0.274206 gate=pass bound=±30 G refresh=not
+[21:04:11.236] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x1F7D2BA0A38 raw=-0.274089 gate=pass bound=±30 G refresh=not
+[21:04:11.236] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x1F7D2BA0A38 raw=-0.274011 gate=pass bound=±30 G refresh=not
+[21:04:11.237] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x1F7D2BA0A38 raw=-0.273853 gate=pass bound=±30 G refresh=not
+[21:04:11.237] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x1F7D2BA0A38 raw=-0.273762 gate=pass bound=±30 G refresh=not
+[21:04:11.238] lifecycle mem                  field field=Surge chain=[5FAA950,10,10,20,418,960] addr=0x1F7D2BA0A38 raw=-0.273647 gate=pass bound=±30 G refresh=not

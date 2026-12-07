@@ -1,0 +1,17 @@
+{
+  "timestamp": "2026-09-22T21:00:00Z",
+  "event": "Status",
+  "Flags": 1048593,
+  "Flags2": 0,
+  "Pips": [2, 2, 2],
+  "FireGroup": 1,
+  "GuiFocus": 0,
+  "Fuel": { "FuelMain": 18.4, "FuelReservoir": 0.42 },
+  "Cargo": 0,
+  "LegalState": "Clean",
+  "Altitude": 250.5,
+  "Latitude": 12.345,
+  "Longitude": -45.678,
+  "Heading": 90,
+  "BodyName": "Sol"
+}

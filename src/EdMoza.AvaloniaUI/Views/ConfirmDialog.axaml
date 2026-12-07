@@ -1,0 +1,21 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:EdMoza.AvaloniaUI.Views"
+        x:Class="EdMoza.AvaloniaUI.Views.ConfirmDialog"
+        Width="420"
+        SizeToContent="Height"
+        MinWidth="420"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        ShowInTaskbar="False">
+    <StackPanel Margin="18" Spacing="14">
+        <TextBlock Text="{Binding Message}"
+                   TextWrapping="Wrap"
+                   FontSize="14"
+                   Foreground="#D9B462"/>
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Content="No" Click="OnNo"/>
+            <Button Content="Yes" Click="OnYes" IsDefault="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

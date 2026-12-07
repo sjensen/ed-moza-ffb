@@ -1,0 +1,352 @@
+{
+  "effects": {
+    "ApproachBody": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 220,
+      "enabled": true,
+      "magnitude": 0.15,
+      "period": 200,
+      "type": "sine"
+    },
+    "ApproachSettlement": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 220,
+      "enabled": true,
+      "magnitude": 0.15,
+      "period": 200,
+      "type": "sine"
+    },
+    "CargoScoop": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 200,
+      "enabled": true,
+      "magnitude": 0.18,
+      "period": 200,
+      "type": "sine"
+    },
+    "CockpitBreached": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 700,
+      "enabled": true,
+      "magnitude": 0.55,
+      "period": 200,
+      "type": "square"
+    },
+    "Died": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 800,
+      "enabled": true,
+      "magnitude": 0.6,
+      "period": 100,
+      "type": "square"
+    },
+    "DockFighter": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 250,
+      "enabled": true,
+      "magnitude": 0.22,
+      "period": 200,
+      "type": "sine"
+    },
+    "DockSRV": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 250,
+      "enabled": true,
+      "magnitude": 0.22,
+      "period": 200,
+      "type": "sine"
+    },
+    "Docked": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 300,
+      "enabled": true,
+      "magnitude": 0.12,
+      "period": 200,
+      "type": "constant"
+    },
+    "DockingCancelled": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 120,
+      "enabled": true,
+      "magnitude": 0.1,
+      "period": 200,
+      "type": "constant"
+    },
+    "DockingDenied": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 150,
+      "enabled": true,
+      "magnitude": 0.15,
+      "period": 200,
+      "type": "constant"
+    },
+    "DockingGranted": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 200,
+      "enabled": true,
+      "magnitude": 0.2,
+      "period": 200,
+      "type": "sine"
+    },
+    "DockingRequested": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 150,
+      "enabled": true,
+      "magnitude": 0.15,
+      "period": 200,
+      "type": "sine"
+    },
+    "DockingTimeout": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 200,
+      "enabled": true,
+      "magnitude": 0.15,
+      "period": 200,
+      "type": "constant"
+    },
+    "EscapeInterdiction": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 400,
+      "enabled": true,
+      "magnitude": 0.3,
+      "period": 200,
+      "type": "ramp"
+    },
+    "FSDJump": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 500,
+      "enabled": true,
+      "envelope": {
+        "attack_level": 0.0,
+        "attack_ms": 30,
+        "fade_level": 0.0,
+        "fade_ms": 80
+      },
+      "magnitude": 0.35,
+      "period": 200,
+      "type": "sine"
+    },
+    "FsdCharging": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 0,
+      "enabled": true,
+      "magnitude": 0.22,
+      "period": 200,
+      "type": "ramp"
+    },
+    "FsdCooldown": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 0,
+      "enabled": true,
+      "magnitude": 0.2,
+      "period": 180,
+      "type": "sine"
+    },
+    "FuelScoop": {
+      "axis": "x",
+      "direction": 0,
+      "duration_ms": 200,
+      "enabled": true,
+      "magnitude": 0.18,
+      "period": 200,
+      "type": "sine"
+    },
+    "Gear": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 150,
+      "enabled": true,
+      "magnitude": 0.28,
+      "period": 200,
+      "type": "constant"
+    },
+    "Hardpoints": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 180,
+      "enabled": true,
+      "magnitude": 0.22,
+      "period": 200,
+      "type": "sine"
+    },
+    "HullDamage": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 350,
+      "enabled": true,
+      "envelope": {
+        "attack_level": 0.0,
+        "attack_ms": 10,
+        "fade_level": 0.0,
+        "fade_ms": 60
+      },
+      "magnitude": 0.45,
+      "period": 200,
+      "type": "sine"
+    },
+    "Interdicted": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 500,
+      "enabled": true,
+      "magnitude": 0.35,
+      "period": 200,
+      "type": "sawtooth_up"
+    },
+    "Interdiction": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 500,
+      "enabled": true,
+      "magnitude": 0.25,
+      "period": 200,
+      "type": "sawtooth_up"
+    },
+    "LaunchFighter": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 250,
+      "enabled": true,
+      "magnitude": 0.25,
+      "period": 200,
+      "type": "sine"
+    },
+    "LaunchSRV": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 250,
+      "enabled": true,
+      "magnitude": 0.25,
+      "period": 200,
+      "type": "sine"
+    },
+    "Liftoff": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 200,
+      "enabled": true,
+      "magnitude": 0.2,
+      "period": 200,
+      "type": "constant"
+    },
+    "LowFuel": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 0,
+      "enabled": true,
+      "magnitude": 0.28,
+      "period": 500,
+      "type": "square"
+    },
+    "MassLocked": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 0,
+      "enabled": true,
+      "magnitude": 0.25,
+      "period": 200,
+      "type": "damper"
+    },
+    "Overheating": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 0,
+      "enabled": true,
+      "magnitude": 0.3,
+      "period": 150,
+      "type": "sine"
+    },
+    "Scooping": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 0,
+      "enabled": true,
+      "magnitude": 0.18,
+      "period": 250,
+      "type": "sine"
+    },
+    "Shields": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 250,
+      "enabled": true,
+      "magnitude": 0.25,
+      "period": 200,
+      "type": "sine"
+    },
+    "StartJump": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 400,
+      "enabled": true,
+      "magnitude": 0.3,
+      "period": 200,
+      "type": "ramp"
+    },
+    "SupercruiseEntry": {
+      "axis": "x",
+      "direction": 0,
+      "duration_ms": 300,
+      "enabled": true,
+      "magnitude": 0.22,
+      "period": 200,
+      "type": "sine"
+    },
+    "SupercruiseExit": {
+      "axis": "x",
+      "direction": 0,
+      "duration_ms": 300,
+      "enabled": true,
+      "magnitude": 0.22,
+      "period": 200,
+      "type": "sine"
+    },
+    "Touchdown": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 250,
+      "enabled": true,
+      "magnitude": 0.35,
+      "period": 200,
+      "type": "constant"
+    },
+    "UnderAttack": {
+      "axis": "xy",
+      "direction": 0,
+      "duration_ms": 300,
+      "enabled": true,
+      "magnitude": 0.3,
+      "period": 120,
+      "type": "square"
+    },
+    "Undocked": {
+      "axis": "y",
+      "direction": 0,
+      "duration_ms": 120,
+      "enabled": true,
+      "magnitude": 0.1,
+      "period": 200,
+      "type": "constant"
+    }
+  },
+  "gain": 0.5,
+  "telemetry_dir": "",
+  "version": 1
+}

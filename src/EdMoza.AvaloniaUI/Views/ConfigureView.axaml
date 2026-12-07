@@ -1,0 +1,197 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EdMoza.AvaloniaUI.Views"
+             x:Class="EdMoza.AvaloniaUI.Views.ConfigureView">
+    <!-- Configure tab (t_5663d1d8): the voice + FFB content moved OUT to the
+         Voices & FFB tab (VoicesFfbView). What remains here is the connection /
+         system surface: Profiles, Telemetry, Status Poll, Memory Telemetry, and the
+         Engine / Device / Logging settings + Save. The Configured Actions row
+         templates (ActionRowTemplate / FlagRowTemplate) and their static option lists
+         now live with the moved content (VoicesFfbView / ConfigureView statics), so
+         nothing here references them. -->
+
+    <!-- HorizontalScrollBarVisibility=Disabled constrains the page to the window width
+         so no child (e.g. a long-watermark TextBox) can stretch the layout past the
+         viewport — the page always fits, horizontal space is well-used. -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16,8,16,8">
+            <TextBlock Text="Configure ED-MOZA FFB Bridge" FontWeight="Bold" FontSize="20" Margin="0,0,0,16"/>
+
+            <!-- Profiles (t_40ff8d10): named multi-config presets. Save the current
+                 config under a name, load a saved profile back (live-applied to a
+                 running engine via the existing PollConfigChanges/ApplyLiveConfig
+                 seam), or delete one. The active profile persists across restarts. -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Profiles" FontWeight="Bold"/>
+                    <TextBlock Text="Save and switch between named configs (combat, exploration, VR, ...). Saving under a name makes it the active profile; loading one applies it live if the engine is running. The active profile is restored on the next launch." TextWrapping="Wrap"/>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Active profile:" VerticalAlignment="Center"/>
+                        <TextBlock Name="ActiveProfileNameText" Text="{Binding ActiveProfileName, Mode=OneWay}"
+                                   FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox Name="ProfileComboBox"
+                                  ItemsSource="{Binding ProfileNames, Mode=OneWay}"
+                                  SelectedItem="{Binding SelectedProfileName, Mode=TwoWay}"
+                                  MinWidth="180"/>
+                        <Button Content="Load" Click="LoadProfile_Click"/>
+                        <Button Content="Delete" Click="DeleteProfile_Click"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox Name="NewProfileNameTextBox" MinWidth="180"
+                                 Watermark="New profile name (Save-as)"/>
+                        <Button Content="Save as new profile" Click="SaveProfile_Click"/>
+                    </StackPanel>
+
+                    <TextBlock Name="ProfileStatusText" Foreground="#E8A33D" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Telemetry Directory -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Telemetry Directory" FontWeight="Bold"/>
+                    <TextBlock Text="Directory where telemetry data is saved"/>
+                    <TextBox Name="TelemetryDirTextBox" Text="{Binding Config.TelemetryDir, Mode=TwoWay}"
+                             Watermark="e.g., %USERPROFILE%\Saved Games\Frontier Developments\Elite Dangerous"/>
+                    <TextBlock Text="{Binding TelemetryDirError}" Foreground="Red" FontSize="12"/>
+                    <Button Content="Browse..." Click="BrowseTelemetryDir"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Memory Telemetry (PRD §2 motion surface) -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Memory Telemetry" FontWeight="Bold"/>
+                    <TextBlock Text="Read continuous motion (pitch/roll/yaw/speed) from the game
+process."/>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Enabled" VerticalAlignment="Center"/>
+                        <CheckBox IsChecked="{Binding Config.MemoryTelemetry.Enabled, Mode=TwoWay}" Content="Read motion from process memory"/>
+                    </StackPanel>
+
+                    <TextBlock Text="Process Name"/>
+                    <TextBox Text="{Binding Config.MemoryTelemetry.ProcessName, Mode=TwoWay}"
+                             Watermark="EliteDangerous64"/>
+
+                    <TextBlock Text="Sample Rate (Hz - 1..200)"/>
+                    <NumericUpDown Minimum="1" Maximum="200" Increment="1"
+                                   Value="{Binding Config.MemoryTelemetry.SampleHz, Mode=TwoWay}"/>
+
+                    <TextBlock Text="ED Game Version"/>
+                    <TextBox Text="{Binding Config.MemoryTelemetry.GameVersion, Mode=TwoWay}"
+                             Watermark="e.g., 4.4.1.0 (offsets are version-specific)"/>
+
+                    <TextBlock Text="Offset Source"/>
+                    <TextBox Text="{Binding Config.MemoryTelemetry.Source, Mode=TwoWay}"
+                             Watermark="wagnard-xml"/>
+
+                    <TextBlock Text="Survivor Bases (optional, hex, comma-separated)"/>
+                    <TextBox Text="{Binding Config.MemoryTelemetry.SurvivorBases, Mode=TwoWay}"
+                             Watermark="e.g., 1000002000,1000020588 — memscan --bases narrowing set (empty = re-scan)"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Engine Settings -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Engine Settings" FontWeight="Bold"/>
+                    <Grid ColumnDefinitions="115,110,110,110" RowDefinitions="*,*">
+                        <TextBlock Grid.Column="0" Grid.Row="0" Text="Continuous" VerticalAlignment="Center"/>
+                        <NumericUpDown Name="ContinuousUpdateIntervalMs" Minimum="1" Maximum="1000"
+                                       Value="{Binding Config.Engine.ContinuousUpdateIntervalMs, Mode=TwoWay}"
+                                       Grid.Column="1" Grid.Row="0"/>
+
+                        <TextBlock Grid.Column="0" Grid.Row="1" Text="Burst Coalesce" VerticalAlignment="Center"/>
+                        <NumericUpDown Name="BurstCoalesceMs" Minimum="10" Maximum="1000"
+                                       Value="{Binding Config.Engine.BurstCoalesceMs, Mode=TwoWay}"
+                                       Grid.Column="1" Grid.Row="1"/>
+
+                        <TextBlock Grid.Column="2" Grid.Row="1" Text="Max Continuous" VerticalAlignment="Center"/>
+                        <NumericUpDown Name="MaxContinuousMs" Minimum="0" Maximum="1000"
+                                       Value="{Binding Config.Engine.MaxContinuousMs, Mode=TwoWay}"
+                                       Grid.Column="3" Grid.Row="1"/>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="115,110,110,110" RowDefinitions="*,*">
+                        <TextBlock Grid.Column="0" Grid.Row="0" Text="Index Start" VerticalAlignment="Center"/>
+                        <NumericUpDown Name="IndexStart" Minimum="1" Maximum="1000"
+                                       Value="{Binding Config.Engine.IndexStart, Mode=TwoWay}"
+                                       Grid.Column="1" Grid.Row="0"/>
+
+                        <TextBlock Grid.Column="2" Grid.Row="0" Text="Index End" VerticalAlignment="Center"/>
+                        <NumericUpDown Name="IndexEnd" Minimum="1" Maximum="1000"
+                                       Value="{Binding Config.Engine.IndexEnd, Mode=TwoWay}"
+                                       Grid.Column="3" Grid.Row="0"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Device Settings -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Device Settings" FontWeight="Bold"/>
+                    <TextBlock Text="Preferred Device Name"/>
+                    <TextBox Name="PreferredNameTextBox" Text="{Binding Config.Device.PreferredName, Mode=TwoWay}"
+                             Watermark="Leave empty for auto-detection"/>
+
+                    <TextBlock Text="Auto Reconnect Min (ms)"/>
+                    <NumericUpDown Name="AutoReconnectMin" Minimum="0" Maximum="600000" Increment="100"
+                                   Value="{Binding DeviceAutoReconnect0, Mode=TwoWay}"/>
+                    <TextBlock Text="Auto Reconnect Max (ms)"/>
+                    <NumericUpDown Name="AutoReconnectMax" Minimum="0" Maximum="600000" Increment="100"
+                                   Value="{Binding DeviceAutoReconnect1, Mode=TwoWay}"/>
+
+                    <TextBlock Text="FFB Enable Parameter"/>
+                    <TextBox Name="FfbEnableParamTextBox" Text="{Binding Config.Device.FfbEnableParam, Mode=TwoWay}"
+                             Watermark="Main_CtrlFfbEnable"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Logging Settings -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Logging Settings" FontWeight="Bold"/>
+                    <TextBlock Text="Log File Path"/>
+                    <TextBox Name="LogFileTextBox" Text="{Binding Config.Logging.File, Mode=TwoWay}"
+                             Watermark="%LOCALAPPDATA%\EDMozaBridge\bridge.log"/>
+                    <TextBlock Text="{Binding LogFileError}" Foreground="Red" FontSize="12"/>
+                    <Button Content="Browse..." Click="BrowseLogFile"/>
+
+                    <Grid ColumnDefinitions="105,110,95,110" RowDefinitions="*,*">
+                        <TextBlock Grid.Column="0" Grid.Row="0" Text="Level" VerticalAlignment="Center"/>
+                        <ComboBox Name="LogLevelComboBox"
+                                  ItemsSource="{x:Static local:ConfigureView.LogLevelOptions}"
+                                  SelectedItem="{Binding Config.Logging.Level, Mode=TwoWay}"
+                                  Grid.Column="1" Grid.Row="0"
+                                  ToolTip.Tip="Canonical engine log level — debug/info/warn/error (warn = quiet default; causes &amp; signals still land at every level)"/>
+
+                        <TextBlock Grid.Column="2" Grid.Row="0" Text="Max Bytes" VerticalAlignment="Center"/>
+                        <NumericUpDown Name="MaxBytesNumeric" Minimum="1024" Maximum="10485760"
+                                       Value="{Binding Config.Logging.MaxBytes, Mode=TwoWay}"
+                                       Grid.Column="3" Grid.Row="0"/>
+
+                        <TextBlock Grid.Column="0" Grid.Row="1" Text="Backup Count" VerticalAlignment="Center"/>
+                        <NumericUpDown Name="BackupCountNumeric" Minimum="0" Maximum="10"
+                                       Value="{Binding Config.Logging.BackupCount, Mode=TwoWay}"
+                                       Grid.Column="1" Grid.Row="1"/>
+                    </Grid>
+
+                    <CheckBox Name="TraceAdapterSuccessesCheckBox"
+                              IsChecked="{Binding Config.Logging.TraceAdapterSuccesses, Mode=TwoWay}"
+                              Content="Trace every FFB command to adapter-trace.log - use for audit sessions only, large file"
+                              ToolTip.Tip="Writes every '-> OK' send line to adapter-trace.log for an audited session — a large file. adapter-trace.log has NO rotation line cap, so it grows fast when enabled. '-> FAIL' lines are always written regardless."/>
+                </StackPanel>
+            </Border>
+
+            <!-- Save Button -->
+            <Button Content="Save Configuration" Click="OnSave" HorizontalAlignment="Right"
+                    Margin="0,0,0,16" Width="150" Height="32"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

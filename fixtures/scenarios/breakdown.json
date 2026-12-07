@@ -1,0 +1,13 @@
+{
+  "name": "breakdown sequence",
+  "clock_ms": 500,
+  "latency_ms": 12,
+  "steps": [
+    { "kind": "journal", "name": "StartJump", "detail": "FSD charge initiated" },
+    { "kind": "journal", "name": "FSDJump", "detail": "jump arrival nanopulse" },
+    { "kind": "status", "name": "Overheating", "on": true, "detail": "heat rising" },
+    { "kind": "journal", "name": "HullDamage", "detail": "taking fire" },
+    { "kind": "status", "name": "Overheating", "on": false, "detail": "cooling off" },
+    { "kind": "journal", "name": "Docked", "detail": "docked at station" }
+  ]
+}

@@ -1,0 +1,2 @@
+# Dev/test dependencies only. Runtime is stdlib-only.
+pytest>=7.0

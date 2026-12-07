@@ -1,0 +1,53 @@
+# NOTICE — Third-Party & Vendor Components
+
+## MOZA Flight SDK (proprietary vendor artifact)
+
+This project integrates MOZA's **Flight SDK** (`MOZA_SDK.dll`, this release targets
+version 1.0.0.6) to drive MOZA flight force-feedback bases (AB6, AB9, AY90, AY210).
+
+- **Source:** `https://mozaracing.com/pages/sdk` → Flight SDK (the English
+  `…- enUS.zip`). See `docs/moza-sdk-notes.md` for provisioning facts + pointers.
+- **License:** Proprietary. Owned by MOZA Racing / Shenzhen GUDASEN (gudsen). Not covered by
+  this project's MIT license.
+- **Distribution:** The DLL shipping inside a built/released artifact is MOZA's property and is
+  distributed under MOZA's own terms. This project does **not** redistribute `MOZA_SDK.dll` in
+  source form, and **does not vendor any MOZA SDK source/docs** in the repo; end users provision
+  it on-disk at install time (`scripts/provision_moza_sdk.py`) or obtain it from MOZA's SDK page.
+- **DeviceService:** the SDK requires DeviceService ≥ 1.1.0.0 (see
+  `docs/moza-sdk-notes.md`).
+
+### Responsibilities
+- Never modify `MOZA_SDK.dll`.
+- Record the bundled SDK version in every release's changelog.
+- Keep the SDK docs (in the extracted package) for reference; do not claim them as this project's.
+
+## Reference projects (vendored source — see `THIRD-PARTY.md`)
+
+These projects are **vendored verbatim under `proto/community/`** and are not
+part of this project's MIT-licensed source. Their own `LICENSE` files are kept
+alongside them and govern those directories.
+
+| Project | License | Copyright | Path |
+|---|---|---|---|
+| **EDForceFeedback** | MIT | © 2019 bobhelander | `proto/community/EDForceFeedback/` |
+| **EDHaptics** | MIT | © 2026 Lunch | `proto/community/EDHaptics/` (LICENSE + README only) |
+| **tux-ffb** | **GPL-3.0-only** | © Max Roberts | `proto/community/tux-ffb/` |
+
+**No code from any of them is copied, adapted, linked, or compiled into the
+`ED-MOZA FFB Bridge` binaries.** The architecture and event map were informed by
+EDForceFeedback and its XInput fork (Fenris159, MIT); the MOZA flight-base
+command surface was researched from tux-ffb's published protocol work. The
+production implementation is original C#/.NET and shares no source with them.
+
+**GPL-3.0 warning:** `proto/community/tux-ffb/` is GPL-3.0-only and separate
+from this project. Forking or redistributing this repository does not license
+that directory under MIT. Keep its terms intact or remove the directory; never
+merge its code into a differently-licensed product.
+
+Full per-component inventory: `THIRD-PARTY.md`.
+
+
+## Fixtures
+
+Test fixtures are **sanitized** telemetry samples (fake system names, generic values).
+Real personal Elite Dangerous journal files must never be committed — see `.gitignore`.
