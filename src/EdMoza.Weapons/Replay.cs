@@ -1,0 +1,50 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace EdMoza.Weapons;
+
+/// <summary>
+/// Reads a tap capture (the same line format EdMoza.Tap writes to tap.log) and returns real
+/// TapEvents. This is what makes "the engine works" a claim about measured data instead of a
+/// scripted happy path: every published cue can be replayed against the session it came from.
+/// </summary>
+public static class Replay
+{
+    // v1 of the tap wrote only seq/tick/id/obj; v2 added kind/sem/d/az/fl. Both must replay, or the
+    // earliest captures cannot be used as regression evidence.
+    private static readonly Regex Ev = new(
+        @"ev seq=(?<seq>\d+)\s+tick=(?<tick>\d+)\s+id=(?<id>\d+)\s+obj=(?<obj>\d+)" +
+        @"(?:\s+kind=(?<kind>\d+))?(?:\s+sem=(?<sem>\d+))?(?:\s+d=(?<d>-?[\d.]+))?" +
+        @"(?:\s+az=(?<az>-?[\d.]+))?(?:\s+fl=(?<fl>\d+))?",
+        RegexOptions.Compiled);
+
+    private static int Int(Group g, int fallback) => g.Success ? int.Parse(g.Value, CultureInfo.InvariantCulture) : fallback;
+    private static float Float(Group g, float fallback) => g.Success ? float.Parse(g.Value, CultureInfo.InvariantCulture) : fallback;
+
+    public static IEnumerable<TapEvent> Read(string path)
+    {
+        using var reader = new StreamReader(path);
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            var m = Ev.Match(line);
+            if (!m.Success) continue;
+
+            yield return new TapEvent(
+                Seq: ulong.Parse(m.Groups["seq"].Value, CultureInfo.InvariantCulture),
+                TickMs: long.Parse(m.Groups["tick"].Value, CultureInfo.InvariantCulture),
+                UnixMs: 0,
+                GameObject: ulong.Parse(m.Groups["obj"].Value, CultureInfo.InvariantCulture),
+                EventId: uint.Parse(m.Groups["id"].Value, CultureInfo.InvariantCulture),
+                Kind: (ushort)Int(m.Groups["kind"], TapEvent.KindPost),
+                Flags: (uint)Int(m.Groups["fl"], 1),
+                DistanceM: Float(m.Groups["d"], 0f),
+                AzimuthDeg: Float(m.Groups["az"], 0f),
+                LocalVerified: Int(m.Groups["fl"], 1) != 0);
+        }
+    }
+
+    /// <summary>Only events inside [fromSeq, toSeq] (inclusive), for boundary-disciplined analysis.</summary>
+    public static IEnumerable<TapEvent> Read(string path, ulong fromSeq, ulong toSeq = ulong.MaxValue)
+        => Read(path).Where(e => e.Seq >= fromSeq && e.Seq <= toSeq);
+}

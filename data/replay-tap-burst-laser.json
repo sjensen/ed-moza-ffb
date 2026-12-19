@@ -1,0 +1,81 @@
+{
+  "capture": "tap-burst-laser.log",
+  "map": "Elite Dangerous Odyssey 4.33 (captures 2026-12-19)",
+  "events": 3053,
+  "duration_s": 282,
+  "fired": 108,
+  "refreshed": 0,
+  "released": 0,
+  "deduped": 32,
+  "rate_capped": 0,
+  "ignored": 2086,
+  "unmapped": 827,
+  "families": {
+    "burst": 108
+  },
+  "voices": {
+    "weapon_burst_medium": 108
+  },
+  "top_unmapped": [
+    {
+      "id": 3470386858,
+      "n": 528,
+      "objs": 2
+    },
+    {
+      "id": 202938071,
+      "n": 40,
+      "objs": 1
+    },
+    {
+      "id": 1322456305,
+      "n": 26,
+      "objs": 2
+    },
+    {
+      "id": 1977172498,
+      "n": 16,
+      "objs": 2
+    },
+    {
+      "id": 3671383386,
+      "n": 12,
+      "objs": 4
+    },
+    {
+      "id": 144203961,
+      "n": 10,
+      "objs": 5
+    },
+    {
+      "id": 554843660,
+      "n": 8,
+      "objs": 4
+    },
+    {
+      "id": 2076828221,
+      "n": 8,
+      "objs": 4
+    },
+    {
+      "id": 3475545622,
+      "n": 8,
+      "objs": 4
+    },
+    {
+      "id": 2763473409,
+      "n": 7,
+      "objs": 1
+    },
+    {
+      "id": 1025583992,
+      "n": 5,
+      "objs": 1
+    },
+    {
+      "id": 1001554686,
+      "n": 5,
+      "objs": 5
+    }
+  ]
+}

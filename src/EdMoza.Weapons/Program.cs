@@ -13,6 +13,7 @@ internal static class Cli
             return args[0] switch
             {
                 "preview" => Preview(args),
+                "replay" => ReplayCapture(args),
                 "lint" => Lint(args),
                 "selftest" => SelfTest(),
                 "-h" or "--help" or "help" => Usage(),
@@ -32,12 +33,16 @@ internal static class Cli
 EdMoza.Weapons - weapon haptic classification and timing (no game required)
 
   preview --scenario <file.json> --map <file.json> [--json] [--dedupe-ms N]
+  replay  --capture <tap.log>     --map <file.json> [--json] [--from-seq N]
   lint    --map <file.json>
   selftest
 
 preview replays a scripted weapon session through the cue map and prints the haptic
-timeline the bridge would emit. It sends no forces; hardware wiring lands with the
-tap (W1) so tuning is judged against real events.
+timeline the bridge would emit. It sends no forces.
+
+replay runs the engine against a real tap capture, so every published cue can be
+checked against the session it was measured in: how many hits fired per family, how
+many continuous voices refreshed, and which ids are still unmapped.
 """);
         return 0;
     }
@@ -151,6 +156,80 @@ tap (W1) so tuning is judged against real events.
         return 0;
     }
 
+    private static int ReplayCapture(string[] args)
+    {
+        var capturePath = Arg(args, "--capture") ?? throw new ArgumentException("--capture is required");
+        var mapPath = Arg(args, "--map") ?? throw new ArgumentException("--map is required");
+        var asJson = Flag(args, "--json");
+        var fromSeq = ulong.TryParse(Arg(args, "--from-seq"), out var f) ? f : 0UL;
+
+        var map = LoadMap(mapPath);
+        var engine = new WeaponEngine(map);
+
+        var families = new Dictionary<string, int>(StringComparer.Ordinal);
+        var firedByVoice = new Dictionary<string, int>(StringComparer.Ordinal);
+        long events = 0, firstTick = 0, lastTick = 0;
+
+        foreach (var e in Replay.Read(capturePath, fromSeq))
+        {
+            if (events == 0) firstTick = e.TickMs;
+            lastTick = e.TickMs;
+            events++;
+            foreach (var h in engine.Process(e))
+            {
+                if (h.Disposition != "fired") continue;
+                families[h.Family] = families.GetValueOrDefault(h.Family) + 1;
+                firedByVoice[h.Voice] = firedByVoice.GetValueOrDefault(h.Voice) + 1;
+            }
+        }
+        engine.FlushAll(lastTick);
+
+        // Re-run the unmapped ids so the report can name them (the counter alone is not actionable).
+        var unmapped = Replay.Read(capturePath, fromSeq)
+            .Where(e => !map.Cues.Any(c => c.EventId == e.EventId) && !map.Ignored.Any(i => i.EventId == e.EventId))
+            .GroupBy(e => e.EventId)
+            .Select(g => new { id = g.Key, n = g.Count(), objs = g.Select(e => e.GameObject).Distinct().Count() })
+            .OrderByDescending(x => x.n)
+            .Take(12)
+            .ToList();
+
+        if (asJson)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                capture = Path.GetFileName(capturePath),
+                map = map.GameVersion,
+                events,
+                duration_s = Math.Round((lastTick - firstTick) / 1000.0, 1),
+                fired = engine.Fired,
+                refreshed = engine.Refreshed,
+                released = engine.Released,
+                deduped = engine.Deduped,
+                rate_capped = engine.RateCapped,
+                ignored = engine.IgnoredCount,
+                unmapped = engine.Unmapped,
+                families,
+                voices = firedByVoice,
+                top_unmapped = unmapped,
+            }, new JsonSerializerOptions { WriteIndented = true }));
+            return 0;
+        }
+
+        Console.WriteLine($"capture {Path.GetFileName(capturePath)} — {events} events over {(lastTick - firstTick) / 1000.0:0.0} s, map {map.GameVersion}");
+        Console.WriteLine($"fired {engine.Fired}  refreshed {engine.Refreshed}  released {engine.Released}  " +
+                          $"deduped {engine.Deduped}  rate-capped {engine.RateCapped}  " +
+                          $"ignored {engine.IgnoredCount}  unmapped {engine.Unmapped}");
+        Console.WriteLine();
+        foreach (var kv in families.OrderByDescending(k => k.Value))
+            Console.WriteLine($"  {kv.Key,-22} {kv.Value,5} hits");
+        if (unmapped.Count > 0)
+        {
+            Console.WriteLine("  unmapped ids (top 12):");
+            foreach (var u in unmapped) Console.WriteLine($"    {u.id,-12} {u.n,5} events on {u.objs} obj");
+        }
+        return 0;
+    }
+
     private static int SelfTest()
     {
         var failures = new List<string>();
@@ -162,8 +241,10 @@ tap (W1) so tuning is judged against real events.
             Cues =
             {
                 new Cue { EventId = 1, Family = "multicannon", Size = "medium", Voice = "weapon_multicannon_medium", Magnitude = 0.5, Evidence = "selftest" },
-                new Cue { EventId = 2, Family = "beam", Size = "medium", Voice = "weapon_beam_medium", Kind = "start", Magnitude = 0.4, Evidence = "selftest" },
+                new Cue { EventId = 2, Family = "beam", Size = "medium", Voice = "weapon_beam_medium", Kind = "start",
+                           Magnitude = 0.4, Continuous = true, TimeoutMs = 700, Evidence = "selftest" },
             },
+            Ignored = { new IgnoredId { EventId = 3, Reason = "heat alarm, per-module", Evidence = "selftest" } },
         };
 
         var e = new WeaponEngine(map);
@@ -180,10 +261,25 @@ tap (W1) so tuning is judged against real events.
         var d = e.Process(new TapEvent(4, t + 50, 0, 1, 999, TapEvent.KindPost, 1, 0, 0, true));
         Check("unknown event is reported unmapped", d[0].Disposition == "unmapped" && e.Unmapped == 1);
 
+        var ig = e.Process(new TapEvent(6, t + 60, 0, 1, 3, TapEvent.KindPost, 1, 0, 0, true));
+        Check("ignored id never becomes a voice", ig[0].Disposition == "ignored" && e.IgnoredCount == 1);
+
         var s = e.Process(new TapEvent(5, t + 100, 0, 5, 2, TapEvent.KindStart, 1, 0, 0, true));
         Check("beam start fires", s[0].Disposition == "fired");
+
+        // A held beam re-posts every ~500 ms: it must refresh, not re-strike.
+        var r1 = e.Process(new TapEvent(7, t + 600, 0, 5, 2, TapEvent.KindStart, 1, 0, 0, true));
+        Check("beam refresh does not re-fire", r1[0].Disposition == "refreshed");
+        var r2 = e.Process(new TapEvent(8, t + 1100, 0, 5, 2, TapEvent.KindStart, 1, 0, 0, true));
+        Check("beam keeps refreshing while held", r2[0].Disposition == "refreshed");
+
         var rel = e.ReleaseExpired(t + 5000);
         Check("beam auto-releases after timeout", rel.Any(h => h.Disposition == "released"));
+
+        // The plasma lesson: an impulse cue must not turn into a running voice just because the tap
+        // posts kind=2 (ExecuteActionOnEvent) on the same id.
+        var tail = e.Process(new TapEvent(9, t + 5200, 0, 6, 1, TapEvent.KindStart, 1, 0, 0, true));
+        Check("kind=2 on an impulse cue stays an impulse", tail[0].Disposition == "fired");
 
         foreach (var f in failures) Console.WriteLine($"FAIL {f}");
         Console.WriteLine(failures.Count == 0 ? "selftest OK" : $"{failures.Count} failure(s)");

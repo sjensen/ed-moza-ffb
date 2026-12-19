@@ -1,0 +1,98 @@
+{
+  "capture": "tap-anaconda-mixed.log",
+  "map": "Elite Dangerous Odyssey 4.33 (captures 2026-12-19)",
+  "events": 24176,
+  "duration_s": 2412.4,
+  "fired": 418,
+  "refreshed": 15,
+  "released": 2,
+  "deduped": 384,
+  "rate_capped": 0,
+  "ignored": 18736,
+  "unmapped": 4623,
+  "families": {
+    "burst": 164,
+    "multicannon": 64,
+    "pulse": 96,
+    "cannon": 49,
+    "cannon_feed": 13,
+    "beam": 2,
+    "plasma": 21,
+    "frag": 6,
+    "missile": 3
+  },
+  "voices": {
+    "weapon_burst_medium": 146,
+    "weapon_multicannon_huge": 64,
+    "weapon_pulse_medium": 96,
+    "weapon_cannon_huge": 49,
+    "weapon_cannon_huge_feed": 13,
+    "weapon_beam_large": 2,
+    "weapon_plasma_large": 21,
+    "weapon_frag_large": 6,
+    "weapon_missile_medium": 3,
+    "weapon_burst_small": 18
+  },
+  "top_unmapped": [
+    {
+      "id": 3470386858,
+      "n": 682,
+      "objs": 3
+    },
+    {
+      "id": 1582321568,
+      "n": 262,
+      "objs": 12
+    },
+    {
+      "id": 3703815637,
+      "n": 132,
+      "objs": 12
+    },
+    {
+      "id": 1672378276,
+      "n": 131,
+      "objs": 1
+    },
+    {
+      "id": 1322456305,
+      "n": 127,
+      "objs": 5
+    },
+    {
+      "id": 2698262174,
+      "n": 110,
+      "objs": 8
+    },
+    {
+      "id": 2842290769,
+      "n": 100,
+      "objs": 40
+    },
+    {
+      "id": 3806990221,
+      "n": 93,
+      "objs": 35
+    },
+    {
+      "id": 2839882128,
+      "n": 67,
+      "objs": 4
+    },
+    {
+      "id": 1977172498,
+      "n": 65,
+      "objs": 4
+    },
+    {
+      "id": 2052403835,
+      "n": 55,
+      "objs": 3
+    },
+    {
+      "id": 816260338,
+      "n": 54,
+      "objs": 6
+    }
+  ]
+}

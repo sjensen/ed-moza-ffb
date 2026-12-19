@@ -2,12 +2,16 @@ namespace EdMoza.Weapons;
 
 /// <summary>
 /// Turns tap events into weapon hits. Deliberately boring rules, each one measurable:
+///  * ignore ids the capture proved are not weapons (ambience, heat alarm, shared discharge);
 ///  * dedupe is keyed on (event_id, game_object) - two mounts firing the same weapon are two
 ///    shots, one emitter posting twice is one;
-///  * a per-emitter repeat window suppresses the known double-post case (measured, not assumed);
-///  * a token bucket caps starts per second and concurrent continuous voices, because the tap
-///    is not trusted to be well behaved;
-///  * continuous voices are released on stop, on 2 s without a refresh, or on an explicit flush.
+///  * continuity is a property of the CUE, not of the event kind. The tap's kind=2 shows up on
+///    multi-cannon cycles and on plasma tails as well, so "kind == 2" must never mean "beam started";
+///  * a continuous cue refreshes one voice instead of restarting it, and releases on silence, on an
+///    explicit stop, or on flush - a held beam posts every ~500 ms, so the default release window is
+///    600 ms of silence for continuous cues;
+///  * a token bucket caps starts per second and concurrent continuous voices, because the tap is not
+///    trusted to be well behaved;
 /// Unknown event ids are reported as unmapped, never silently dropped.
 /// </summary>
 public sealed class WeaponEngine
@@ -15,14 +19,15 @@ public sealed class WeaponEngine
     public sealed record Options
     {
         public int DedupeMs { get; init; } = 8;
-        public int StartsPerSecond { get; init; } = 20;
+        public int StartsPerSecond { get; init; } = 40;   // measured: a full Anaconda salvo posts >20 events/s
         public int MaxConcurrentContinuous { get; init; } = 3;
         public int HitRatingMs { get; init; } = 1000;   // token bucket window
-        public int ContinuousTimeoutMs { get; init; } = 2000;
+        public int ContinuousTimeoutMs { get; init; } = 600;
     }
 
     private readonly CueMap _map;
     private readonly Dictionary<uint, Cue> _byId;
+    private readonly Dictionary<uint, IgnoredId> _ignored;
     private readonly Options _opt;
 
     private readonly Dictionary<(uint, ulong), long> _lastFire = new();
@@ -30,9 +35,11 @@ public sealed class WeaponEngine
     private readonly Queue<long> _recentStarts = new();
 
     public int Fired { get; private set; }
+    public int Refreshed { get; private set; }
     public int Deduped { get; private set; }
     public int RateCapped { get; private set; }
     public int Unmapped { get; private set; }
+    public int IgnoredCount { get; private set; }
     public int Released { get; private set; }
 
     public WeaponEngine(CueMap map, Options? options = null)
@@ -40,12 +47,20 @@ public sealed class WeaponEngine
         _map = map;
         _opt = options ?? new Options();
         _byId = map.Cues.ToDictionary(c => c.EventId);
+        _ignored = map.Ignored.ToDictionary(i => i.EventId);
     }
 
     public IReadOnlyList<WeaponHit> Process(TapEvent e)
     {
         var hits = new List<WeaponHit>(2);
         hits.AddRange(ReleaseExpired(e.TickMs));
+
+        if (_ignored.ContainsKey(e.EventId))
+        {
+            IgnoredCount++;
+            hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, "", "", "", "ignored", 0, "ignored"));
+            return hits;
+        }
 
         if (!_byId.TryGetValue(e.EventId, out var cue))
         {
@@ -56,7 +71,8 @@ public sealed class WeaponEngine
 
         var key = (e.EventId, e.GameObject);
 
-        if (e.Kind == TapEvent.KindStop)
+        // An explicit stop only matters for continuous cues; impulse cues ignore it.
+        if (e.Kind == TapEvent.KindStop && cue.Continuous)
         {
             if (_active.Remove(key, out var was))
             {
@@ -75,6 +91,17 @@ public sealed class WeaponEngine
             return hits;
         }
 
+        // A held beam re-posts every ~500 ms: refresh the running voice, do not re-strike the stick.
+        if (cue.Continuous && _active.TryGetValue(key, out var running))
+        {
+            _active[key] = (e.TickMs, running.voice);
+            _lastFire[key] = e.TickMs;
+            Refreshed++;
+            hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, running.voice,
+                cue.Family, cue.Size, "refresh", 0, "refreshed"));
+            return hits;
+        }
+
         PruneStarts(e.TickMs);
         if (_recentStarts.Count >= _opt.StartsPerSecond)
         {
@@ -84,7 +111,7 @@ public sealed class WeaponEngine
             return hits;
         }
 
-        if (e.Kind == TapEvent.KindStart && _active.Count >= _opt.MaxConcurrentContinuous)
+        if (cue.Continuous && _active.Count >= _opt.MaxConcurrentContinuous)
         {
             RateCapped++;
             hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, cue.Voice,
@@ -96,7 +123,7 @@ public sealed class WeaponEngine
         _recentStarts.Enqueue(e.TickMs);
         Fired++;
 
-        if (e.Kind == TapEvent.KindStart)
+        if (cue.Continuous)
             _active[key] = (e.TickMs, cue.Voice);
 
         hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, cue.Voice,
@@ -108,13 +135,15 @@ public sealed class WeaponEngine
     public IReadOnlyList<WeaponHit> ReleaseExpired(long nowMs)
     {
         if (_active.Count == 0) return Array.Empty<WeaponHit>();
-        var expired = _active.Where(kv => nowMs - kv.Value.at > _opt.ContinuousTimeoutMs).ToList();
-        var hits = new List<WeaponHit>(expired.Count);
-        foreach (var kv in expired)
+        var hits = new List<WeaponHit>();
+        foreach (var kv in _active.ToList())
         {
+            var cue = _byId[kv.Key.Item1];
+            var window = cue.TimeoutMs > 0 ? cue.TimeoutMs : _opt.ContinuousTimeoutMs;
+            if (nowMs - kv.Value.at <= window) continue;
+
             _active.Remove(kv.Key);
             Released++;
-            var cue = _byId[kv.Key.Item1];
             hits.Add(new WeaponHit(nowMs, kv.Key.Item1, kv.Key.Item2, kv.Value.voice,
                 cue.Family, cue.Size, "stop", 0, "released"));
         }

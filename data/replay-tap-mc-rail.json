@@ -1,0 +1,86 @@
+{
+  "capture": "tap-mc-rail.log",
+  "map": "Elite Dangerous Odyssey 4.33 (captures 2026-12-19)",
+  "events": 6851,
+  "duration_s": 897.1,
+  "fired": 321,
+  "refreshed": 0,
+  "released": 0,
+  "deduped": 0,
+  "rate_capped": 0,
+  "ignored": 4596,
+  "unmapped": 1934,
+  "families": {
+    "rail": 10,
+    "multicannon": 311
+  },
+  "voices": {
+    "weapon_rail_charge_2": 4,
+    "weapon_multicannon_medium": 311,
+    "weapon_rail_charge_1": 2,
+    "weapon_rail_charge_3": 2,
+    "weapon_rail_fire": 2
+  },
+  "top_unmapped": [
+    {
+      "id": 2698262174,
+      "n": 94,
+      "objs": 6
+    },
+    {
+      "id": 3703815637,
+      "n": 60,
+      "objs": 12
+    },
+    {
+      "id": 2839882128,
+      "n": 54,
+      "objs": 3
+    },
+    {
+      "id": 1582321568,
+      "n": 52,
+      "objs": 7
+    },
+    {
+      "id": 1322456305,
+      "n": 50,
+      "objs": 3
+    },
+    {
+      "id": 2842290769,
+      "n": 44,
+      "objs": 33
+    },
+    {
+      "id": 202938071,
+      "n": 40,
+      "objs": 1
+    },
+    {
+      "id": 3806990221,
+      "n": 40,
+      "objs": 34
+    },
+    {
+      "id": 3470386858,
+      "n": 30,
+      "objs": 3
+    },
+    {
+      "id": 4130829849,
+      "n": 30,
+      "objs": 5
+    },
+    {
+      "id": 3977553666,
+      "n": 30,
+      "objs": 5
+    },
+    {
+      "id": 2763473409,
+      "n": 24,
+      "objs": 1
+    }
+  ]
+}

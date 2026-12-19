@@ -1,0 +1,365 @@
+{
+  "game_version": "Elite Dangerous Odyssey 4.33 (captures 2026-12-19)",
+  "source": "capture",
+  "captured_at": "2026-12-19",
+  "cues": [
+    {
+      "event_id": 469651586,
+      "family": "beam",
+      "size": "large",
+      "voice": "weapon_beam_large",
+      "kind": "start",
+      "magnitude": 0.75,
+      "continuous": true,
+      "timeout_ms": 700,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): single hardpoint, 500 ms refresh while held, stop by silence"
+    },
+    {
+      "event_id": 1025038093,
+      "family": "plasma",
+      "size": "large",
+      "voice": "weapon_plasma_large",
+      "kind": "post",
+      "magnitude": 0.8,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 3 shots, same-tick triplet, kind=2 tail at 2.2 s"
+    },
+    {
+      "event_id": 2728735419,
+      "family": "plasma",
+      "size": "large",
+      "voice": "weapon_plasma_large",
+      "kind": "post",
+      "magnitude": 0.8,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): same-tick triplet part 2"
+    },
+    {
+      "event_id": 908382807,
+      "family": "frag",
+      "size": "large",
+      "voice": "weapon_frag_large",
+      "kind": "post",
+      "magnitude": 0.7,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 3 shots, single id, 3.25 s reload"
+    },
+    {
+      "event_id": 3707292169,
+      "family": "cannon",
+      "size": "huge",
+      "voice": "weapon_cannon_huge",
+      "kind": "post",
+      "magnitude": 0.9,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 3 shots, shot layer + 1.0 s tail"
+    },
+    {
+      "event_id": 2451328951,
+      "family": "cannon",
+      "size": "huge",
+      "voice": "weapon_cannon_huge",
+      "kind": "post",
+      "magnitude": 0.9,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 3 shots, shot layer 2"
+    },
+    {
+      "event_id": 3975300138,
+      "family": "cannon",
+      "size": "huge",
+      "voice": "weapon_cannon_huge",
+      "kind": "post",
+      "magnitude": 0.9,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): shot layer 3"
+    },
+    {
+      "event_id": 3709041249,
+      "family": "cannon",
+      "size": "huge",
+      "voice": "weapon_cannon_huge",
+      "kind": "post",
+      "magnitude": 0.9,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): shot layer 4"
+    },
+    {
+      "event_id": 3554266277,
+      "family": "cannon_feed",
+      "size": "huge",
+      "voice": "weapon_cannon_huge_feed",
+      "kind": "post",
+      "magnitude": 0.35,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): magazine feed clunk 3.85 s after each shot"
+    },
+    {
+      "event_id": 4082689140,
+      "family": "pulse",
+      "size": "medium",
+      "voice": "weapon_pulse_medium",
+      "kind": "post",
+      "magnitude": 0.55,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 3 s hold, 281 ms cadence (~3.55 Hz)"
+    },
+    {
+      "event_id": 4054162962,
+      "family": "pulse",
+      "size": "medium",
+      "voice": "weapon_pulse_medium",
+      "kind": "post",
+      "magnitude": 0.55,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 3 s hold, paired layer"
+    },
+    {
+      "event_id": 2990777456,
+      "family": "burst",
+      "size": "small",
+      "voice": "weapon_burst_small",
+      "kind": "post",
+      "magnitude": 0.35,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 3 s hold, 78/78/450 ms groups"
+    },
+    {
+      "event_id": 2864086673,
+      "family": "missile",
+      "size": "medium",
+      "voice": "weapon_missile_medium",
+      "kind": "post",
+      "magnitude": 0.5,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): launch id; 3737837460 is flight, deliberately ignored"
+    },
+    {
+      "event_id": 42446446,
+      "family": "multicannon",
+      "size": "medium",
+      "voice": "weapon_multicannon_medium",
+      "kind": "post",
+      "magnitude": 0.55,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): mount A, 156 ms cadence"
+    },
+    {
+      "event_id": 42446447,
+      "family": "multicannon",
+      "size": "medium",
+      "voice": "weapon_multicannon_medium",
+      "kind": "post",
+      "magnitude": 0.55,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): mount B layer"
+    },
+    {
+      "event_id": 608798395,
+      "family": "multicannon",
+      "size": "huge",
+      "voice": "weapon_multicannon_huge",
+      "kind": "post",
+      "magnitude": 0.85,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log): huge MC alone, ~250 ms cycle"
+    },
+    {
+      "event_id": 1853915439,
+      "family": "multicannon",
+      "size": "huge",
+      "voice": "weapon_multicannon_huge",
+      "kind": "post",
+      "magnitude": 0.85,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log): huge MC alone, paired layer"
+    },
+    {
+      "event_id": 1719607939,
+      "family": "rail",
+      "size": "medium",
+      "voice": "weapon_rail_charge_1",
+      "kind": "post",
+      "magnitude": 0.3,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): charge stage 1 (t=250 ms)"
+    },
+    {
+      "event_id": 2816368454,
+      "family": "rail",
+      "size": "medium",
+      "voice": "weapon_rail_charge_2",
+      "kind": "post",
+      "magnitude": 0.45,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): charge stage 2 (t=297 ms)"
+    },
+    {
+      "event_id": 2812560341,
+      "family": "rail",
+      "size": "medium",
+      "voice": "weapon_rail_charge_3",
+      "kind": "post",
+      "magnitude": 0.6,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): charge stage 3 (t=703 ms)"
+    },
+    {
+      "event_id": 2195309462,
+      "family": "rail",
+      "size": "medium",
+      "voice": "weapon_rail_fire",
+      "kind": "post",
+      "magnitude": 0.7,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): discharge (t=1203 ms)"
+    },
+    {
+      "event_id": 913527109,
+      "family": "burst",
+      "size": "medium",
+      "voice": "weapon_burst_medium",
+      "kind": "post",
+      "magnitude": 0.55,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log): FG1 mount layer"
+    },
+    {
+      "event_id": 997540130,
+      "family": "burst",
+      "size": "medium",
+      "voice": "weapon_burst_medium",
+      "kind": "post",
+      "magnitude": 0.55,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log): FG1 mount layer 2"
+    },
+    {
+      "event_id": 1401296365,
+      "family": "burst",
+      "size": "medium",
+      "voice": "weapon_burst_medium",
+      "kind": "post",
+      "magnitude": 0.55,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log): FG1 mount layer 3"
+    },
+    {
+      "event_id": 1548317505,
+      "family": "burst",
+      "size": "medium",
+      "voice": "weapon_burst_medium",
+      "kind": "post",
+      "magnitude": 0.55,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log): second mount layer"
+    },
+    {
+      "event_id": 1418569944,
+      "family": "burst",
+      "size": "medium",
+      "voice": "weapon_burst_medium",
+      "kind": "post",
+      "magnitude": 0.55,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log): second mount layer 2"
+    }
+  ],
+  "ignored": [
+    {
+      "event_id": 2543113820,
+      "reason": "shared discharge layer, fires alongside frag and plasma",
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): present on both weapons, same object"
+    },
+    {
+      "event_id": 3002790267,
+      "reason": "heat alarm, posted once per module (ship-wide)",
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 149 events across 9-11 sequential module objects"
+    },
+    {
+      "event_id": 1571344762,
+      "reason": "ship ambience (Anaconda), per-module",
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 16 objects, periodic"
+    },
+    {
+      "event_id": 1571344765,
+      "reason": "ship ambience (Anaconda), per-module",
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 16 objects, periodic"
+    },
+    {
+      "event_id": 1701277402,
+      "reason": "ship ambience (Krait), per-module",
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): 12 objects, periodic"
+    },
+    {
+      "event_id": 1701277405,
+      "reason": "ship ambience (Krait), per-module",
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): 12 objects, periodic"
+    },
+    {
+      "event_id": 3380712348,
+      "reason": "ambient loop, periodic",
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log)/anaconda capture 2026-12-19 (tap-anaconda-mixed.log): persistent across sessions"
+    },
+    {
+      "event_id": 3744774910,
+      "reason": "ambient loop, 3000 ms periodic",
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log)/anaconda capture 2026-12-19 (tap-anaconda-mixed.log): persistent"
+    },
+    {
+      "event_id": 2350836521,
+      "reason": "near-silent ambience",
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): tagged ambience by analyse-tap.py"
+    },
+    {
+      "event_id": 498222243,
+      "reason": "UI/cockpit blip",
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): irregular, one object"
+    },
+    {
+      "event_id": 3324657133,
+      "reason": "cockpit blip",
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): irregular"
+    },
+    {
+      "event_id": 3158900282,
+      "reason": "cockpit blip",
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): irregular"
+    },
+    {
+      "event_id": 1728489293,
+      "reason": "laser layer posted on all four mounts regardless of fire group - attribution ambiguous",
+      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log): fired on 4 objects while only 2 were in the active group"
+    },
+    {
+      "event_id": 3737837460,
+      "reason": "missile flight layer - out of scope (we feel the shot, not the flight)",
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): follows launch, closes with kind=2 2.6 s later"
+    }
+  ]
+}

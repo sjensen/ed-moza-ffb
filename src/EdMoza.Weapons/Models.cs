@@ -52,7 +52,27 @@ public sealed class Cue
     public string Voice { get; set; } = "";
     public string Kind { get; set; } = "post";     // post | start | stop
     public double Magnitude { get; set; } = 0.5;   // 0..1 after all gains
+
+    /// <summary>
+    /// True when the id is re-posted for as long as the trigger is held and the voice should sustain
+    /// instead of restarting (beam: measured 500 ms refresh). Decided by the cue, never by the event
+    /// kind - the tap's kind=2 also appears on ballistic cycles and on plasma tails, so it does not mean
+    /// "continuous started".
+    /// </summary>
+    public bool Continuous { get; set; }
+
+    /// <summary>Silence after which a continuous voice releases. 0 = engine default.</summary>
+    public int TimeoutMs { get; set; }
+
     public string Evidence { get; set; } = "";     // capture id / note, never a guess
+}
+
+/// <summary>An event id that must never become a voice, with the measurement that says why.</summary>
+public sealed class IgnoredId
+{
+    public uint EventId { get; set; }
+    public string Reason { get; set; } = "";
+    public string Evidence { get; set; } = "";
 }
 
 public sealed class CueMap
@@ -61,6 +81,7 @@ public sealed class CueMap
     public string Source { get; set; } = "capture";  // capture | derived (informational only)
     public string CapturedAt { get; set; } = "";
     public List<Cue> Cues { get; set; } = new();
+    public List<IgnoredId> Ignored { get; set; } = new();
 }
 
 /// <summary>One classified shot / weapon action produced by the engine.</summary>
