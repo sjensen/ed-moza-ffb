@@ -111,6 +111,6 @@ Mutation check (the test must bite): renaming the `cannon_feed` recipe makes it 
 Also surfaced in this round: `simulate` now prints the engine's own counters (fired, deduped,
 rate-capped, ignored, unmapped), which judge flagged as silently dropped in the end-to-end path.
 
-Re-run after the fix: build 0/0, selftest OK (37 checks), lint OK, simulate 354 commands / 9 voices /
+Re-run after the fix: build 0/0, selftest OK (38 checks), lint OK, simulate 354 commands / 9 voices /
 64 suppressed / 15 refreshed-not-restarted / bands g1:31 g2:245 g3:27 g4:49, verify exit=1 (expected
 cross-ship mismatch), suites 906 passed / 0 failed.

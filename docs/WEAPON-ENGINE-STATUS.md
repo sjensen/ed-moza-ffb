@@ -48,7 +48,7 @@ Per-family hits in the Anaconda session: burst 140, pulse 96, multicannon 64, ca
 cannon_feed 13, frag 6, missile 3, beam 2 (+15 refreshes). The small burst count for beam is correct:
 the beam was held twice for a few seconds, everything else was a burst or hold.
 
-`selftest` covers 37 behaviours, including the three that the captures forced: ignore, beam refresh,
+`selftest` covers 38 behaviours, including the three that the captures forced: ignore, beam refresh,
 and `kind=2` on an impulse cue staying an impulse.
 
 ## Cross-check against the community project (EDUP-NHOE)
