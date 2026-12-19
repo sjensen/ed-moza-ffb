@@ -82,6 +82,26 @@ public sealed class CueMap
     public string CapturedAt { get; set; } = "";
     public List<Cue> Cues { get; set; } = new();
     public List<IgnoredId> Ignored { get; set; } = new();
+
+    /// <summary>
+    /// Load a cue map with the project's JSON conventions (snake_case, comments allowed, trailing
+    /// commas tolerated). The single loader both the CLI and the live runtime use, so the offline
+    /// pipeline and the live one can never disagree about what a cue means.
+    /// </summary>
+    public static CueMap Load(string path)
+    {
+        var opts = new System.Text.Json.JsonSerializerOptions
+        {
+            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower,
+            PropertyNameCaseInsensitive = true,
+            ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+            AllowTrailingCommas = true,
+        };
+        var map = System.Text.Json.JsonSerializer.Deserialize<CueMap>(System.IO.File.ReadAllText(path), opts)
+                  ?? throw new System.IO.InvalidDataException($"{path}: empty cue map");
+        if (map.Cues.Count == 0) throw new System.IO.InvalidDataException($"{path}: no cues");
+        return map;
+    }
 }
 
 /// <summary>One classified shot / weapon action produced by the engine.</summary>

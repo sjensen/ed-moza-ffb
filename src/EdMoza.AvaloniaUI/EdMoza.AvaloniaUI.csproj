@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\EdMoza.Harness\EdMoza.Harness.csproj" />
     <ProjectReference Include="..\EdMoza.Sdk\EdMoza.Sdk.csproj" />
+    <ProjectReference Include="..\EdMoza.Weapons\EdMoza.Weapons.csproj" />
   </ItemGroup>
 
   <ItemGroup>

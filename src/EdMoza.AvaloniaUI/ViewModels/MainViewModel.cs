@@ -13,6 +13,7 @@ using EdMoza.Harness.LiveConnect;
 using EdMoza.Sdk;
 using EdMoza.Sdk.Native;
 using EdMoza.Sdk.Write;
+using EdMoza.Weapons;
 
 namespace EdMoza.AvaloniaUI.ViewModels
 {
@@ -57,6 +58,12 @@ namespace EdMoza.AvaloniaUI.ViewModels
         }
 
         private readonly HarnessHost _harness;
+
+        // W7 (t_e313bf76): the live weapon-haptics runtime. Null unless the config's
+        // weapons section is enabled — disabled stays a no-op (no threads, no file
+        // handles, no log noise). Owned by this VM: started after StartLive, stopped
+        // before HarnessHost.Stop, re-registered after every ApplyConfig.
+        private WeaponsRuntime? _weaponsRuntime;
 
         // ONE-PROCESS FFB write path (operator-preferred architecture): the GUI
         // reads, maps, WRITES, and displays in a single process. Instead of a
@@ -886,6 +893,12 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 return false;
             }
 
+            // W7 (t_e313bf76): the live weapon runtime rides the same engine, so it is
+            // armed AFTER StartLive has seeded the engine's voices. Disabled config,
+            // missing tap log, missing journal dir, unreadable cue map: all degrade to
+            // a log line — never a Start failure (the runtime itself never throws).
+            StartWeaponsRuntime();
+
             ErrorMessage = "";
             StatusBarText = FfbWritePathActive
                 ? $"Engine started ({_harness.Mode})"
@@ -1335,6 +1348,35 @@ namespace EdMoza.AvaloniaUI.ViewModels
             }
         }
 
+        /// <summary>
+        /// W7 (t_e313bf76): arm the live weapon runtime from the config's weapons section.
+        /// Disabled => nothing is created (the bridge stays exactly as it is today); a
+        /// missing tap log / journal dir / cue map degrades inside the runtime to one
+        /// clear log line and the rest of the bridge keeps running. Idempotent: any
+        /// prior runtime is stopped first (also re-arms after a toggle).
+        /// </summary>
+        private void StartWeaponsRuntime()
+        {
+            StopWeaponsRuntime();
+            var w = Config.Weapons;
+            if (w is null || !w.Enabled) return;
+            _weaponsRuntime = WeaponsRuntime.TryStart(new WeaponsRuntimeOptions
+            {
+                Enabled = true,
+                TapLogPath = w.TapLog ?? "",
+                JournalDir = w.JournalDir ?? "",
+                CueMapPath = string.IsNullOrWhiteSpace(w.CueMap) ? "data/cue-map-20261219.json" : w.CueMap,
+            }, _harness.Engine, null, EmitLogLine);
+        }
+
+        /// <summary>W7 (t_e313bf76): tear the weapon runtime down (idempotent, no throw).</summary>
+        private void StopWeaponsRuntime()
+        {
+            var runtime = _weaponsRuntime;
+            _weaponsRuntime = null;
+            runtime?.Stop();
+        }
+
         /// <summary>M3-UI-WIRING (Stop): tear the engine down.</summary>
         public void Stop()
         {
@@ -1359,6 +1401,9 @@ namespace EdMoza.AvaloniaUI.ViewModels
             // emit thread, and the emit-thread ErrorHandler acquires _writePathLock
             // (via EnsureWriteRecoveryTimer). Holding the lock here would deadlock
             // Stop waiting on the emit thread that is in turn blocked on the lock.
+            // W7: the weapon runtime is torn down first so its reactor cannot feed
+            // events into an engine that is about to stop (no orphaned handles).
+            StopWeaponsRuntime();
             _harness.Stop();
             StatusBarText = "Engine stopped";
             EmitLogLine($"[{DateTime.Now:HH:mm:ss}] Engine stopped");
@@ -1378,6 +1423,18 @@ namespace EdMoza.AvaloniaUI.ViewModels
         public void ApplyLiveConfig()
         {
             _harness.ApplyConfig(ConfigMapper.ToRuntime(Config));
+            // W7: ApplyConfig re-seeds the engine's voices (SetVoices), which would drop
+            // the weapon set mid-session — re-register it, and start/stop the runtime
+            // when the operator flipped the weapons toggle live.
+            if (_weaponsRuntime is not null)
+            {
+                _weaponsRuntime.ReinstallVoices();
+                if (!Config.Weapons.Enabled) StopWeaponsRuntime();
+            }
+            else if (Config.Weapons.Enabled)
+            {
+                StartWeaponsRuntime();
+            }
             _appliedJson = JsonString();
             EmitLogLine($"[{DateTime.Now:HH:mm:ss}] Live config applied to running engine");
             RefreshDiagnostics();
