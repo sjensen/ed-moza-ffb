@@ -1,29 +1,29 @@
 // EdMoza.Tap - weapon event sensor for Elite Dangerous (x64).
 //
-// Loaded as dinput8.dll from the game's exe directory. It forwards DirectInput8Create to the
-// system DLL, then hooks the audio engine's PostEvent so the bridge can see weapon shots.
+// Loaded as dinput8.dll from the game's exe directory. Forwards DirectInput8Create to the system
+// DLL, then hooks four Wwise entry points so the bridge can see weapon fire and where it came from:
 //
-// Honest scope of what it does to the game:
-//   * patches the prologue of AK::SoundEngine::PostEvent (code bytes in .text + page perms)
-//   * writes no game data structures, no input state, no network traffic
-//   * publishes events to %LOCALAPPDATA%\EDMozaTap\tap.bin for a reader to consume
-//   * never unhooks; the DLL is not unloadable by design (unhooking in DllMain deadlocks)
+//   PostEvent             - one-shot weapon events (shots, dry clicks)
+//   ExecuteActionOnEvent  - how continuous weapons stop (beams); without it a beam opens and never closes
+//   SetPosition           - per-object transform, used for distance and azimuth
+//   SetDefaultListeners   - which game object is the listener (the player)
 //
-// Resolution is by export name: this build of EliteDangerous64.exe exports
-// ?PostEvent@SoundEngine@AK@@YAKK_KKP6AXW4AkCallbackType@@PEAUAkCallbackInfo@@@ZPEAXKPEAUAkExternalSourceInfo@@K@Z
-// (verified with objdump -p against the installed exe, 2026-12-19). If resolution fails the
-// tap stays inert and writes why.
+// Honest scope: this patches code prologues in the process (MinHook), reads arguments, and writes to
+// %LOCALAPPDATA%\EDMozaTap\. It writes no game data, no input state, no network traffic, and it
+// never unhooks (unhooking at exit crashes games).
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
+#include <math.h>
 #include "MinHook.h"
 
 #define RING_MAGIC 0x454D5450u /* "EMTP" */
 #define RING_VERSION 2
 #define RING_CAPACITY 256
+#define OBJ_SLOTS 512
 
 #pragma pack(push, 8)
 typedef struct {
@@ -48,9 +48,9 @@ typedef struct {
     uint64_t unix_ms;
     uint64_t game_object;
     uint32_t event_id;
-    uint16_t kind;
-    uint16_t semantic_id;
-    uint32_t flags;
+    uint16_t kind;        /* 1 = post, 2 = action */
+    uint16_t semantic_id; /* action type for kind 2 */
+    uint32_t flags;       /* bit0 positioned, bit1 no listener, bit2 far (>200 m) */
     float distance_m;
     float azimuth;
     uint32_t reserved;
@@ -59,18 +59,34 @@ typedef struct {
 
 typedef struct { TapHeader header; TapSlot slots[RING_CAPACITY]; } TapRing;
 
-typedef unsigned int (*PostEventFn)(uint32_t eventId, uint64_t gameObjectId, uint32_t flags,
-                                    void* callback, void* cookie, uint32_t extSrcCookie,
-                                    void* extSrcInfo, uint32_t playingId);
+typedef unsigned int (*PostEventFn)(uint32_t, uint64_t, uint32_t, void*, void*, uint32_t, void*, uint32_t);
+typedef unsigned int (*ExecActionFn)(uint32_t, uint32_t, uint64_t, int32_t, uint32_t, uint32_t);
+typedef unsigned int (*SetPositionFn)(uint64_t, const float*);
+typedef unsigned int (*SetDefaultListenersFn)(const uint64_t*, uint32_t);
 
-static TapRing*   g_ring      = NULL;
-static HANDLE     g_map       = NULL;
-static FILE*      g_log       = NULL;
-static PostEventFn g_orig     = NULL;
+typedef struct {
+    uint64_t id;
+    float px, py, pz;
+    float fx, fy, fz;
+    float ux, uy, uz;
+    uint32_t valid;
+} ObjState;
+
+static TapRing*      g_ring = NULL;
+static HANDLE        g_map  = NULL;
+static FILE*         g_log  = NULL;
+static PostEventFn   g_origPost = NULL;
+static ExecActionFn  g_origAct  = NULL;
+static SetPositionFn g_origPos  = NULL;
+static SetDefaultListenersFn g_origDefListeners = NULL;
 static volatile uint64_t g_seq = 0;
-static volatile LONG     g_installed = 0;
-static char       g_path[MAX_PATH];
+static char          g_path[MAX_PATH];
 static CRITICAL_SECTION g_lock;
+
+static ObjState g_objs[OBJ_SLOTS];
+static volatile uint64_t g_listenerId = 0;
+static ObjState g_listener;
+static volatile LONG g_posCalls = 0;
 
 static void LogLine(const char* fmt, ...)
 {
@@ -91,13 +107,46 @@ static uint64_t NowUnixMs(void)
     return (u.QuadPart - 116444736000000000ULL) / 10000ULL;
 }
 
-static void Publish(uint32_t eventId, uint64_t gameObject)
+static ObjState* ObjSlot(uint64_t id, int create)
+{
+    if (!id) return NULL;
+    unsigned h = (unsigned)((id * 2654435761u) >> 8) & (OBJ_SLOTS - 1);
+    for (unsigned i = 0; i < 8; ++i) {
+        ObjState* s = &g_objs[(h + i) & (OBJ_SLOTS - 1)];
+        if (s->id == id) return s;
+        if (s->id == 0 && create) { s->id = id; s->valid = 0; return s; }
+    }
+    return NULL;
+}
+
+static void Publish(uint32_t kind, uint32_t eventId, uint64_t gameObject, uint16_t semantic)
 {
     if (!g_ring) return;
+
+    /* Distance and azimuth from the object to the listener, when both transforms are known. */
+    float dist = -1.0f, az = 0.0f;
+    uint32_t flags = 0;
+    ObjState* o = ObjSlot(gameObject, 0);
+    if (!g_listener.valid) flags |= 2u;
+    if (o && o->valid && g_listener.valid) {
+        float dx = o->px - g_listener.px, dy = o->py - g_listener.py, dz = o->pz - g_listener.pz;
+        dist = sqrtf(dx * dx + dy * dy + dz * dz);
+        /* Wwise is left-handed; right = up x front. Convention taken from the NHOE study and NOT yet
+           verified against in-game geometry - treat azimuth as unproven until a known-offset test. */
+        float rx = g_listener.uy * g_listener.fz - g_listener.uz * g_listener.fy;
+        float ry = g_listener.uz * g_listener.fx - g_listener.ux * g_listener.fz;
+        float rz = g_listener.ux * g_listener.fy - g_listener.uy * g_listener.fx;
+        float fwd = dx * g_listener.fx + dy * g_listener.fy + dz * g_listener.fz;
+        float rgt = dx * rx + dy * ry + dz * rz;
+        az = atan2f(rgt, fwd) * 57.2957795f;
+        flags |= 1u;
+        if (dist > 200.0f) flags |= 4u;
+    }
+
     const uint64_t next = ++g_seq;
     TapSlot* slot = &g_ring->slots[(next - 1) & (RING_CAPACITY - 1)];
     const uint64_t prev = slot->seq_version;
-    const uint64_t writing = (prev & ~1ULL) + 1ULL;   /* odd = being written */
+    const uint64_t writing = (prev & ~1ULL) + 1ULL;
     slot->seq_version = writing;
     MemoryBarrier();
     slot->seq = next;
@@ -105,36 +154,65 @@ static void Publish(uint32_t eventId, uint64_t gameObject)
     slot->unix_ms = NowUnixMs();
     slot->game_object = gameObject;
     slot->event_id = eventId;
-    slot->kind = 1;             /* post */
-    slot->semantic_id = 0;      /* classification happens in the bridge for now */
-    slot->flags = 0;            /* attribution lands in W2 (spatial cache) */
-    slot->distance_m = -1.0f;
-    slot->azimuth = 0.0f;
+    slot->kind = (uint16_t)kind;
+    slot->semantic_id = semantic;
+    slot->flags = flags;
+    slot->distance_m = dist;
+    slot->azimuth = az;
     slot->reserved = 0;
     MemoryBarrier();
     slot->seq_version = writing + 1ULL;
     g_ring->header.write_index = next;
     g_ring->header.heartbeat_ms = NowUnixMs();
-    /* Text mirror so a test session can be read without any tooling. Capped so a
-       long session cannot fill the disk. */
-    if (g_seq <= 20000)
-        LogLine("ev seq=%llu tick=%llu id=%u obj=%llu",
-                (unsigned long long)next, (unsigned long long)slot->tick_ms,
-                eventId, (unsigned long long)gameObject);
+
+    if (g_seq <= 40000)
+        LogLine("ev seq=%llu tick=%llu id=%u obj=%llu kind=%u sem=%u d=%.1f az=%.1f fl=%u",
+                (unsigned long long)next, (unsigned long long)slot->tick_ms, eventId,
+                (unsigned long long)gameObject, (unsigned)kind, (unsigned)semantic,
+                dist, az, flags);
 }
 
-static unsigned int __cdecl DetourPostEvent(uint32_t eventId, uint64_t gameObjectId,
-                                            uint32_t flags, void* callback, void* cookie,
-                                            uint32_t extSrcCookie, void* extSrcInfo,
-                                            uint32_t playingId)
+static unsigned int __cdecl DetourPostEvent(uint32_t eventId, uint64_t gameObjectId, uint32_t flags,
+                                             void* cb, void* cookie, uint32_t extSrc, void* extInfo,
+                                             uint32_t playingId)
 {
-    unsigned int r = g_orig ? g_orig(eventId, gameObjectId, flags, callback, cookie,
-                                     extSrcCookie, extSrcInfo, playingId) : 0;
-    Publish(eventId, gameObjectId);
+    unsigned int r = g_origPost ? g_origPost(eventId, gameObjectId, flags, cb, cookie, extSrc,
+                                             extInfo, playingId) : 0;
+    Publish(1, eventId, gameObjectId, 0);
     return r;
 }
 
-static BOOL CALLBACK FindExeDir(HWND hwnd, LPARAM lp) { (void)hwnd; (void)lp; return TRUE; }
+static unsigned int __cdecl DetourExecuteAction(uint32_t eventId, uint32_t actionType,
+                                                 uint64_t gameObjectId, int32_t transition,
+                                                 uint32_t curve, uint32_t playingId)
+{
+    unsigned int r = g_origAct ? g_origAct(eventId, actionType, gameObjectId, transition, curve,
+                                           playingId) : 0;
+    Publish(2, eventId, gameObjectId, (uint16_t)actionType);
+    return r;
+}
+
+static unsigned int __cdecl DetourSetPosition(uint64_t gameObjectId, const float* transform)
+{
+    unsigned int r = g_origPos ? g_origPos(gameObjectId, transform) : 0;
+    if (!transform) return r;
+    InterlockedIncrement(&g_posCalls);
+    ObjState* s = ObjSlot(gameObjectId, 1);
+    if (!s) return r;
+    s->px = transform[0]; s->py = transform[1]; s->pz = transform[2];
+    s->fx = transform[3]; s->fy = transform[4]; s->fz = transform[5];
+    s->ux = transform[6]; s->uy = transform[7]; s->uz = transform[8];
+    s->valid = 1;
+    if (gameObjectId == g_listenerId) g_listener = *s;
+    return r;
+}
+
+static unsigned int __cdecl DetourSetDefaultListeners(const uint64_t* ids, uint32_t count)
+{
+    unsigned int r = g_origDefListeners ? g_origDefListeners(ids, count) : 0;
+    if (count && ids) g_listenerId = ids[0];
+    return r;
+}
 
 static void BuildLogPath(void)
 {
@@ -157,11 +235,10 @@ static int OpenRing(void)
     char binPath[MAX_PATH];
     snprintf(binPath, sizeof(binPath), "%s\\tap.bin", g_path);
     const uint64_t size64 = (uint64_t)sizeof(TapRing);
-    const DWORD size = (DWORD)size64;
+    const SIZE_T size = (SIZE_T)size64;
 
-    /* A file mapping is backed by a real file: open it first, size it, then map the handle.
-       Passing the path as the mapping NAME fails with ERROR_PATH_NOT_FOUND (name cannot
-       contain backslashes) - that bug cost us one test session. */
+    /* A file mapping is backed by a real file: open it, size it, then map the handle. Passing the
+       path as the mapping NAME fails with ERROR_PATH_NOT_FOUND - that bug cost one test session. */
     HANDLE hFile = CreateFileA(binPath, GENERIC_READ | GENERIC_WRITE,
                                FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS,
                                FILE_ATTRIBUTE_NORMAL, NULL);
@@ -169,7 +246,7 @@ static int OpenRing(void)
         LogLine("edmoza-tap: CreateFile failed for %s (err=%lu)", binPath, (unsigned long)GetLastError());
         return 0;
     }
-    LARGE_INTEGER sz; sz.QuadPart = size64;
+    LARGE_INTEGER sz; sz.QuadPart = (LONGLONG)size64;
     if (!SetFilePointerEx(hFile, sz, NULL, FILE_BEGIN) || !SetEndOfFile(hFile)) {
         LogLine("edmoza-tap: sizing ring file failed (err=%lu)", (unsigned long)GetLastError());
         CloseHandle(hFile);
@@ -207,6 +284,20 @@ static DWORD WINAPI HeartbeatThread(LPVOID p)
     }
 }
 
+static int HookByName(HMODULE exe, const char* name, void* detour, void** original, const char* label)
+{
+    void* target = (void*)GetProcAddress(exe, name);
+    if (!target) { LogLine("edmoza-tap: %s export NOT FOUND", label); return 0; }
+    if (MH_CreateHook(target, detour, original) != MH_OK) {
+        LogLine("edmoza-tap: MH_CreateHook failed for %s", label); return 0;
+    }
+    if (MH_EnableHook(target) != MH_OK) {
+        LogLine("edmoza-tap: MH_EnableHook failed for %s", label); return 0;
+    }
+    LogLine("edmoza-tap: %s hooked at %p", label, target);
+    return 1;
+}
+
 static DWORD WINAPI InitThread(LPVOID p)
 {
     (void)p;
@@ -218,37 +309,34 @@ static DWORD WINAPI InitThread(LPVOID p)
         LogLine("edmoza-tap: FATAL ring not created (err=%lu)", (unsigned long)GetLastError());
         return 1;
     }
-    LogLine("edmoza-tap: ring=%s\tap.bin session=%llu", g_path,
+    LogLine("edmoza-tap: ring=%s tap.bin session=%llu", g_path,
             (unsigned long long)g_ring->header.session_id);
 
     HMODULE exe = GetModuleHandleA(NULL);
-    const char* idName =
-        "?PostEvent@SoundEngine@AK@@YAKK_KKP6AXW4AkCallbackType@@PEAUAkCallbackInfo@@@Z"
-        "PEAXKPEAUAkExternalSourceInfo@@K@Z";
-    void* target = (void*)GetProcAddress(exe, idName);
-    if (!target) {
-        LogLine("edmoza-tap: PostEvent export NOT FOUND - tap is inert");
-        return 1;
-    }
-    LogLine("edmoza-tap: PostEvent at %p (module %p)", target, (void*)exe);
-
     if (MH_Initialize() != MH_OK) {
         LogLine("edmoza-tap: MH_Initialize failed");
         return 1;
     }
-    if (MH_CreateHook(target, (LPVOID)&DetourPostEvent, (LPVOID*)&g_orig) != MH_OK) {
-        LogLine("edmoza-tap: MH_CreateHook failed");
-        return 1;
-    }
-    if (MH_EnableHook(target) != MH_OK) {
-        LogLine("edmoza-tap: MH_EnableHook failed");
-        return 1;
-    }
-    InterlockedExchange(&g_installed, 1);
-    LogLine("edmoza-tap: hook installed, publishing");
 
+    int ok = 0;
+    ok += HookByName(exe,
+        "?PostEvent@SoundEngine@AK@@YAKK_KKP6AXW4AkCallbackType@@PEAUAkCallbackInfo@@@Z"
+        "PEAXKPEAUAkExternalSourceInfo@@K@Z",
+        (void*)&DetourPostEvent, (void**)&g_origPost, "PostEvent");
+    ok += HookByName(exe,
+        "?ExecuteActionOnEvent@SoundEngine@AK@@YA?AW4AKRESULT@@KW4AkActionOnEventType@12@_KJ"
+        "W4AkCurveInterpolation@@K@Z",
+        (void*)&DetourExecuteAction, (void**)&g_origAct, "ExecuteActionOnEvent");
+    ok += HookByName(exe,
+        "?SetPosition@SoundEngine@AK@@YA?AW4AKRESULT@@_KAEBVAkTransform@@@Z",
+        (void*)&DetourSetPosition, (void**)&g_origPos, "SetPosition");
+    ok += HookByName(exe,
+        "?SetDefaultListeners@SoundEngine@AK@@YA?AW4AKRESULT@@PEB_KK@Z",
+        (void*)&DetourSetDefaultListeners, (void**)&g_origDefListeners, "SetDefaultListeners");
+
+    LogLine("edmoza-tap: %d/4 hooks installed, publishing", ok);
     CreateThread(NULL, 0, HeartbeatThread, NULL, 0, NULL);
-    return 0;
+    return ok ? 0 : 1;
 }
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)

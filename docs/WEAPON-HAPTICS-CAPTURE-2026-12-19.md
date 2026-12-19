@@ -79,3 +79,40 @@ stream), plus `3380712348` and `3744774910` (single object, ~3 s cadence).
 - Voices need an explicit **stop** path keyed on the loop-end ids; a voice that only starts will
   stick on when a gun runs dry.
 - Charge weapons need a **ramp**, not a single impulse, and the rail's three stages give the timing.
+
+## Second session — burst lasers and the geometry question
+
+Tap v1 added `ExecuteActionOnEvent`, `SetPosition` and `SetDefaultListeners`. Ship: Fer-de-Lance
+*VENGEANCE*, four medium burst lasers. Evidence: `evidence/tap-capture-20261219/tap-burst-laser.log`.
+
+**Result: four independent mounts, and the action path works.**
+
+```
+38546 ms  ids 913527109 / 997540130 / 1548317505 / 1728489293 — four distinct game objects, same tick
+38640 ms  1548317505  kind=2   ← ExecuteActionOnEvent fired
+40078 ms  same set again       ← next burst, +1.56 s
+41640 ms  same set again
+```
+
+So a burst laser pull produces a set of ids on **each** hardpoint's own object, and the stop path is
+observable. Continuous and burst weapons no longer need a guess.
+
+**Geometry: measured, and not usable for attribution.**
+
+`SetPosition` is hooked and populated (menu-era objects carried real offsets like `d=1.4`, `az=-89.5`),
+but every **weapon** object reports `d=0.0` — the ship's position, not the mount's. Distance and azimuth
+therefore carry no hardpoint information. The azimuth numbers printed for weapon events are noise and
+must not be used.
+
+**What replaces it: object identity.** Each hardpoint has its own `game_object`, stable within a session
+and consistent across repeated bursts. Attribution is therefore a lookup, not a geometry problem — the
+spatial stage is demoted from "required" to "optional, for later effects" (e.g. off-axis rumble, distance
+attenuation for explosions).
+
+### Still open
+
+- One id per mount, or several ids per mount with different roles? The burst capture shows 4 ids on 4
+  objects; whether `913527109` is "shot" and `1728489293` "tail" needs a labelled single-mount test.
+- Object ids are session-scoped: they must be re-learned per game launch, not persisted as constants.
+- Whether engineering (thermal vent, efficient) changes ids at all — untested, and the reason to keep a
+  baseline capture per fit.
