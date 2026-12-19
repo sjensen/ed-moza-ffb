@@ -1,0 +1,1468 @@
+{
+  "source": "evidence/tap-capture-20261219/tap.log",
+  "events": 3571,
+  "span_ms": 539234,
+  "distinct_ids": 146,
+  "ids": [
+    {
+      "event_id": 1701277402,
+      "count": 1109,
+      "objects": 12,
+      "first_ms": 85750,
+      "last_ms": 505297,
+      "median_gap_ms": 63,
+      "coverage": 0.778,
+      "tag": "periodic"
+    },
+    {
+      "event_id": 1701277405,
+      "count": 1109,
+      "objects": 12,
+      "first_ms": 85765,
+      "last_ms": 505359,
+      "median_gap_ms": 47,
+      "coverage": 0.778,
+      "tag": "periodic"
+    },
+    {
+      "event_id": 3380712348,
+      "count": 468,
+      "objects": 1,
+      "first_ms": 74469,
+      "last_ms": 523015,
+      "median_gap_ms": 476,
+      "coverage": 0.832,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 42446446,
+      "count": 202,
+      "objects": 2,
+      "first_ms": 126906,
+      "last_ms": 422640,
+      "median_gap_ms": 125,
+      "coverage": 0.548,
+      "tag": "periodic"
+    },
+    {
+      "event_id": 3744774910,
+      "count": 171,
+      "objects": 1,
+      "first_ms": 76969,
+      "last_ms": 538937,
+      "median_gap_ms": 3000,
+      "coverage": 0.857,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 42446447,
+      "count": 109,
+      "objects": 1,
+      "first_ms": 125844,
+      "last_ms": 422640,
+      "median_gap_ms": 156,
+      "coverage": 0.55,
+      "tag": "periodic"
+    },
+    {
+      "event_id": 2350836521,
+      "count": 72,
+      "objects": 11,
+      "first_ms": 76125,
+      "last_ms": 523750,
+      "median_gap_ms": 4297,
+      "coverage": 0.83,
+      "tag": "ambience"
+    },
+    {
+      "event_id": 202938071,
+      "count": 40,
+      "objects": 1,
+      "first_ms": 7703,
+      "last_ms": 35828,
+      "median_gap_ms": 32,
+      "coverage": 0.052,
+      "tag": "periodic"
+    },
+    {
+      "event_id": 2839882128,
+      "count": 20,
+      "objects": 1,
+      "first_ms": 384265,
+      "last_ms": 386812,
+      "median_gap_ms": 31,
+      "coverage": 0.005,
+      "tag": "periodic"
+    },
+    {
+      "event_id": 2763473409,
+      "count": 15,
+      "objects": 1,
+      "first_ms": 74750,
+      "last_ms": 525547,
+      "median_gap_ms": 32164,
+      "coverage": 0.836,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2698262174,
+      "count": 13,
+      "objects": 1,
+      "first_ms": 383797,
+      "last_ms": 386531,
+      "median_gap_ms": 31,
+      "coverage": 0.005,
+      "tag": "periodic"
+    },
+    {
+      "event_id": 3324657133,
+      "count": 9,
+      "objects": 1,
+      "first_ms": 138312,
+      "last_ms": 539234,
+      "median_gap_ms": 44906,
+      "coverage": 0.744,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1582321568,
+      "count": 8,
+      "objects": 1,
+      "first_ms": 386500,
+      "last_ms": 442062,
+      "median_gap_ms": 500,
+      "coverage": 0.103,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 4227466763,
+      "count": 7,
+      "objects": 2,
+      "first_ms": 382234,
+      "last_ms": 440875,
+      "median_gap_ms": 1969,
+      "coverage": 0.109,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2929496923,
+      "count": 6,
+      "objects": 2,
+      "first_ms": 126906,
+      "last_ms": 416640,
+      "median_gap_ms": 38773,
+      "coverage": 0.537,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2533983260,
+      "count": 6,
+      "objects": 2,
+      "first_ms": 130062,
+      "last_ms": 422797,
+      "median_gap_ms": 69438,
+      "coverage": 0.543,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1025583992,
+      "count": 5,
+      "objects": 1,
+      "first_ms": 9406,
+      "last_ms": 37750,
+      "median_gap_ms": 6718,
+      "coverage": 0.053,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3857170141,
+      "count": 5,
+      "objects": 5,
+      "first_ms": 119422,
+      "last_ms": 121531,
+      "median_gap_ms": 132,
+      "coverage": 0.004,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3482092770,
+      "count": 5,
+      "objects": 5,
+      "first_ms": 120125,
+      "last_ms": 122703,
+      "median_gap_ms": 125,
+      "coverage": 0.005,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2929496922,
+      "count": 5,
+      "objects": 1,
+      "first_ms": 125844,
+      "last_ms": 416640,
+      "median_gap_ms": 38375,
+      "coverage": 0.539,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2533983261,
+      "count": 5,
+      "objects": 1,
+      "first_ms": 125953,
+      "last_ms": 422797,
+      "median_gap_ms": 38351,
+      "coverage": 0.55,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 4119829915,
+      "count": 5,
+      "objects": 1,
+      "first_ms": 381375,
+      "last_ms": 381531,
+      "median_gap_ms": 156,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 523344294,
+      "count": 4,
+      "objects": 1,
+      "first_ms": 7672,
+      "last_ms": 35719,
+      "median_gap_ms": 4579,
+      "coverage": 0.052,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 4127216071,
+      "count": 4,
+      "objects": 1,
+      "first_ms": 7672,
+      "last_ms": 35719,
+      "median_gap_ms": 4579,
+      "coverage": 0.052,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 523344289,
+      "count": 4,
+      "objects": 1,
+      "first_ms": 7937,
+      "last_ms": 35969,
+      "median_gap_ms": 4563,
+      "coverage": 0.052,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3178907527,
+      "count": 4,
+      "objects": 2,
+      "first_ms": 119859,
+      "last_ms": 500781,
+      "median_gap_ms": 190461,
+      "coverage": 0.706,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2816368454,
+      "count": 4,
+      "objects": 2,
+      "first_ms": 119875,
+      "last_ms": 502031,
+      "median_gap_ms": 191078,
+      "coverage": 0.709,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3158900282,
+      "count": 4,
+      "objects": 1,
+      "first_ms": 120015,
+      "last_ms": 513437,
+      "median_gap_ms": 170641,
+      "coverage": 0.73,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 824856170,
+      "count": 4,
+      "objects": 2,
+      "first_ms": 379828,
+      "last_ms": 386781,
+      "median_gap_ms": 844,
+      "coverage": 0.013,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1355640638,
+      "count": 3,
+      "objects": 3,
+      "first_ms": 116578,
+      "last_ms": 116578,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 937567685,
+      "count": 3,
+      "objects": 3,
+      "first_ms": 117562,
+      "last_ms": 118203,
+      "median_gap_ms": 320,
+      "coverage": 0.001,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 779509457,
+      "count": 3,
+      "objects": 3,
+      "first_ms": 118250,
+      "last_ms": 118484,
+      "median_gap_ms": 117,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3619739498,
+      "count": 3,
+      "objects": 3,
+      "first_ms": 120375,
+      "last_ms": 120609,
+      "median_gap_ms": 117,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 512574991,
+      "count": 3,
+      "objects": 1,
+      "first_ms": 122937,
+      "last_ms": 414875,
+      "median_gap_ms": 145969,
+      "coverage": 0.541,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 151007454,
+      "count": 3,
+      "objects": 1,
+      "first_ms": 132109,
+      "last_ms": 424781,
+      "median_gap_ms": 146336,
+      "coverage": 0.543,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3773529037,
+      "count": 2,
+      "objects": 1,
+      "first_ms": 14062,
+      "last_ms": 73922,
+      "median_gap_ms": 59860,
+      "coverage": 0.111,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 522734267,
+      "count": 2,
+      "objects": 1,
+      "first_ms": 22297,
+      "last_ms": 23781,
+      "median_gap_ms": 1484,
+      "coverage": 0.003,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1972143106,
+      "count": 2,
+      "objects": 2,
+      "first_ms": 73953,
+      "last_ms": 74750,
+      "median_gap_ms": 797,
+      "coverage": 0.001,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2842290769,
+      "count": 2,
+      "objects": 2,
+      "first_ms": 74172,
+      "last_ms": 74172,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1322456305,
+      "count": 2,
+      "objects": 1,
+      "first_ms": 74703,
+      "last_ms": 116562,
+      "median_gap_ms": 41859,
+      "coverage": 0.078,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2797836768,
+      "count": 2,
+      "objects": 2,
+      "first_ms": 116578,
+      "last_ms": 116578,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 348220747,
+      "count": 2,
+      "objects": 2,
+      "first_ms": 117562,
+      "last_ms": 117969,
+      "median_gap_ms": 407,
+      "coverage": 0.001,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1528725557,
+      "count": 2,
+      "objects": 2,
+      "first_ms": 118015,
+      "last_ms": 118094,
+      "median_gap_ms": 79,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3941674990,
+      "count": 2,
+      "objects": 2,
+      "first_ms": 118312,
+      "last_ms": 118390,
+      "median_gap_ms": 78,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1712526550,
+      "count": 2,
+      "objects": 2,
+      "first_ms": 118844,
+      "last_ms": 118922,
+      "median_gap_ms": 78,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2650545039,
+      "count": 2,
+      "objects": 2,
+      "first_ms": 119812,
+      "last_ms": 119890,
+      "median_gap_ms": 78,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2946366303,
+      "count": 2,
+      "objects": 2,
+      "first_ms": 119812,
+      "last_ms": 119890,
+      "median_gap_ms": 78,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 483776456,
+      "count": 2,
+      "objects": 1,
+      "first_ms": 382781,
+      "last_ms": 439672,
+      "median_gap_ms": 56891,
+      "coverage": 0.106,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3321966030,
+      "count": 2,
+      "objects": 1,
+      "first_ms": 383797,
+      "last_ms": 386500,
+      "median_gap_ms": 2703,
+      "coverage": 0.005,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1676434496,
+      "count": 2,
+      "objects": 1,
+      "first_ms": 384265,
+      "last_ms": 386656,
+      "median_gap_ms": 2391,
+      "coverage": 0.004,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2052403835,
+      "count": 2,
+      "objects": 1,
+      "first_ms": 395109,
+      "last_ms": 395906,
+      "median_gap_ms": 797,
+      "coverage": 0.001,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 4014299490,
+      "count": 2,
+      "objects": 1,
+      "first_ms": 397156,
+      "last_ms": 481140,
+      "median_gap_ms": 83984,
+      "coverage": 0.156,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1719607939,
+      "count": 2,
+      "objects": 2,
+      "first_ms": 501984,
+      "last_ms": 501984,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2812560341,
+      "count": 2,
+      "objects": 2,
+      "first_ms": 502437,
+      "last_ms": 502437,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2195309462,
+      "count": 2,
+      "objects": 2,
+      "first_ms": 502937,
+      "last_ms": 502937,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 584727657,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 0,
+      "last_ms": 0,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 38650982,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 16625,
+      "last_ms": 16625,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3855773726,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 16719,
+      "last_ms": 16719,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 4009467248,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 17562,
+      "last_ms": 17562,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1292677517,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 17562,
+      "last_ms": 17562,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1258216062,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 17562,
+      "last_ms": 17562,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2830907375,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 17562,
+      "last_ms": 17562,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2180070811,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 17562,
+      "last_ms": 17562,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1891441686,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 17562,
+      "last_ms": 17562,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 446622509,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 17562,
+      "last_ms": 17562,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 4240544236,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 17562,
+      "last_ms": 17562,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3651683952,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 17562,
+      "last_ms": 17562,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2500113290,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 17562,
+      "last_ms": 17562,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 735364983,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 17562,
+      "last_ms": 17562,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 728282189,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 22453,
+      "last_ms": 22453,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1037040051,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 22453,
+      "last_ms": 22453,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 31212184,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 23094,
+      "last_ms": 23094,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2312962134,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 23297,
+      "last_ms": 23297,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3406243250,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3235527985,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 4031555424,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 4258477887,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 892501477,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2914873160,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2640168201,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3359706084,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3900694591,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3136311250,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3596885475,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3484007777,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3101116685,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 24031,
+      "last_ms": 24031,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1833874957,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 35703,
+      "last_ms": 35703,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1425794335,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 409025053,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3869379407,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2912474968,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3368051462,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2509291614,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 4055761064,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2428569266,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3088541523,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 4060961830,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 468944637,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2858783419,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1269277514,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3549857072,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2739803092,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1769345882,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 204836335,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2525585389,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2332403986,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 73953,
+      "last_ms": 73953,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2124467645,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74172,
+      "last_ms": 74172,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 213690657,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74172,
+      "last_ms": 74172,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1167737775,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74344,
+      "last_ms": 74344,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2995873594,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74344,
+      "last_ms": 74344,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 669189766,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74375,
+      "last_ms": 74375,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2099506165,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74375,
+      "last_ms": 74375,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3302622981,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74375,
+      "last_ms": 74375,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1977172498,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74469,
+      "last_ms": 74469,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1540749632,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74750,
+      "last_ms": 74750,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3806990221,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74750,
+      "last_ms": 74750,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 733210379,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74750,
+      "last_ms": 74750,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3033219199,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74750,
+      "last_ms": 74750,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2936730748,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74750,
+      "last_ms": 74750,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2602721354,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74750,
+      "last_ms": 74750,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 996326061,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74750,
+      "last_ms": 74750,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1886048123,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74750,
+      "last_ms": 74750,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 184930739,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74750,
+      "last_ms": 74750,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 287667346,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74750,
+      "last_ms": 74750,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2505779974,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74750,
+      "last_ms": 74750,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2494077788,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74844,
+      "last_ms": 74844,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 974493621,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74844,
+      "last_ms": 74844,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2654551014,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74890,
+      "last_ms": 74890,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3453499843,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74890,
+      "last_ms": 74890,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 4268479984,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 74937,
+      "last_ms": 74937,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3548328406,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 81062,
+      "last_ms": 81062,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2527559699,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 81281,
+      "last_ms": 81281,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3548328401,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 89781,
+      "last_ms": 89781,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 2557414208,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 92015,
+      "last_ms": 92015,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 399627243,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 120406,
+      "last_ms": 120406,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1093777554,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 122937,
+      "last_ms": 122937,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1528569814,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 198547,
+      "last_ms": 198547,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1994957799,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 203547,
+      "last_ms": 203547,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 596165557,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 257422,
+      "last_ms": 257422,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 180213689,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 380640,
+      "last_ms": 380640,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1193429488,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 380687,
+      "last_ms": 380687,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3236039155,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 381375,
+      "last_ms": 381375,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1534057832,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 381375,
+      "last_ms": 381375,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 3019313233,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 382265,
+      "last_ms": 382265,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 1489583925,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 442656,
+      "last_ms": 442656,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    },
+    {
+      "event_id": 498222243,
+      "count": 1,
+      "objects": 1,
+      "first_ms": 518140,
+      "last_ms": 518140,
+      "median_gap_ms": 0,
+      "coverage": 0.0,
+      "tag": "sparse"
+    }
+  ]
+}

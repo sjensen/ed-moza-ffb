@@ -158,9 +158,29 @@ static int OpenRing(void)
     snprintf(binPath, sizeof(binPath), "%s\\tap.bin", g_path);
     const uint64_t size64 = (uint64_t)sizeof(TapRing);
     const DWORD size = (DWORD)size64;
-    g_map = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE,
-                               (DWORD)(size64 >> 32), (DWORD)(size64 & 0xFFFFFFFFu), binPath);
-    if (!g_map) return 0;
+
+    /* A file mapping is backed by a real file: open it first, size it, then map the handle.
+       Passing the path as the mapping NAME fails with ERROR_PATH_NOT_FOUND (name cannot
+       contain backslashes) - that bug cost us one test session. */
+    HANDLE hFile = CreateFileA(binPath, GENERIC_READ | GENERIC_WRITE,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS,
+                               FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        LogLine("edmoza-tap: CreateFile failed for %s (err=%lu)", binPath, (unsigned long)GetLastError());
+        return 0;
+    }
+    LARGE_INTEGER sz; sz.QuadPart = size64;
+    if (!SetFilePointerEx(hFile, sz, NULL, FILE_BEGIN) || !SetEndOfFile(hFile)) {
+        LogLine("edmoza-tap: sizing ring file failed (err=%lu)", (unsigned long)GetLastError());
+        CloseHandle(hFile);
+        return 0;
+    }
+    g_map = CreateFileMappingA(hFile, NULL, PAGE_READWRITE, 0, 0, NULL);
+    CloseHandle(hFile);
+    if (!g_map) {
+        LogLine("edmoza-tap: CreateFileMapping failed (err=%lu)", (unsigned long)GetLastError());
+        return 0;
+    }
     g_ring = (TapRing*)MapViewOfFile(g_map, FILE_MAP_ALL_ACCESS, 0, 0, size);
     if (!g_ring) return 0;
 
