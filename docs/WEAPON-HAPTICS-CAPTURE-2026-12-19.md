@@ -109,6 +109,61 @@ and consistent across repeated bursts. Attribution is therefore a lookup, not a 
 spatial stage is demoted from "required" to "optional, for later effects" (e.g. off-axis rumble, distance
 attenuation for explosions).
 
+## Third session — Anaconda, isolated weapons
+
+Tap v1, Anaconda *DAUNTLESS*: huge cannon, large beam (thermal vent), large slugshot/frag, large
+plasma accelerator, medium pulse, medium dumbfire missiles, small burst laser, small cannon.
+Evidence: `evidence/tap-capture-20261219/tap-anaconda-mixed.log` (17,010 events, 747 ids, 1,730 s).
+
+Each weapon was fired alone behind a recorded boundary, which is the only reason these are labelled.
+
+### Beam laser (confirmed)
+
+`469651586` on **one** object, repeating every **~500 ms** while held, each cycle carrying one
+`kind=1` and one `kind=2`. A held beam is therefore **not** an open/stop pair: the game restarts the
+loop every half second. Stop = the absence of the next refresh (~600 ms of silence), not an event.
+
+Feel note from the owner: the beam model has two emitters that alternate, and the haptic should
+**cycle at that rate** — a gentle, high-frequency electrical buzz, modulated at ~2 Hz, low amplitude.
+It is the quietest voice in the set by design.
+
+### Plasma accelerator (confirmed, twice)
+
+Three ids on three objects, all on the same tick, then one `kind=2` **2.2 s later**:
+
+```
+1025038093 (obj …37984) + 2543113820 (obj …23328) + 2728735419 (obj …96224)
++2.2 s: 2728735419 kind=2   ← bolt tail expiring
+```
+
+Two-shots-then-reload; ~3.8 s between volleys. The 2.2 s tail means the voice must linger and be
+re-triggerable without cutting the previous one.
+
+### Frag / slugshot (confirmed)
+
+`908382807` on its own object plus the shared `2543113820`, three shots at 3.25 s intervals (reload).
+**One id for the whole shot** — no pellet fan-out in the audio.
+
+### Shared discharge layer
+
+`2543113820` fired alongside frag, slugshot and plasma, on the same object each time. It is not a
+weapon id; exclude it from the cue map.
+
+### Not mapped — do not guess
+
+- **Cannon (huge and small)** and **dumbfire missiles** were attempted but the instance contained other
+  ships: `3002790267` appeared 149 times across 9 objects, which one hardpoint cannot produce. No
+  cannon signature was extracted.
+- Pulse laser (medium, gimballed) and the small burst laser remain unlabelled for the same reason.
+
+### The rule that cost three attempts
+
+**Fire in an empty instance.** NPC weapons post to the same Wwise stream as the player's. A capture
+taken in a RES or near a station yields hundreds of ids on dozens of objects and cannot be untangled
+by inspection. The clean sessions (Krait, FDL in open space) produced small, obviously-player event
+sets; the contaminated ones produced 747 ids. If a capture has ids on >6 objects, treat it as
+contaminated and re-take it rather than interpreting it.
+
 ### Still open
 
 - One id per mount, or several ids per mount with different roles? The burst capture shows 4 ids on 4
