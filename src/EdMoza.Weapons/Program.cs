@@ -14,6 +14,8 @@ internal static class Cli
             {
                 "preview" => Preview(args),
                 "replay" => ReplayCapture(args),
+                "fit" => ShowFit(args),
+                "verify" => VerifyCapture(args),
                 "lint" => Lint(args),
                 "selftest" => SelfTest(),
                 "-h" or "--help" or "help" => Usage(),
@@ -34,11 +36,18 @@ EdMoza.Weapons - weapon haptic classification and timing (no game required)
 
   preview --scenario <file.json> --map <file.json> [--json] [--dedupe-ms N]
   replay  --capture <tap.log>     --map <file.json> [--json] [--from-seq N]
+  fit     [--journal-dir <dir>]
+  verify  --capture <tap.log>     --map <file.json> [--journal-dir <dir>]
   lint    --map <file.json>
   selftest
 
 preview replays a scripted weapon session through the cue map and prints the haptic
 timeline the bridge would emit. It sends no forces.
+
+fit prints the ship's weapons straight from the newest journal Loadout event.
+
+verify replays a capture and holds the result against the journal fit: any weapon
+family that fired but is not fitted on the ship is reported as a hard failure.
 
 replay runs the engine against a real tap capture, so every published cue can be
 checked against the session it was measured in: how many hits fired per family, how
@@ -228,6 +237,77 @@ many continuous voices refreshed, and which ids are still unmapped.
             foreach (var u in unmapped) Console.WriteLine($"    {u.id,-12} {u.n,5} events on {u.objs} obj");
         }
         return 0;
+    }
+
+    private static string DefaultJournalDir()
+        => Environment.GetEnvironmentVariable("EDMOZA_JOURNAL_DIR")
+           ?? "/mnt/c/Users/scott/Saved Games/Frontier Developments/Elite Dangerous";
+
+    private static int ShowFit(string[] args)
+    {
+        var dir = Arg(args, "--journal-dir") ?? DefaultJournalDir();
+        var fit = JournalFit.LoadLatest(dir) ?? throw new InvalidDataException($"no Loadout event found under {dir}");
+
+        Console.WriteLine($"{fit.Ship} \"{fit.ShipName}\" {fit.ShipIdent}  ({fit.Timestamp:u}, {fit.JournalFile})");
+        foreach (var w in fit.Weapons)
+            Console.WriteLine($"  {w.Slot,-18} {w.Item,-38} {w.Family}/{w.Size}");
+        return 0;
+    }
+
+    /// <summary>
+    /// The check that stops a cue firing for a weapon the ship does not carry: replay a capture against
+    /// the cue map, then hold the result up against the journal fit. A family that fired but is not
+    /// fitted means the id means something else in this session, and that is a hard failure.
+    /// </summary>
+    private static int VerifyCapture(string[] args)
+    {
+        var capturePath = Arg(args, "--capture") ?? throw new ArgumentException("--capture is required");
+        var mapPath = Arg(args, "--map") ?? throw new ArgumentException("--map is required");
+        var dir = Arg(args, "--journal-dir") ?? DefaultJournalDir();
+
+        var map = LoadMap(mapPath);
+        var fit = JournalFit.LoadLatest(dir) ?? throw new InvalidDataException($"no Loadout event found under {dir}");
+        var engine = new WeaponEngine(map);
+
+        var fired = new Dictionary<string, int>(StringComparer.Ordinal);
+        long events = 0, lastTick = 0;
+
+        foreach (var e in Replay.Read(capturePath))
+        {
+            events++;
+            lastTick = e.TickMs;
+            foreach (var h in engine.Process(e))
+            {
+                if (h.Disposition != "fired") continue;
+                fired[h.Family] = fired.GetValueOrDefault(h.Family) + 1;
+            }
+        }
+        engine.FlushAll(lastTick);
+
+        Console.WriteLine($"capture  {Path.GetFileName(capturePath)} — {events} events");
+        Console.WriteLine($"fit      {fit.Ship} \"{fit.ShipName}\" {fit.ShipIdent} — {fit.Weapons.Count} hardpoints, {fit.Timestamp:u}");
+        var fitted = fit.Weapons.Select(w => w.Family).Distinct().OrderBy(f => f).ToList();
+        Console.WriteLine($"fitted   {string.Join(", ", fitted)}");
+        Console.WriteLine();
+
+        var problems = new List<string>();
+        Console.WriteLine("family              fired  carried");
+        foreach (var kv in fired.OrderByDescending(k => k.Value))
+        {
+            var carried = fit.Carries(kv.Key);
+            Console.WriteLine($"  {kv.Key,-18} {kv.Value,5}  {(carried ? "yes" : "NO  <-- id means something else")}");
+            if (!carried) problems.Add($"family '{kv.Key}' fired {kv.Value}x but the ship carries no {kv.Key}");
+        }
+        foreach (var f in fitted.Where(f => !fired.ContainsKey(f)))
+            Console.WriteLine($"  {f,-18} {0,5}  yes  (fitted but never fired in this capture)");
+
+        Console.WriteLine();
+        Console.WriteLine($"ignored {engine.IgnoredCount}  unmapped {engine.Unmapped}  deduped {engine.Deduped}  " +
+                          $"refreshed {engine.Refreshed}  released {engine.Released}  capped {engine.RateCapped}");
+
+        foreach (var p in problems) Console.WriteLine($"  ! {p}");
+        Console.WriteLine(problems.Count == 0 ? "OK - every fired family is carried by the ship" : $"{problems.Count} mismatch(es)");
+        return problems.Count == 0 ? 0 : 1;
     }
 
     private static int SelfTest()
