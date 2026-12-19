@@ -332,24 +332,32 @@ many continuous voices refreshed, and which ids are still unmapped.
         var refused = new Dictionary<uint, string>();
         long lastTick = 0;
         var commands = new List<HapticCommand>();
+        var sink = new RecordingSink();
+        var scheduler = new HapticScheduler(sink);
 
         foreach (var e in Replay.Read(capturePath))
         {
             lastTick = e.TickMs;
+            scheduler.Tick(e.TickMs);
             foreach (var hit in runtime.Process(e))
             {
+                if (hit.Disposition == "refreshed") { scheduler.Refresh(hit.Voice, e.TickMs); continue; }
                 var cmd = VoicePlan.Plan(hit);
                 if (cmd is null) continue;
                 commands.Add(cmd.Value);
                 voices[cmd.Value.Voice] = voices.GetValueOrDefault(cmd.Value.Voice) + 1;
+                scheduler.Submit(cmd.Value);
             }
         }
         runtime.FlushAll(lastTick);
+        scheduler.Flush(lastTick);
         foreach (var kv in runtime.Guard.SuppressedIds) refused[kv.Key] = kv.Value;
 
         Console.WriteLine($"capture {Path.GetFileName(capturePath)}  fit {(fit is null ? "none" : $"{fit.Ship} \"{fit.ShipName}\"")}");
         Console.WriteLine($"commands {commands.Count}  voices {voices.Count}  " +
                           $"suppressed {runtime.Guard.Suppressed}  confirmed ids {runtime.Guard.Confirmed}");
+        Console.WriteLine($"sink traffic: {sink.Entries.Count} entries - started {scheduler.Started}, " +
+                          $"refreshed-not-restarted {scheduler.RefreshedNotRestarted}, stopped {scheduler.Stopped}");
         Console.WriteLine();
         foreach (var kv in voices.OrderByDescending(k => k.Value))
         {
@@ -431,6 +439,12 @@ many continuous voices refreshed, and which ids are still unmapped.
         var beamHit = new WeaponHit(0, 2, 1, "weapon_beam_large", "beam", "large", "start", 0.75, "fired");
         Check("guard allows a carried family and confirms it", guard.Evaluate(beamHit).Allowed && guard.Confirmed == 1);
 
+        // A refresh carries no force but must reach the scheduler, or a held beam releases mid-hold.
+        var refreshHit = new WeaponHit(0, 2, 1, "weapon_beam_large", "beam", "large", "refresh", 0, "refreshed");
+        var refreshDecision = guard.Evaluate(refreshHit);
+        Check("guard passes refreshes through without counting them as suppressed",
+            refreshDecision.Allowed && guard.Suppressed == 1);
+
         var noFit = new SessionGuard(null);
         Check("guard without a fit does not invent permission from nothing",
             noFit.Evaluate(mcHit).Allowed && noFit.Confirmed == 0);
@@ -446,6 +460,25 @@ many continuous voices refreshed, and which ids are still unmapped.
         Check("cannon feed has its own voice", VoicePlan.Plan(feedHit)!.Value.Voice != "weapon_cannon_huge");
 
         Check("non-fires produce no command", VoicePlan.Plan(mcHit with { Disposition = "deduped" }) is null);
+
+        // Scheduler: the beam must not re-strike on every 500 ms refresh, and silence must release it.
+        var rec = new RecordingSink();
+        var sched = new HapticScheduler(rec);
+        var beamCmd = new HapticCommand(0, "weapon_beam_large", 0.75, 80, 120, "continuous", 0, "test");
+        sched.Submit(beamCmd);
+        sched.Submit(beamCmd with { AtMs = 500 });
+        sched.Submit(beamCmd with { AtMs = 1000 });
+        Check("beam refresh never restarts the voice", sched.Started == 1 && sched.RefreshedNotRestarted == 2);
+        sched.Tick(1700);
+        Check("beam releases on silence", sched.Stopped == 1 && !sched.IsRunning("weapon_beam_large"));
+
+        // Plasma tails must overlap, not cut each other.
+        var rec2 = new RecordingSink();
+        var sched2 = new HapticScheduler(rec2);
+        var plasmaCmd = new HapticCommand(0, "weapon_plasma_large", 0.8, 20, 350, "impulse", 2200, "test");
+        sched2.Submit(plasmaCmd);
+        sched2.Submit(plasmaCmd with { AtMs = 3000 });
+        Check("plasma impulses overlap", sched2.Started == 2 && rec2.Entries.Count == 2);
 
         foreach (var f in failures) Console.WriteLine($"FAIL {f}");
         Console.WriteLine(failures.Count == 0 ? "selftest OK" : $"{failures.Count} failure(s)");

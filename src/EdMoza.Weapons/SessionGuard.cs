@@ -30,8 +30,10 @@ public sealed class SessionGuard
 
     public Decision Evaluate(WeaponHit hit)
     {
-        // Only real fires are worth gating; dedupe/unmapped/ignored already carry no force.
-        if (hit.Disposition != "fired") return new Decision(hit, false, hit.Disposition);
+        // Only real fires are worth gating. Non-force dispositions (dedupe, refresh, release) carry no
+        // force, so they must PASS THROUGH: dropping them here would starve the scheduler of the beam
+        // keepalives and release a held beam mid-hold.
+        if (hit.Disposition != "fired") return new Decision(hit, true, hit.Disposition);
 
         if (_fit is null)
             return new Decision(hit, true, "no journal fit available - map trusted as-is");
