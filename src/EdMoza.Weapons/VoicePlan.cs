@@ -1,0 +1,49 @@
+namespace EdMoza.Weapons;
+
+/// <summary>
+/// What the base is asked to do for one hit. Deliberately separate from the engine: the engine decides
+/// "this was a plasma shot", the plan decides "how long and how hard", and only the plan knows about
+/// envelopes. That split is what lets the timing be checked offline against the captures.
+/// </summary>
+public readonly record struct HapticCommand(
+    long AtMs,
+    string Voice,
+    double Gain,        // 0..1, already scaled by cue magnitude
+    int AttackMs,
+    int DecayMs,
+    string Shape,       // impulse | continuous | ramp
+    int SustainMs,      // continuous only: 0 = until released
+    string Note);
+
+public static class VoicePlan
+{
+    private sealed record Recipe(int AttackMs, int DecayMs, string Shape, int SustainMs, string Note);
+
+    // Every number here traces to the capture document: the beam refreshes at 500 ms and must not
+    // re-strike; the plasma tail lives 2.2 s; the cannon's feed clunk is 3.85 s behind the shot.
+    private static readonly Dictionary<string, Recipe> Recipes = new(StringComparer.Ordinal)
+    {
+        ["beam"] = new(80, 120, "continuous", 0,
+            "gentle high-frequency buzz modulated at the ~2 Hz emitter cycle; release on 600 ms silence"),
+        ["pulse"] = new(12, 60, "impulse", 0, "single sharp strike, 281 ms repeat while held"),
+        ["burst"] = new(12, 70, "impulse", 0, "three-round train, 78/78/450 ms groups"),
+        ["multicannon"] = new(25, 90, "impulse", 0, "mechanical rounds; cadence 156 ms medium / 250 ms huge"),
+        ["cannon"] = new(15, 220, "impulse", 0, "heavy single bang with a 1 s tail"),
+        ["cannon_feed"] = new(10, 120, "impulse", 0, "magazine feed clunk, arrives 3.85 s after the shot"),
+        ["frag"] = new(18, 180, "impulse", 0, "one event per shot, 3.25 s reload"),
+        ["plasma"] = new(20, 350, "impulse", 2200, "thump with a 2.2 s tail; tails must overlap, never cut"),
+        ["rail"] = new(5, 260, "impulse", 0, "discharge after a 950 ms staged charge"),
+        ["rail_charge"] = new(200, 200, "ramp", 0, "three ascending stages into the discharge"),
+        ["missile"] = new(30, 250, "impulse", 0, "launch impulse only; flight and impact are out of scope"),
+    };
+
+    public static HapticCommand? Plan(WeaponHit hit)
+    {
+        if (hit.Disposition != "fired") return null;
+        if (!Recipes.TryGetValue(hit.Family, out var r))
+            return new HapticCommand(hit.AtMs, hit.Voice, hit.Magnitude, 15, 120, "impulse", 0,
+                $"no recipe for family '{hit.Family}' - default impulse used");
+
+        return new HapticCommand(hit.AtMs, hit.Voice, hit.Magnitude, r.AttackMs, r.DecayMs, r.Shape, r.SustainMs, r.Note);
+    }
+}

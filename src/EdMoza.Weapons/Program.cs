@@ -16,6 +16,7 @@ internal static class Cli
                 "replay" => ReplayCapture(args),
                 "fit" => ShowFit(args),
                 "verify" => VerifyCapture(args),
+                "simulate" => Simulate(args),
                 "lint" => Lint(args),
                 "selftest" => SelfTest(),
                 "-h" or "--help" or "help" => Usage(),
@@ -38,6 +39,7 @@ EdMoza.Weapons - weapon haptic classification and timing (no game required)
   replay  --capture <tap.log>     --map <file.json> [--json] [--from-seq N]
   fit     [--journal-dir <dir>]
   verify  --capture <tap.log>     --map <file.json> [--journal-dir <dir>]
+  simulate --capture <tap.log>    --map <file.json> [--journal-dir <dir>]
   lint    --map <file.json>
   selftest
 
@@ -48,6 +50,10 @@ fit prints the ship's weapons straight from the newest journal Loadout event.
 
 verify replays a capture and holds the result against the journal fit: any weapon
 family that fired but is not fitted on the ship is reported as a hard failure.
+
+simulate is the full offline pipeline: capture -> engine -> session guard -> haptic commands.
+It prints the voices, gains and envelopes the base would receive, plus every hit the
+guard refused because the ship does not carry that weapon.
 
 replay runs the engine against a real tap capture, so every published cue can be
 checked against the session it was measured in: how many hits fired per family, how
@@ -310,6 +316,55 @@ many continuous voices refreshed, and which ids are still unmapped.
         return problems.Count == 0 ? 0 : 1;
     }
 
+
+    /// <summary>End-to-end offline: capture -> engine -> guard -> haptic commands.</summary>
+    private static int Simulate(string[] args)
+    {
+        var capturePath = Arg(args, "--capture") ?? throw new ArgumentException("--capture is required");
+        var mapPath = Arg(args, "--map") ?? throw new ArgumentException("--map is required");
+        var dir = Arg(args, "--journal-dir") ?? DefaultJournalDir();
+
+        var map = LoadMap(mapPath);
+        var fit = JournalFit.LoadLatest(dir);
+        var runtime = new WeaponRuntime(map, fit);
+
+        var voices = new Dictionary<string, int>(StringComparer.Ordinal);
+        var refused = new Dictionary<uint, string>();
+        long lastTick = 0;
+        var commands = new List<HapticCommand>();
+
+        foreach (var e in Replay.Read(capturePath))
+        {
+            lastTick = e.TickMs;
+            foreach (var hit in runtime.Process(e))
+            {
+                var cmd = VoicePlan.Plan(hit);
+                if (cmd is null) continue;
+                commands.Add(cmd.Value);
+                voices[cmd.Value.Voice] = voices.GetValueOrDefault(cmd.Value.Voice) + 1;
+            }
+        }
+        runtime.FlushAll(lastTick);
+        foreach (var kv in runtime.Guard.SuppressedIds) refused[kv.Key] = kv.Value;
+
+        Console.WriteLine($"capture {Path.GetFileName(capturePath)}  fit {(fit is null ? "none" : $"{fit.Ship} \"{fit.ShipName}\"")}");
+        Console.WriteLine($"commands {commands.Count}  voices {voices.Count}  " +
+                          $"suppressed {runtime.Guard.Suppressed}  confirmed ids {runtime.Guard.Confirmed}");
+        Console.WriteLine();
+        foreach (var kv in voices.OrderByDescending(k => k.Value))
+        {
+            var sample = commands.First(c => c.Voice == kv.Key);
+            Console.WriteLine($"  {kv.Key,-30} {kv.Value,5}  gain {sample.Gain:0.00}  {sample.Shape}  " +
+                              $"a{sample.AttackMs} d{sample.DecayMs}{(sample.SustainMs > 0 ? $" tail {sample.SustainMs}ms" : "")}");
+        }
+        if (refused.Count > 0)
+        {
+            Console.WriteLine("\n  suppressed (ship does not carry the family - id meaning is unproven here):");
+            foreach (var kv in refused) Console.WriteLine($"    {kv.Key,-12} claimed {kv.Value}");
+        }
+        return 0;
+    }
+
     private static int SelfTest()
     {
         var failures = new List<string>();
@@ -360,6 +415,37 @@ many continuous voices refreshed, and which ids are still unmapped.
         // posts kind=2 (ExecuteActionOnEvent) on the same id.
         var tail = e.Process(new TapEvent(9, t + 5200, 0, 6, 1, TapEvent.KindStart, 1, 0, 0, true));
         Check("kind=2 on an impulse cue stays an impulse", tail[0].Disposition == "fired");
+
+        // The guard: a cue for a weapon this hull does not carry must never reach the base.
+        var fitNoMc = new JournalFit
+        {
+            Ship = "test", ShipName = "TEST", Weapons = new[]
+            {
+                new JournalFit.Weapon("LargeHardpoint1", "hpt_beamlaser_fixed_large", "beam", "large"),
+            },
+        };
+        var guard = new SessionGuard(fitNoMc);
+        var mcHit = new WeaponHit(0, 1, 1, "weapon_multicannon_medium", "multicannon", "medium", "post", 0.5, "fired");
+        Check("guard suppresses a family the ship lacks", !guard.Evaluate(mcHit).Allowed && guard.Suppressed == 1);
+
+        var beamHit = new WeaponHit(0, 2, 1, "weapon_beam_large", "beam", "large", "start", 0.75, "fired");
+        Check("guard allows a carried family and confirms it", guard.Evaluate(beamHit).Allowed && guard.Confirmed == 1);
+
+        var noFit = new SessionGuard(null);
+        Check("guard without a fit does not invent permission from nothing",
+            noFit.Evaluate(mcHit).Allowed && noFit.Confirmed == 0);
+
+        // The plan: envelopes come from the measurements, not from taste.
+        var beamPlan = VoicePlan.Plan(beamHit)!.Value;
+        Check("beam plan is continuous", beamPlan.Shape == "continuous");
+
+        var plasmaHit = new WeaponHit(0, 3, 1, "weapon_plasma_large", "plasma", "large", "post", 0.8, "fired");
+        Check("plasma plan keeps the 2.2 s tail", VoicePlan.Plan(plasmaHit)!.Value.SustainMs == 2200);
+
+        var feedHit = new WeaponHit(0, 4, 1, "weapon_cannon_huge_feed", "cannon_feed", "huge", "post", 0.35, "fired");
+        Check("cannon feed has its own voice", VoicePlan.Plan(feedHit)!.Value.Voice != "weapon_cannon_huge");
+
+        Check("non-fires produce no command", VoicePlan.Plan(mcHit with { Disposition = "deduped" }) is null);
 
         foreach (var f in failures) Console.WriteLine($"FAIL {f}");
         Console.WriteLine(failures.Count == 0 ? "selftest OK" : $"{failures.Count} failure(s)");

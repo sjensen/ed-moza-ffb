@@ -41,14 +41,44 @@ Per-family hits in the Anaconda session: burst 140, pulse 96, multicannon 64, ca
 cannon_feed 13, frag 6, missile 3, beam 2 (+15 refreshes). The small burst count for beam is correct:
 the beam was held twice for a few seconds, everything else was a burst or hold.
 
-`selftest` covers 10 behaviours, including the three that the captures forced: ignore, beam refresh,
+`selftest` covers 17 behaviours, including the three that the captures forced: ignore, beam refresh,
 and `kind=2` on an impulse cue staying an impulse.
+
+## Cross-check against the community project (EDUP-NHOE)
+
+Read from the local NHOE clone (`include/edtrace/ship_weapon_routes.hpp`, 116 ship-weapon route
+entries). Their table is **not vendored** — the repo carries no license file, so it is used as an
+independent reference to check our capture-derived labels, never copied into the cue map.
+
+What it confirmed:
+
+- **Event ids are stable across ships and sessions.** Every id we measured appears in their table under
+  the same family: `1025038093` plasma/large, `4054162962` pulse/medium, `2990777456` burst/small,
+  `908382807` fragment/large, `4244644x` multicannon/large. Ids are hashes of the Wwise event names,
+  so **object ids are session-scoped but event ids are not** — the engine does not need to re-learn ids
+  each launch, only object-to-hardpoint binding.
+- **The multi-cannon sentinels are named.** `2929496922/23` and `2533983260/61` are the MC spin-up and
+  stop pair I measured on the Krait — the "loop-end sentinel" was a real engine event, not a guess.
+- **The huge multi-cannon is a triple**, not a pair: `1853915439`, `3056208120`, `1210587797`. That
+  explains three new ids appearing together in the Fer-de-Lance's FG2 group.
+- **Weapons come in id pairs or triples per family+size** (manufacturer/variant), so a cue map must
+  accept several ids for the same voice rather than assume one id per weapon.
+
+What it corrected in our map:
+
+- `42446446/47` were labelled **medium** from cadence alone. The Krait carried three **large**
+  multicannons, and NHOE labels them Large. Fixed — the size came from a wrong inference, not from
+  measurement.
+
+What we deliberately did not take: their full id table. With no license in their repo, importing 116
+entries into ours is a legal question for the operator, not a technical one. Ask before vendoring.
 
 ## What is NOT done — do not describe this as finished
 
-- **No per-session learning yet.** The map is keyed by event id and mixes ids from three ships. Object
-  ids and possibly ids themselves are session-scoped, so the runtime must confirm each id against a
-  live ship before trusting it. Today the map is evidence, not a shipping default.
+- **Event ids are game-stable, object ids are not.** NHOE's table and our captures agree on the same
+  ids for the same family+size, which means the cue map does not need re-learning each launch. What is
+  still missing is the **object-to-hardpoint binding**: at runtime we can say "a plasma fired", not yet
+  "the plasma on the large left mount fired".
 - **No hardware output.** Nothing here touches the Moza base. Voice output, gains and effect encoding
   are the bridge's job and are not wired to this engine.
 - **Size attribution is per-cue, not per-hardpoint.** Cue sizes come from the fitted weapon in the

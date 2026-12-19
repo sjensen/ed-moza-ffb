@@ -149,24 +149,24 @@
     {
       "event_id": 42446446,
       "family": "multicannon",
-      "size": "medium",
-      "voice": "weapon_multicannon_medium",
+      "size": "large",
+      "voice": "weapon_multicannon_large",
       "kind": "post",
-      "magnitude": 0.55,
+      "magnitude": 0.7,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): mount A, 156 ms cadence"
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): large MC, 156 ms cadence; size corroborated by NHOE route table (not copied)"
     },
     {
       "event_id": 42446447,
       "family": "multicannon",
-      "size": "medium",
-      "voice": "weapon_multicannon_medium",
+      "size": "large",
+      "voice": "weapon_multicannon_large",
       "kind": "post",
-      "magnitude": 0.55,
+      "magnitude": 0.7,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): mount B layer"
+      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): large MC paired layer"
     },
     {
       "event_id": 608798395,

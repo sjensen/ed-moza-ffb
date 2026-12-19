@@ -60,10 +60,12 @@ CUES = [
      f"{ANACONDA}: launch id; 3737837460 is flight, deliberately ignored"),
 
     # Multi-cannon, from the Krait session.
-    (42446446, "multicannon", "medium", "weapon_multicannon_medium", 0.55, False, 0,
-     f"{KRAIT}: mount A, 156 ms cadence"),
-    (42446447, "multicannon", "medium", "weapon_multicannon_medium", 0.55, False, 0,
-     f"{KRAIT}: mount B layer"),
+    # CORRECTED: the Krait carried three LARGE multicannons (journal), and the community route table
+    # independently labels 4244644x as Multicannon/Large. My first pass guessed "medium" from cadence.
+    (42446446, "multicannon", "large", "weapon_multicannon_large", 0.70, False, 0,
+     f"{KRAIT}: large MC, 156 ms cadence; size corroborated by NHOE route table (not copied)"),
+    (42446447, "multicannon", "large", "weapon_multicannon_large", 0.70, False, 0,
+     f"{KRAIT}: large MC paired layer"),
     (608798395, "multicannon", "huge", "weapon_multicannon_huge", 0.85, False, 0,
      f"{FDL}: huge MC alone, ~250 ms cycle"),
     (1853915439, "multicannon", "huge", "weapon_multicannon_huge", 0.85, False, 0,
