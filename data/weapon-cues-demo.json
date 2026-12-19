@@ -1,0 +1,15 @@
+{
+  "game_version": "4.5.0.1",
+  "source": "synthetic-demo",
+  "captured_at": "2026-12-19",
+  "note": "DEMO ONLY. These are not captured event ids. The shipping map is built from a tap capture with evidence per row; this file exists so the classification and timing path can be exercised before the tap lands.",
+  "cues": [
+    { "event_id": 3203014093, "family": "multicannon", "size": "medium", "voice": "weapon_multicannon_medium", "kind": "post",  "magnitude": 0.55, "evidence": "demo" },
+    { "event_id": 3203014094, "family": "cannon",      "size": "large",  "voice": "weapon_cannon_large",      "kind": "post",  "magnitude": 0.85, "evidence": "demo" },
+    { "event_id": 3203014101, "family": "pulse",       "size": "small",  "voice": "weapon_pulse_small",       "kind": "post",  "magnitude": 0.35, "evidence": "demo" },
+    { "event_id": 3203014200, "family": "beam",        "size": "medium", "voice": "weapon_beam_medium",       "kind": "start", "magnitude": 0.40, "evidence": "demo" },
+    { "event_id": 3203014201, "family": "beam",        "size": "medium", "voice": "weapon_beam_medium",       "kind": "stop",  "magnitude": 0.00, "evidence": "demo" },
+    { "event_id": 3203014300, "family": "plasma",      "size": "large",  "voice": "weapon_plasma_large",      "kind": "post",  "magnitude": 0.90, "evidence": "demo" },
+    { "event_id": 3203014400, "family": "railgun",     "size": "large",  "voice": "weapon_railgun_large",     "kind": "post",  "magnitude": 0.95, "evidence": "demo" }
+  ]
+}

@@ -1,0 +1,76 @@
+namespace EdMoza.Weapons;
+
+/// <summary>
+/// One tap record, as written by EdMoza.Tap.dll into the shared ring and, unchanged, into a
+/// capture file. Field types are fixed by the protocol: event_id is unsigned and can exceed
+/// int.MaxValue (e.g. 3203014093), so it is uint everywhere.
+/// </summary>
+public readonly record struct TapEvent(
+    ulong Seq,
+    long TickMs,
+    long UnixMs,
+    ulong GameObject,
+    uint EventId,
+    ushort Kind,
+    uint Flags,
+    float DistanceM,
+    float AzimuthDeg,
+    bool LocalVerified)
+{
+    public const ushort KindPost = 1;
+    public const ushort KindStart = 2;
+    public const ushort KindStop = 3;
+
+    public bool IsContinuous => Kind is KindStart or KindStop;
+}
+
+/// <summary>Header of the SPSC ring / capture file. Session identity is part of the contract:
+/// a reader that attaches to a stale section must be able to tell.</summary>
+public sealed class TapRingHeader
+{
+    public const uint Magic = 0x454D_5450; // "EMTP"
+    public const ushort ProtocolVersion = 2;
+
+    public uint MagicValue { get; set; } = Magic;
+    public ushort Version { get; set; } = ProtocolVersion;
+    public uint Capacity { get; set; } = 4096;
+    public ulong SessionId { get; set; }
+    public ulong WriteIndex { get; set; }
+    public long HeartbeatMs { get; set; }
+    public ulong DroppedCount { get; set; }
+    public ushort OverflowPolicy { get; set; } // 1 = drop newest, 2 = overwrite oldest
+
+    public bool IsCompatible => MagicValue == Magic && Version == ProtocolVersion;
+}
+
+/// <summary>A cue: what one event id means and how it should feel.</summary>
+public sealed class Cue
+{
+    public uint EventId { get; set; }
+    public string Family { get; set; } = "";
+    public string Size { get; set; } = "";
+    public string Voice { get; set; } = "";
+    public string Kind { get; set; } = "post";     // post | start | stop
+    public double Magnitude { get; set; } = 0.5;   // 0..1 after all gains
+    public string Evidence { get; set; } = "";     // capture id / note, never a guess
+}
+
+public sealed class CueMap
+{
+    public string GameVersion { get; set; } = "";
+    public string Source { get; set; } = "capture";  // capture | derived (informational only)
+    public string CapturedAt { get; set; } = "";
+    public List<Cue> Cues { get; set; } = new();
+}
+
+/// <summary>One classified shot / weapon action produced by the engine.</summary>
+public readonly record struct WeaponHit(
+    long AtMs,
+    uint EventId,
+    ulong GameObject,
+    string Voice,
+    string Family,
+    string Size,
+    string Kind,
+    double Magnitude,
+    string Disposition); // fired | deduped | rate_capped | released | unmapped
