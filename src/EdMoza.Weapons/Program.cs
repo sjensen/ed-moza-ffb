@@ -356,8 +356,15 @@ many continuous voices refreshed, and which ids are still unmapped.
         Console.WriteLine($"capture {Path.GetFileName(capturePath)}  fit {(fit is null ? "none" : $"{fit.Ship} \"{fit.ShipName}\"")}");
         Console.WriteLine($"commands {commands.Count}  voices {voices.Count}  " +
                           $"suppressed {runtime.Guard.Suppressed}  confirmed ids {runtime.Guard.Confirmed}");
+        var distinctVoices = sink.Entries.Where(e => e.Action == "play").Select(e => e.Voice).Distinct().Count();
+        var bands = commands.Where(c => c.Shape != "continuous")
+                            .GroupBy(c => WeaponVoiceCatalog.BandOf(c.Gain))
+                            .OrderBy(g => g.Key)
+                            .Select(g => $"g{g.Key}:{g.Count()}");
         Console.WriteLine($"sink traffic: {sink.Entries.Count} entries - started {scheduler.Started}, " +
-                          $"refreshed-not-restarted {scheduler.RefreshedNotRestarted}, stopped {scheduler.Stopped}");
+                          $"refreshed-not-restarted {scheduler.RefreshedNotRestarted}, stopped {scheduler.Stopped}, " +
+                          $"distinct voices {distinctVoices}");
+        if (bands.Any()) Console.WriteLine("level bands: " + string.Join("  ", bands));
         Console.WriteLine();
         foreach (var kv in voices.OrderByDescending(k => k.Value))
         {
@@ -487,7 +494,16 @@ many continuous voices refreshed, and which ids are still unmapped.
         Check("catalog parses family and size", WeaponVoiceCatalog.Parse("weapon_plasma_large") == ("plasma", "large"));
         Check("catalog builds a voice for a known family", WeaponVoiceCatalog.Build("weapon_cannon_huge") is not null);
         Check("catalog refuses an unknown family", WeaponVoiceCatalog.Build("weapon_photon_huge") is null);
-        Check("engine accepts a registered weapon voice", engine.PlayVoice("weapon_pulse_medium", "weapon") is not null);
+        Check("engine accepts a registered weapon voice",
+            engine.PlayVoice(WeaponVoiceCatalog.BandedId("weapon_pulse_medium", 2), "weapon") is not null);
+        Check("bands split the magnitude range",
+            WeaponVoiceCatalog.BandOf(0.10) == 1 && WeaponVoiceCatalog.BandOf(0.55) == 2
+            && WeaponVoiceCatalog.BandOf(0.80) == 3 && WeaponVoiceCatalog.BandOf(1.00) == 4);
+        Check("banded ids differ per level",
+            WeaponVoiceCatalog.BandedId("weapon_pulse_medium", 1) != WeaponVoiceCatalog.BandedId("weapon_pulse_medium", 4));
+        Check("engine holds a voice for every band",
+            Enumerable.Range(1, WeaponVoiceCatalog.BandCount).All(b =>
+                engine.PlayVoice(WeaponVoiceCatalog.BandedId("weapon_cannon_huge", b), "weapon") is not null));
         Check("engine refuses an unregistered voice", engine.PlayVoice("weapon_photon_huge", "weapon") is null);
         Check("size scales the voice level",
             WeaponVoiceCatalog.Build("weapon_pulse_huge")!.Tracks[0].Seq[0].Mag >

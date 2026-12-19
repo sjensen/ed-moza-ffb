@@ -7,7 +7,7 @@ namespace EdMoza.Weapons;
 /// The bridge end: takes planned commands and drives the real EffectEngine. Nothing here decides
 /// *whether* to fire - the engine and the session guard already did that - it only translates a
 /// command into the engine's two paths:
-///   impulses -> PlayVoice (the sequenced-timeline player)
+///   impulses -> PlayVoice (the sequenced-timeline player) at the level band the cue's magnitude falls in
 ///   continuous -> UpdateContinuous (engage/release, the same path motion forces use)
 ///
 /// A continuous voice is released by sending magnitude 0 through the same effect name, which is the
@@ -43,11 +43,13 @@ public sealed class MozaHapticSink : IHapticSink
             return;
         }
 
-        var played = _engine.PlayVoice(c.Voice, "weapon", c.Voice, at);
+        // The engine plays a fixed level per voice, so the measured magnitude selects the band.
+        var voiceId = WeaponVoiceCatalog.BandedId(c.Voice, WeaponVoiceCatalog.BandOf(c.Gain));
+        var played = _engine.PlayVoice(voiceId, "weapon", c.Voice, at);
         if (played is null)
         {
             Refused++;
-            _log?.Invoke($"refused {c.Voice}: not registered with the engine");
+            _log?.Invoke($"refused {voiceId}: not registered with the engine");
             return;
         }
         Played++;

@@ -14,13 +14,27 @@ executed; nothing is projected or assumed.
 
 | Gate | Result |
 | --- | --- |
-| `selftest` | OK — 29 checks |
+| `selftest` | OK — 32 checks |
 | `lint --map data/cue-map-20261219.json` | OK — 26 cues, Odyssey 4.33, captured 2026-12-19 |
 
 `selftest` now covers the bridge as well as the engine: catalog parse (family/size), catalog refuses an
 unknown family, engine accepts a registered voice, engine refuses an unregistered one, size scales the
-voice level, the plasma voice carries its two-step tail, and the sink counts plays, refusals and
-releases.
+voice level, the plasma voice carries its two-step tail, the sink counts plays/refusals/releases, and the
+level bands split the magnitude range (0.10→g1, 0.55→g2, 0.80→g3, 1.00→g4) with the engine holding a
+voice for every band.
+
+## Per-shot level (voice per band)
+
+The engine plays a fixed magnitude per voice, so each weapon voice is registered four times
+(`<id>_g1`..`<id>_g4`) and the sink selects the band from the cue's measured magnitude. Band centres are
+0.25 / 0.50 / 0.75 / 1.00; size stays in the id and sets the base level.
+
+Real distribution from the Anaconda capture — all four bands in use, so this is not a single-level feel
+with extra plumbing:
+
+```
+level bands: g1:31  g2:245  g3:27  g4:49
+```
 
 ## Replay / simulate (real captures)
 
@@ -60,10 +74,10 @@ changes. Stated here rather than counted as passing.
 
 ## Known limits carried into this commit
 
-- **Per-shot gain is not applied.** The engine's voice path plays a fixed magnitude, so the catalog bakes
-  size into the voice (small .55 / medium .70 / large .85 / huge 1.00 × family level). Two shots of the
-  same weapon size feel identical. A per-shot level needs either a voice per level band or an engine
-  change — not done, deliberately.
+- **Per-shot level is quantised to four bands, not continuous.** A shot at magnitude 0.62 and one at
+  0.74 land in the same band once the cue map's own resolution is accounted for. Going finer means more
+  registered voices per weapon; four was chosen as the point where the difference is felt without
+  flooding the block list.
 - **No object-to-hardpoint binding.** The engine knows a plasma fired, not which mount fired it. The
   captures show weapon objects report `d=0.0`, so this needs the per-mount object ids, not geometry.
 - **Seekers and torpedoes are not captured** (never fitted), so they have no voice.

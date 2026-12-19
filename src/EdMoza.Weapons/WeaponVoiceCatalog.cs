@@ -7,11 +7,12 @@ namespace EdMoza.Weapons;
 /// Weapon voices as the bridge understands them. A cue map entry names a voice
 /// ("weapon_plasma_large"); this turns that name into a real sequence the EffectEngine can play.
 ///
-/// Two deliberate limits, both reported rather than hidden:
-///  * the engine's voice path plays a FIXED magnitude, so per-shot gain from the cue map is not
-///    applied here - size is baked into the voice instead (small .55 / medium .70 / large .85 /
-///    huge 1.00 x the family level), which is the part a player can actually feel;
-///  * duration comes from the measured envelope, not from taste.
+/// The engine's voice path plays a FIXED magnitude per voice, so a per-shot level needs a voice per
+/// level: every weapon voice is registered four times, "<id>_g1".."<id>_g4", and the sink picks the band
+/// from the cue's measured magnitude. Size stays in the id (it selects the base level); the band
+/// supplies the shot-to-shot difference.
+///
+/// Duration still comes from the measured envelope, never from taste.
 /// </summary>
 public static class WeaponVoiceCatalog
 {
@@ -53,6 +54,24 @@ public static class WeaponVoiceCatalog
         return (rest, "medium");
     }
 
+    /// <summary>Level bands. Four is deliberate: enough to feel, few enough to keep the voice list sane.</summary>
+    public const int BandCount = 4;
+
+    /// <summary>Centre magnitude of each band, index 0..3.</summary>
+    public static readonly double[] BandLevels = { 0.25, 0.50, 0.75, 1.00 };
+
+    /// <summary>Which band a measured magnitude falls in (1..4).</summary>
+    public static int BandOf(double gain) => gain switch
+    {
+        < 0.375 => 1,
+        < 0.625 => 2,
+        < 0.875 => 3,
+        _ => 4,
+    };
+
+    /// <summary>The engine voice id for a cue voice at a given band, e.g. weapon_pulse_large_g3.</summary>
+    public static string BandedId(string voiceId, int band) => $"{voiceId}_g{Math.Clamp(band, 1, BandCount)}";
+
     /// <summary>Build the Voice for one id; null when the family has no recipe.</summary>
     public static Voice? Build(string voiceId)
     {
@@ -75,12 +94,31 @@ public static class WeaponVoiceCatalog
         return new Voice(voiceId, VoiceLibrary.BlockAuto, new[] { track });
     }
 
-    /// <summary>Every weapon voice referenced by a cue map, ready to hand to the engine.</summary>
+    /// <summary>One voice per level band for a cue voice id.</summary>
+    public static IEnumerable<KeyValuePair<string, Voice>> BuildBanded(string voiceId)
+    {
+        var parsed = Parse(voiceId);
+        if (parsed is null) yield break;
+        var (family, _) = parsed.Value;
+        if (!Families.TryGetValue(family, out var f)) yield break;
+
+        for (var band = 1; band <= BandCount; band++)
+        {
+            var mag = Math.Round(Math.Clamp(BandLevels[band - 1], 0.0, 1.0), 2);
+            var steps = new List<VoiceStep> { new(f.Type, mag, f.DurMs, f.PeriodMs, "y") };
+            if (family == "plasma")
+                steps.Add(new VoiceStep("sine", Math.Round(mag * 0.3, 2), 2200, 400, "y"));
+            yield return new(BandedId(voiceId, band),
+                new Voice(BandedId(voiceId, band), VoiceLibrary.BlockAuto, new[] { new VoiceTrack(steps) }));
+        }
+    }
+
+    /// <summary>Every weapon voice referenced by a cue map, at every level band.</summary>
     public static IReadOnlyDictionary<string, Voice> BuildAll(IEnumerable<string> voiceIds)
     {
         var map = new Dictionary<string, Voice>(StringComparer.OrdinalIgnoreCase);
         foreach (var id in voiceIds.Distinct(StringComparer.OrdinalIgnoreCase))
-            if (Build(id) is { } v) map[id] = v;
+            foreach (var kv in BuildBanded(id)) map[kv.Key] = kv.Value;
         return map;
     }
 
