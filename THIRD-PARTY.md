@@ -59,3 +59,7 @@ provisioning facts.
 If you believe a file in this repository is mis-attributed or included without
 permission, open an issue or use the private reporting channel in `SECURITY.md`.
 It will be removed or corrected promptly.
+
+## MinHook (BSD-2-Clause)
+third_party/minhook — https://github.com/TsudaKageyu/minhook, Copyright (C) 2009-2017 Tsuda Kageyu.
+Used by EdMoza.Tap to install the single PostEvent detour. BSD-2 text in third_party/minhook/LICENSE.txt.
