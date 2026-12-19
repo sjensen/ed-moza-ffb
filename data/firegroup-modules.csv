@@ -1,0 +1,190 @@
+symbol,name,category,family,mount,guidance,class,rating
+Hpt_BeamLaser_Fixed_Huge,Beam Laser,hardpoint,beamlaser,Fixed,,4,A
+Hpt_BeamLaser_Fixed_Large,Beam Laser,hardpoint,beamlaser,Fixed,,3,C
+Hpt_BeamLaser_Fixed_Medium,Beam Laser,hardpoint,beamlaser,Fixed,,2,D
+Hpt_BeamLaser_Fixed_Small,Beam Laser,hardpoint,beamlaser,Fixed,,1,E
+Hpt_BeamLaser_Fixed_Small_Heat,Retributor Beam Laser,hardpoint,beamlaser,Fixed,,1,E
+Hpt_BeamLaser_Gimbal_Huge,Beam Laser,hardpoint,beamlaser,Gimballed,,4,A
+Hpt_BeamLaser_Gimbal_Large,Beam Laser,hardpoint,beamlaser,Gimballed,,3,C
+Hpt_BeamLaser_Gimbal_Medium,Beam Laser,hardpoint,beamlaser,Gimballed,,2,D
+Hpt_BeamLaser_Gimbal_Small,Beam Laser,hardpoint,beamlaser,Gimballed,,1,E
+Hpt_BeamLaser_Turret_Large,Beam Laser,hardpoint,beamlaser,Turreted,,3,D
+Hpt_BeamLaser_Turret_Medium,Beam Laser,hardpoint,beamlaser,Turreted,,2,E
+Hpt_BeamLaser_Turret_Small,Beam Laser,hardpoint,beamlaser,Turreted,,1,F
+Hpt_Cannon_Fixed_Huge,Cannon,hardpoint,cannon,Fixed,,4,B
+Hpt_Cannon_Fixed_Large,Cannon,hardpoint,cannon,Fixed,,3,C
+Hpt_Cannon_Fixed_Medium,Cannon,hardpoint,cannon,Fixed,,2,D
+Hpt_Cannon_Fixed_Small,Cannon,hardpoint,cannon,Fixed,,1,D
+Hpt_Cannon_Gimbal_Huge,Cannon,hardpoint,cannon,Gimballed,,4,B
+Hpt_Cannon_Gimbal_Large,Cannon,hardpoint,cannon,Gimballed,,3,C
+Hpt_Cannon_Gimbal_Medium,Cannon,hardpoint,cannon,Gimballed,,2,D
+Hpt_Cannon_Gimbal_Medium_Burst,Concord Cannon,hardpoint,cannon,Gimballed,,2,D
+Hpt_Cannon_Gimbal_Small,Cannon,hardpoint,cannon,Gimballed,,1,E
+Hpt_Cannon_Turret_Large,Cannon,hardpoint,cannon,Turreted,,3,D
+Hpt_Cannon_Turret_Medium,Cannon,hardpoint,cannon,Turreted,,2,E
+Hpt_Cannon_Turret_Small,Cannon,hardpoint,cannon,Turreted,,1,F
+Hpt_Guardian_GaussCannon_Fixed_Medium,Guardian Gauss Cannon,hardpoint,cannon,Fixed,,2,B
+Hpt_Guardian_GaussCannon_Fixed_Small,Guardian Gauss Cannon,hardpoint,cannon,Fixed,,1,D
+Hpt_Guardian_ShardCannon_Fixed_Large,Guardian Shard Cannon,hardpoint,cannon,Fixed,,3,C
+Hpt_Guardian_ShardCannon_Fixed_Medium,Guardian Shard Cannon,hardpoint,cannon,Fixed,,2,A
+Hpt_Guardian_ShardCannon_Fixed_Small,Guardian Shard Cannon,hardpoint,cannon,Fixed,,1,D
+Hpt_Guardian_ShardCannon_Turret_Large,Guardian Shard Cannon,hardpoint,cannon,Turreted,,3,D
+Hpt_Guardian_ShardCannon_Turret_Medium,Guardian Shard Cannon,hardpoint,cannon,Turreted,,2,D
+Hpt_Guardian_ShardCannon_Turret_Small,Guardian Shard Cannon,hardpoint,cannon,Turreted,,1,F
+Hpt_MkIIPlasmaShockAutocannon_Fixed_Large,Mk II Plasma Shock Accelerator,hardpoint,cannon,Fixed,,3,B
+Hpt_PlasmaShockCannon_Fixed_Large,Shock Cannon,hardpoint,cannon,Fixed,,3,C
+Hpt_PlasmaShockCannon_Fixed_Medium,Shock Cannon,hardpoint,cannon,Fixed,,2,D
+Hpt_PlasmaShockCannon_Fixed_Small,Shock Cannon,hardpoint,cannon,Fixed,,1,D
+Hpt_PlasmaShockCannon_Gimbal_Large,Shock Cannon,hardpoint,cannon,Gimballed,,3,C
+Hpt_PlasmaShockCannon_Gimbal_Medium,Shock Cannon,hardpoint,cannon,Gimballed,,2,D
+Hpt_PlasmaShockCannon_Gimbal_Small,Shock Cannon,hardpoint,cannon,Gimballed,,1,E
+Hpt_PlasmaShockCannon_Turret_Large,Shock Cannon,hardpoint,cannon,Turreted,,3,D
+Hpt_PlasmaShockCannon_Turret_Medium,Shock Cannon,hardpoint,cannon,Turreted,,2,E
+Hpt_PlasmaShockCannon_Turret_Small,Shock Cannon,hardpoint,cannon,Turreted,,1,F
+Hpt_CausticSinkLauncher_Turret_Tiny,Caustic Sink Launcher,utility,caustic,,,0,I
+Hpt_ChaffLauncher_Tiny,Chaff Launcher,utility,chaff,,,0,I
+Hpt_ElectronicCountermeasure_Tiny,Electronic Countermeasure,utility,countermeasure,,,0,F
+Hpt_FlakMortar_Fixed_Medium,Remote Release Flak Launcher,hardpoint,flak,Fixed,,2,B
+Hpt_FlakMortar_Turret_Medium,Remote Release Flak Launcher,hardpoint,flak,Turreted,,2,B
+Hpt_HeatSinkLauncher_Turret_Tiny,Heat Sink Launcher,utility,heatsink,,,0,I
+Hpt_ManifestScanNeutraliser,Manifest Scan Neutraliser,utility,manifest,,,0,E
+Hpt_MineLauncher_Fixed_Medium,Mine Launcher,hardpoint,mine,Fixed,,2,I
+Hpt_MineLauncher_Fixed_Small,Mine Launcher,hardpoint,mine,Fixed,,1,I
+Hpt_MineLauncher_Fixed_Small_Impulse,Shock Mine Launcher,hardpoint,mine,Fixed,,1,I
+Hpt_Mining_AbrBlstr_Fixed_Small,Abrasion Blaster,hardpoint,mining_abrblstr,Fixed,,1,D
+Hpt_Mining_AbrBlstr_Turret_Small,Abrasion Blaster,hardpoint,mining_abrblstr,Turreted,,1,D
+Hpt_Mining_SeismChrgWarhd_Fixed_Medium,Seismic Charge Launcher,hardpoint,mining_seism,Fixed,Seeker,2,B
+Hpt_Mining_SeismChrgWarhd_Turret_Medium,Seismic Charge Launcher,hardpoint,mining_seism,Turreted,Seeker,2,B
+Hpt_Mining_SubSurfDispMisle_Fixed_Medium,Sub-Surface Displacement Missile,hardpoint,mining_subsurf,Fixed,Seeker,2,B
+Hpt_Mining_SubSurfDispMisle_Fixed_Small,Sub-Surface Displacement Missile,hardpoint,mining_subsurf,Fixed,Seeker,1,B
+Hpt_Mining_SubSurfDispMisle_Turret_Medium,Sub-Surface Displacement Missile,hardpoint,mining_subsurf,Turreted,Seeker,2,B
+Hpt_Mining_SubSurfDispMisle_Turret_Small,Sub-Surface Displacement Missile,hardpoint,mining_subsurf,Turreted,Seeker,1,B
+Hpt_MiningLaser_Fixed_Medium,Mining Laser,hardpoint,mininglaser,Fixed,,2,D
+Hpt_MiningLaser_Fixed_Small,Mining Laser,hardpoint,mininglaser,Fixed,,1,D
+Hpt_MiningLaser_Fixed_Small_Advanced,Mining Lance,hardpoint,mininglaser,Fixed,,1,D
+Hpt_MiningLaser_Turret_Medium,Mining Laser,hardpoint,mininglaser,Turreted,,2,D
+Hpt_MiningLaser_Turret_Small,Mining Laser,hardpoint,mininglaser,Turreted,,1,D
+Hpt_MiningToolV2_Fixed_Large,Mining Volley Repeater,hardpoint,miningtool,Fixed,,3,C
+Hpt_ATDumbfireMissile_Fixed_Large,AX Missile Rack,hardpoint,missile,Fixed,Dumbfire,3,A
+Hpt_ATDumbfireMissile_Fixed_Large_V2,Enhanced AX Missile Rack,hardpoint,missile,Fixed,Dumbfire,3,B
+Hpt_ATDumbfireMissile_Fixed_Medium,AX Missile Rack,hardpoint,missile,Fixed,Dumbfire,2,B
+Hpt_ATDumbfireMissile_Fixed_Medium_V2,Enhanced AX Missile Rack,hardpoint,missile,Fixed,Dumbfire,2,D
+Hpt_ATDumbfireMissile_Turret_Large,AX Missile Rack,hardpoint,missile,Turreted,Dumbfire,3,A
+Hpt_ATDumbfireMissile_Turret_Large_V2,Enhanced AX Missile Rack,hardpoint,missile,Turreted,Dumbfire,3,D
+Hpt_ATDumbfireMissile_Turret_Medium,AX Missile Rack,hardpoint,missile,Turreted,Dumbfire,2,B
+Hpt_ATDumbfireMissile_Turret_Medium_V2,Enhanced AX Missile Rack,hardpoint,missile,Turreted,Dumbfire,2,E
+Hpt_BasicMissileRack_Fixed_Large,Seeker Missile Rack,hardpoint,missile,Fixed,Seeker,3,A
+Hpt_BasicMissileRack_Fixed_Medium,Seeker Missile Rack,hardpoint,missile,Fixed,Seeker,2,B
+Hpt_BasicMissileRack_Fixed_Small,Seeker Missile Rack,hardpoint,missile,Fixed,Seeker,1,B
+Hpt_CausticMissile_Fixed_Medium,Enzyme Missile Rack,hardpoint,missile,Fixed,Dumbfire,2,B
+Hpt_DrunkMissileRack_Fixed_Medium,Pack-Hound Missile Rack,hardpoint,missile,Fixed,Swarm,2,B
+Hpt_DumbfireMissileRack_Fixed_Large,Missile Rack,hardpoint,missile,Fixed,Dumbfire,3,A
+Hpt_DumbfireMissileRack_Fixed_Medium,Missile Rack,hardpoint,missile,Fixed,Dumbfire,2,B
+Hpt_DumbfireMissileRack_Fixed_Medium_Advanced,Advanced Missile Rack,hardpoint,missile,Fixed,Dumbfire,2,B
+Hpt_DumbfireMissileRack_Fixed_Medium_Lasso,Rocket Propelled FSD Disruptor,hardpoint,missile,Fixed,Dumbfire,2,B
+Hpt_DumbfireMissileRack_Fixed_Small,Missile Rack,hardpoint,missile,Fixed,Dumbfire,1,B
+Hpt_DumbfireMissileRack_Fixed_Small_Advanced,Advanced Missile Rack,hardpoint,missile,Fixed,Dumbfire,1,B
+Hpt_ATMultiCannon_Fixed_Large,AX Multi-Cannon,hardpoint,multicannon,Fixed,,3,C
+Hpt_ATMultiCannon_Fixed_Large_V2,Enhanced AX Multi-Cannon,hardpoint,multicannon,Fixed,,3,B
+Hpt_ATMultiCannon_Fixed_Medium,AX Multi-Cannon,hardpoint,multicannon,Fixed,,2,E
+Hpt_ATMultiCannon_Fixed_Medium_V2,Enhanced AX Multi-Cannon,hardpoint,multicannon,Fixed,,2,D
+Hpt_ATMultiCannon_Gimbal_Large,Enhanced AX Multi-Cannon,hardpoint,multicannon,Gimballed,,3,C
+Hpt_ATMultiCannon_Gimbal_Medium,Enhanced AX Multi-Cannon,hardpoint,multicannon,Gimballed,,2,E
+Hpt_ATMultiCannon_Turret_Large,AX Multi-Cannon,hardpoint,multicannon,Turreted,,3,E
+Hpt_ATMultiCannon_Turret_Large_V2,Enhanced AX Multi-Cannon,hardpoint,multicannon,Turreted,,3,D
+Hpt_ATMultiCannon_Turret_Medium,AX Multi-Cannon,hardpoint,multicannon,Turreted,,2,F
+Hpt_ATMultiCannon_Turret_Medium_V2,Enhanced AX Multi-Cannon,hardpoint,multicannon,Turreted,,2,E
+Hpt_MultiCannon_Fixed_Huge,Multi-Cannon,hardpoint,multicannon,Fixed,,4,A
+Hpt_MultiCannon_Fixed_Large,Multi-Cannon,hardpoint,multicannon,Fixed,,3,C
+Hpt_MultiCannon_Fixed_Medium,Multi-Cannon,hardpoint,multicannon,Fixed,,2,E
+Hpt_MultiCannon_Fixed_Medium_Advanced,Advanced Multi-Cannon,hardpoint,multicannon,Fixed,,2,E
+Hpt_MultiCannon_Fixed_Small,Multi-Cannon,hardpoint,multicannon,Fixed,,1,F
+Hpt_MultiCannon_Fixed_Small_Advanced,Advanced Multi-Cannon,hardpoint,multicannon,Fixed,,1,F
+Hpt_MultiCannon_Fixed_Small_Strong,Enforcer Cannon,hardpoint,multicannon,Fixed,,1,F
+Hpt_MultiCannon_Gimbal_Huge,Multi-Cannon,hardpoint,multicannon,Gimballed,,4,A
+Hpt_MultiCannon_Gimbal_Large,Multi-Cannon,hardpoint,multicannon,Gimballed,,3,C
+Hpt_MultiCannon_Gimbal_Medium,Multi-Cannon,hardpoint,multicannon,Gimballed,,2,F
+Hpt_MultiCannon_Gimbal_Small,Multi-Cannon,hardpoint,multicannon,Gimballed,,1,G
+Hpt_MultiCannon_Turret_Large,Multi-Cannon,hardpoint,multicannon,Turreted,,3,E
+Hpt_MultiCannon_Turret_Medium,Multi-Cannon,hardpoint,multicannon,Turreted,,2,F
+Hpt_MultiCannon_Turret_Small,Multi-Cannon,hardpoint,multicannon,Turreted,,1,G
+Hpt_ATVentDisruptorPylon_Fixed_Large,Guardian Nanite Torpedo Pylon,hardpoint,other,Fixed,,3,I
+Hpt_ATVentDisruptorPylon_Fixed_Medium,Guardian Nanite Torpedo Pylon,hardpoint,other,Fixed,,2,I
+Hpt_AdvancedTorpPylon_Fixed_Large,Torpedo Pylon,hardpoint,other,Fixed,Seeker,3,I
+Hpt_AdvancedTorpPylon_Fixed_Medium,Torpedo Pylon,hardpoint,other,Fixed,Seeker,2,I
+Hpt_AdvancedTorpPylon_Fixed_Small,Torpedo Pylon,hardpoint,other,Fixed,Seeker,1,I
+Hpt_FlechetteLauncher_Fixed_Medium,Remote Release Flechette Launcher,hardpoint,other,Fixed,,2,B
+Hpt_FlechetteLauncher_Turret_Medium,Remote Release Flechette Launcher,hardpoint,other,Turreted,,2,B
+Hpt_Human_Extraction_Fixed_Medium,Sub-Surface Extraction Missile,hardpoint,other,Fixed,Seeker,2,B
+Hpt_Slugshot_Fixed_Large,Fragment Cannon,hardpoint,other,Fixed,,3,C
+Hpt_Slugshot_Fixed_Large_Range,Pacifier Frag-Cannon,hardpoint,other,Fixed,,3,C
+Hpt_Slugshot_Fixed_Medium,Fragment Cannon,hardpoint,other,Fixed,,2,A
+Hpt_Slugshot_Fixed_Small,Fragment Cannon,hardpoint,other,Fixed,,1,E
+Hpt_Slugshot_Gimbal_Large,Fragment Cannon,hardpoint,other,Gimballed,,3,C
+Hpt_Slugshot_Gimbal_Medium,Fragment Cannon,hardpoint,other,Gimballed,,2,D
+Hpt_Slugshot_Gimbal_Small,Fragment Cannon,hardpoint,other,Gimballed,,1,E
+Hpt_Slugshot_Turret_Large,Fragment Cannon,hardpoint,other,Turreted,,3,C
+Hpt_Slugshot_Turret_Medium,Fragment Cannon,hardpoint,other,Turreted,,2,D
+Hpt_Slugshot_Turret_Small,Fragment Cannon,hardpoint,other,Turreted,,1,E
+Hpt_PlasmaAccelerator_Fixed_Huge,Plasma Accelerator,hardpoint,plasma,Fixed,,4,A
+Hpt_PlasmaAccelerator_Fixed_Large,Plasma Accelerator,hardpoint,plasma,Fixed,,3,B
+Hpt_PlasmaAccelerator_Fixed_Large_Advanced,Advanced Plasma Accelerator,hardpoint,plasma,Fixed,,3,B
+Hpt_PlasmaAccelerator_Fixed_Medium,Plasma Accelerator,hardpoint,plasma,Fixed,,2,C
+Hpt_Guardian_PlasmaLauncher_Fixed_Large,Guardian Plasma Charger,hardpoint,plasmalauncher,Fixed,,3,C
+Hpt_Guardian_PlasmaLauncher_Fixed_Medium,Guardian Plasma Charger,hardpoint,plasmalauncher,Fixed,,2,B
+Hpt_Guardian_PlasmaLauncher_Fixed_Small,Guardian Plasma Charger,hardpoint,plasmalauncher,Fixed,,1,D
+Hpt_Guardian_PlasmaLauncher_Turret_Large,Guardian Plasma Charger,hardpoint,plasmalauncher,Turreted,,3,D
+Hpt_Guardian_PlasmaLauncher_Turret_Medium,Guardian Plasma Charger,hardpoint,plasmalauncher,Turreted,,2,E
+Hpt_Guardian_PlasmaLauncher_Turret_Small,Guardian Plasma Charger,hardpoint,plasmalauncher,Turreted,,1,F
+Hpt_PulseLaserBurst_Fixed_Huge,Burst Laser,hardpoint,pulselaser,Fixed,,4,E
+Hpt_PulseLaserBurst_Fixed_Large,Burst Laser,hardpoint,pulselaser,Fixed,,3,D
+Hpt_PulseLaserBurst_Fixed_Medium,Burst Laser,hardpoint,pulselaser,Fixed,,2,E
+Hpt_PulseLaserBurst_Fixed_Small,Burst Laser,hardpoint,pulselaser,Fixed,,1,F
+Hpt_PulseLaserBurst_Fixed_Small_Scatter,Cytoscrambler Burst Laser,hardpoint,pulselaser,Fixed,,1,F
+Hpt_PulseLaserBurst_Gimbal_Huge,Burst Laser,hardpoint,pulselaser,Gimballed,,4,E
+Hpt_PulseLaserBurst_Gimbal_Large,Burst Laser,hardpoint,pulselaser,Gimballed,,3,E
+Hpt_PulseLaserBurst_Gimbal_Medium,Burst Laser,hardpoint,pulselaser,Gimballed,,2,F
+Hpt_PulseLaserBurst_Gimbal_Small,Burst Laser,hardpoint,pulselaser,Gimballed,,1,G
+Hpt_PulseLaserBurst_Turret_Large,Burst Laser,hardpoint,pulselaser,Turreted,,3,E
+Hpt_PulseLaserBurst_Turret_Medium,Burst Laser,hardpoint,pulselaser,Turreted,,2,F
+Hpt_PulseLaserBurst_Turret_Small,Burst Laser,hardpoint,pulselaser,Turreted,,1,G
+Hpt_PulseLaser_Fixed_Huge,Pulse Laser,hardpoint,pulselaser,Fixed,,4,A
+Hpt_PulseLaser_Fixed_Large,Pulse Laser,hardpoint,pulselaser,Fixed,,3,D
+Hpt_PulseLaser_Fixed_Medium,Pulse Laser,hardpoint,pulselaser,Fixed,,2,E
+Hpt_PulseLaser_Fixed_Medium_Disruptor,Pulse Disruptor Laser,hardpoint,pulselaser,Fixed,,2,E
+Hpt_PulseLaser_Fixed_Small,Pulse Laser,hardpoint,pulselaser,Fixed,,1,F
+Hpt_PulseLaser_Gimbal_Huge,Pulse Laser,hardpoint,pulselaser,Gimballed,,4,A
+Hpt_PulseLaser_Gimbal_Large,Pulse Laser,hardpoint,pulselaser,Gimballed,,3,E
+Hpt_PulseLaser_Gimbal_Medium,Pulse Laser,hardpoint,pulselaser,Gimballed,,2,F
+Hpt_PulseLaser_Gimbal_Small,Pulse Laser,hardpoint,pulselaser,Gimballed,,1,G
+Hpt_PulseLaser_Turret_Large,Pulse Laser,hardpoint,pulselaser,Turreted,,3,F
+Hpt_PulseLaser_Turret_Medium,Pulse Laser,hardpoint,pulselaser,Turreted,,2,F
+Hpt_PulseLaser_Turret_Small,Pulse Laser,hardpoint,pulselaser,Turreted,,1,G
+Hpt_Railgun_Fixed_Medium,Rail Gun,hardpoint,railgun,Fixed,,2,B
+Hpt_Railgun_Fixed_Medium_Burst,Imperial Hammer Rail Gun,hardpoint,railgun,Fixed,,2,B
+Hpt_Railgun_Fixed_Small,Rail Gun,hardpoint,railgun,Fixed,,1,D
+Hpt_CargoScanner_Size0_Class1,Cargo Scanner,utility,scanner,,,0,E
+Hpt_CargoScanner_Size0_Class2,Cargo Scanner,utility,scanner,,,0,D
+Hpt_CargoScanner_Size0_Class3,Cargo Scanner,utility,scanner,,,0,C
+Hpt_CargoScanner_Size0_Class4,Cargo Scanner,utility,scanner,,,0,B
+Hpt_CargoScanner_Size0_Class5,Cargo Scanner,utility,scanner,,,0,A
+Hpt_CloudScanner_Size0_Class1,Frame Shift Wake Scanner,utility,scanner,,,0,E
+Hpt_CloudScanner_Size0_Class2,Frame Shift Wake Scanner,utility,scanner,,,0,D
+Hpt_CloudScanner_Size0_Class3,Frame Shift Wake Scanner,utility,scanner,,,0,C
+Hpt_CloudScanner_Size0_Class4,Frame Shift Wake Scanner,utility,scanner,,,0,B
+Hpt_CloudScanner_Size0_Class5,Frame Shift Wake Scanner,utility,scanner,,,0,A
+Hpt_CrimeScanner_Size0_Class1,Kill Warrant Scanner,utility,scanner,,,0,E
+Hpt_CrimeScanner_Size0_Class2,Kill Warrant Scanner,utility,scanner,,,0,D
+Hpt_CrimeScanner_Size0_Class3,Kill Warrant Scanner,utility,scanner,,,0,C
+Hpt_CrimeScanner_Size0_Class4,Kill Warrant Scanner,utility,scanner,,,0,B
+Hpt_CrimeScanner_Size0_Class5,Kill Warrant Scanner,utility,scanner,,,0,A
+Hpt_MRAScanner_Size0_Class1,Pulse Wave Analyser,utility,scanner,,,0,E
+Hpt_MRAScanner_Size0_Class2,Pulse Wave Analyser,utility,scanner,,,0,D
+Hpt_MRAScanner_Size0_Class3,Pulse Wave Analyser,utility,scanner,,,0,C
+Hpt_MRAScanner_Size0_Class4,Pulse Wave Analyser,utility,scanner,,,0,B
+Hpt_MRAScanner_Size0_Class5,Pulse Wave Analyser,utility,scanner,,,0,A
+Hpt_XenoScannerMk2_Basic_Tiny,Enhanced Xeno Scanner,utility,scanner,,,0,C
+Hpt_XenoScanner_Advanced_Tiny,Pulse Wave Xeno Scanner,utility,scanner,,,0,C
+Hpt_XenoScanner_Basic_Tiny,Xeno Scanner,utility,scanner,,,0,E
+Hpt_AntiUnknownShutdown_Tiny,Shutdown Field Neutraliser,utility,shutdown,,,0,F
+Hpt_AntiUnknownShutdown_Tiny_V2,Thargoid Pulse Neutraliser,utility,shutdown,,,0,E
