@@ -1,0 +1,116 @@
+using System.Text;
+using EdMoza.Harness.Engine;
+
+namespace EdMoza.Weapons.Tests;
+
+/// <summary>
+/// Shared offline fixtures for the W7 runtime tests: repo-root resolution (so the real
+/// cue map and the real capture can be read from any working directory), and a temp
+/// sandbox that holds a synthetic cue map, journal Loadout files and a tap log.
+/// </summary>
+internal static class TestRepo
+{
+    /// <summary>The ed-moza-ffb checkout root, found by walking up from the test bin dir.</summary>
+    public static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        for (int i = 0; i < 12 && dir is not null; i++, dir = dir.Parent)
+        {
+            if (Directory.Exists(Path.Combine(dir.FullName, "src", "EdMoza.Weapons")))
+                return dir.FullName;
+        }
+        throw new DirectoryNotFoundException(
+            "cannot locate the ed-moza-ffb repo root from " + AppContext.BaseDirectory);
+    }
+
+    /// <summary>
+    /// The W7 capture the CLI parity number was measured on. Overridable via EDMOZA_TAP_CAPTURE;
+    /// the file itself is gitignored (*.log) and lives under evidence/tap-capture-20261219/.
+    /// </summary>
+    public static string CapturePath()
+        => Environment.GetEnvironmentVariable("EDMOZA_TAP_CAPTURE")
+           ?? Path.Combine(RepoRoot(), "evidence", "tap-capture-20261219", "tap-burst-laser.log");
+
+    /// <summary>The shipped cue map the CLI `simulate` parity run used.</summary>
+    public static string CueMapPath()
+        => Path.Combine(RepoRoot(), "data", "cue-map-20261219.json");
+
+    public static EffectEngine NewEngine() => new(() => 1.0);
+
+    /// <summary>A fresh sandbox directory (deleted with the OS temp dir).</summary>
+    public static string TempDir(string name)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "edmoza-weapons-tests", $"{name}-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    public const string SyntheticCueMap = """
+{
+  "game_version": "test-1",
+  "source": "derived",
+  "captured_at": "2026-12-19T00:00:00Z",
+  "cues": [
+    { "event_id": 101, "family": "pulse",  "size": "medium", "voice": "weapon_pulse_medium",  "kind": "post",  "magnitude": 0.5, "evidence": "test-fixture" },
+    { "event_id": 201, "family": "beam",   "size": "medium", "voice": "weapon_beam_medium",   "kind": "start", "magnitude": 0.4, "continuous": true, "timeout_ms": 700, "evidence": "test-fixture" },
+    { "event_id": 301, "family": "plasma", "size": "medium", "voice": "weapon_plasma_medium", "kind": "post",  "magnitude": 0.8, "evidence": "test-fixture" }
+  ],
+  "ignored": []
+}
+""";
+
+    /// <summary>Anaconda carrying burst lasers - matches what the CLI parity run gated on.</summary>
+    public const string AnacondaBurstLoadout =
+        """{"timestamp":"2026-12-19T12:00:00Z","event":"Loadout","Ship":"anaconda","ShipName":"DAUNTLESS","ShipIdent":"AAA-111","Modules":[{"Slot":"MediumHardpoint1","Item":"hpt_pulselaserburst_medium"},{"Slot":"MediumHardpoint2","Item":"hpt_pulselaserburst_medium"}]}""";
+
+    /// <summary>Anaconda carrying beam + pulse + plasma (synthetic-map tests).</summary>
+    public const string AnacondaMixedLoadout =
+        """{"timestamp":"2026-12-19T12:00:00Z","event":"Loadout","Ship":"anaconda","ShipName":"DAUNTLESS","ShipIdent":"AAA-111","Modules":[{"Slot":"LargeHardpoint1","Item":"hpt_beamlaser_fixed_large"},{"Slot":"MediumHardpoint1","Item":"hpt_pulselaser_fixed_medium"},{"Slot":"MediumHardpoint2","Item":"hpt_plasmaaccelerator_fixed_medium"}]}""";
+
+    /// <summary>Krait MkII carrying only plasma - the ship-change second hull.</summary>
+    public const string KraitPlasmaLoadout =
+        """{"timestamp":"2026-12-19T13:00:00Z","event":"Loadout","Ship":"krait_mkii","ShipName":"NEMESIS","ShipIdent":"BBB-222","Modules":[{"Slot":"MediumHardpoint1","Item":"hpt_plasmaaccelerator_fixed_medium"}]}""";
+
+    public static void WriteJournal(string dir, string name, string loadoutLine, DateTime writeTimeUtc)
+    {
+        File.WriteAllText(Path.Combine(dir, name), loadoutLine + "\n", Encoding.UTF8);
+        File.SetLastWriteTimeUtc(Path.Combine(dir, name), writeTimeUtc);
+    }
+
+    public static void WriteTapLog(string path, IEnumerable<string> lines)
+    {
+        var sb = new StringBuilder();
+        foreach (var l in lines) sb.Append(l).Append('\n');
+        File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>A tap log line in the v2 format EdMoza.Tap writes.</summary>
+    public static string TapLine(ulong seq, long tick, uint id, ulong obj, ushort kind = TapEvent.KindPost)
+        => $"ev seq={seq} tick={tick} id={id} obj={obj} kind={kind} sem=1 d=0.00 az=0.00 fl=1";
+
+    /// <summary>A freshly seeded sandbox: synthetic cue map + journal Loadout + (optional) tap log.</summary>
+    public static string Sandbox(
+        string name,
+        string cueMap = SyntheticCueMap,
+        string? journalName = null,
+        string? loadout = null,
+        DateTime? journalTime = null,
+        string? tapName = null,
+        IEnumerable<string>? tapLines = null)
+    {
+        var dir = TempDir(name);
+        File.WriteAllText(Path.Combine(dir, "cue-map.json"), cueMap, Encoding.UTF8);
+        if (journalName is not null && loadout is not null)
+        {
+            var journalDir = Path.Combine(dir, "journal");
+            Directory.CreateDirectory(journalDir);
+            WriteJournal(journalDir, journalName, loadout, journalTime ?? DateTime.UtcNow.AddDays(-1));
+        }
+        if (tapName is not null)
+        {
+            if (tapLines is not null) WriteTapLog(Path.Combine(dir, tapName), tapLines);
+            else File.WriteAllText(Path.Combine(dir, tapName), "", Encoding.UTF8);
+        }
+        return dir;
+    }
+}

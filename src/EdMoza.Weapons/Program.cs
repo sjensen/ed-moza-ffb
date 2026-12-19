@@ -78,19 +78,9 @@ many continuous voices refreshed, and which ids are still unmapped.
     private static bool Flag(string[] a, string name) => a.Contains(name);
 
     private static CueMap LoadMap(string path)
-    {
-        var opts = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-            PropertyNameCaseInsensitive = true,
-            ReadCommentHandling = JsonCommentHandling.Skip,
-            AllowTrailingCommas = true,
-        };
-        var map = JsonSerializer.Deserialize<CueMap>(File.ReadAllText(path), opts)
-                  ?? throw new InvalidDataException($"{path}: empty cue map");
-        if (map.Cues.Count == 0) throw new InvalidDataException($"{path}: no cues");
-        return map;
-    }
+        // W7 (t_e313bf76): one loader for the CLI and the live runtime (CueMap.Load) so the
+        // offline pipeline and the live one can never disagree about what a cue means.
+        => CueMap.Load(path);
 
     private static int Lint(string[] args)
     {

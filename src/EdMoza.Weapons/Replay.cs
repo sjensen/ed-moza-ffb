@@ -21,27 +21,39 @@ public static class Replay
     private static int Int(Group g, int fallback) => g.Success ? int.Parse(g.Value, CultureInfo.InvariantCulture) : fallback;
     private static float Float(Group g, float fallback) => g.Success ? float.Parse(g.Value, CultureInfo.InvariantCulture) : fallback;
 
+    /// <summary>
+    /// Parse ONE tap log line. Non-event lines (the ring header, blank lines, partial trailing
+    /// writes) return false so a live tail can feed every complete line through the exact same
+    /// parser the offline tools use.
+    /// </summary>
+    public static bool TryParseLine(string line, out TapEvent ev)
+    {
+        var m = Ev.Match(line);
+        if (!m.Success)
+        {
+            ev = default;
+            return false;
+        }
+        ev = new TapEvent(
+            Seq: ulong.Parse(m.Groups["seq"].Value, CultureInfo.InvariantCulture),
+            TickMs: long.Parse(m.Groups["tick"].Value, CultureInfo.InvariantCulture),
+            UnixMs: 0,
+            GameObject: ulong.Parse(m.Groups["obj"].Value, CultureInfo.InvariantCulture),
+            EventId: uint.Parse(m.Groups["id"].Value, CultureInfo.InvariantCulture),
+            Kind: (ushort)Int(m.Groups["kind"], TapEvent.KindPost),
+            Flags: (uint)Int(m.Groups["fl"], 1),
+            DistanceM: Float(m.Groups["d"], 0f),
+            AzimuthDeg: Float(m.Groups["az"], 0f),
+            LocalVerified: Int(m.Groups["fl"], 1) != 0);
+        return true;
+    }
+
     public static IEnumerable<TapEvent> Read(string path)
     {
         using var reader = new StreamReader(path);
         string? line;
         while ((line = reader.ReadLine()) is not null)
-        {
-            var m = Ev.Match(line);
-            if (!m.Success) continue;
-
-            yield return new TapEvent(
-                Seq: ulong.Parse(m.Groups["seq"].Value, CultureInfo.InvariantCulture),
-                TickMs: long.Parse(m.Groups["tick"].Value, CultureInfo.InvariantCulture),
-                UnixMs: 0,
-                GameObject: ulong.Parse(m.Groups["obj"].Value, CultureInfo.InvariantCulture),
-                EventId: uint.Parse(m.Groups["id"].Value, CultureInfo.InvariantCulture),
-                Kind: (ushort)Int(m.Groups["kind"], TapEvent.KindPost),
-                Flags: (uint)Int(m.Groups["fl"], 1),
-                DistanceM: Float(m.Groups["d"], 0f),
-                AzimuthDeg: Float(m.Groups["az"], 0f),
-                LocalVerified: Int(m.Groups["fl"], 1) != 0);
-        }
+            if (TryParseLine(line, out var ev)) yield return ev;
     }
 
     /// <summary>Only events inside [fromSeq, toSeq] (inclusive), for boundary-disciplined analysis.</summary>

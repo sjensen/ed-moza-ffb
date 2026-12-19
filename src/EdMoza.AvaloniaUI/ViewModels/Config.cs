@@ -339,6 +339,23 @@ namespace EdMoza.AvaloniaUI.ViewModels
         }
     }
 
+    /// <summary>
+    /// W7 (t_e313bf76): the LIVE WEAPON-HAPTICS section — the config gate that turns the
+    /// validated offline weapon pipeline (tap log -> WeaponEngine -> SessionGuard ->
+    /// VoicePlan -> HapticScheduler -> IHapticSink) into a live bridge feature. OFF by
+    /// default: an absent section or <c>enabled:false</c> means the bridge behaves exactly
+    /// as it does today — no threads, no file handles, no log noise. Blank override paths
+    /// fall back to the repo's resolution conventions (tap log: %LOCALAPPDATA%\EDMozaTap\
+    /// tap.log; journal dir: Saved Games\Frontier Developments\Elite Dangerous, with the
+    /// EDMOZA_TAP_LOG / EDMOZA_JOURNAL_DIR environment overrides); <c>cueMap</c> defaults
+    /// to the same shipped map the offline CLI gates on.
+    /// </summary>
+    public sealed record WeaponsConfig(
+        [property: JsonPropertyName("enabled")] bool Enabled = false,
+        [property: JsonPropertyName("tapLog")] string TapLog = "",
+        [property: JsonPropertyName("journalDir")] string JournalDir = "",
+        [property: JsonPropertyName("cueMap")] string CueMap = "data/cue-map-20261219.json");
+
     /// <summary>SDD-8 top-level bridge configuration.</summary>
     public record Config
     {
@@ -399,6 +416,15 @@ namespace EdMoza.AvaloniaUI.ViewModels
         /// enabled in MOZA Cockpit to take effect.</summary>
         [JsonPropertyName("mozaEvents")]
         public MozaEventConfig MozaEvents { get; set; } = new MozaEventConfig();
+
+        /// <summary>
+        /// W7 (t_e313bf76): the live weapon-haptics runtime gate. OFF (the default) =
+        /// the bridge is byte-for-byte the same as today; ON starts the WeaponsRuntime
+        /// from the tap log and journal dir (blank = repo resolution conventions) and
+        /// stops/re-registers on ship changes.
+        /// </summary>
+        [JsonPropertyName("weapons")]
+        public WeaponsConfig Weapons { get; set; } = new WeaponsConfig();
 
         [JsonPropertyName("effects")]
         public ObservableCollection<Effect> Effects { get; set; } = DefaultEffects();
