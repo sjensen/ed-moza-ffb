@@ -149,20 +149,43 @@ re-triggerable without cutting the previous one.
 `2543113820` fired alongside frag, slugshot and plasma, on the same object each time. It is not a
 weapon id; exclude it from the cue map.
 
-### Not mapped — do not guess
+### Correction: the "other ships" theory was wrong
 
-- **Cannon (huge and small)** and **dumbfire missiles** were attempted but the instance contained other
-  ships: `3002790267` appeared 149 times across 9 objects, which one hardpoint cannot produce. No
-  cannon signature was extracted.
-- Pulse laser (medium, gimballed) and the small burst laser remain unlabelled for the same reason.
+An earlier version of this document claimed that noisy captures were caused by NPC weapons sharing the
+stream. That was wrong, and the owner identified the real cause: **overheating**.
 
-### The rule that cost three attempts
+`3002790267` appears 149 times across 9-11 objects — and those objects are **sequential addresses**,
+i.e. the ship's own modules. The heat alarm is posted once per module. The 16-object ambience ids
+(`1571344762/765` on the Anaconda, `1701277402/405` on the Krait) are the same phenomenon: ship-wide
+audio spread across module objects.
 
-**Fire in an empty instance.** NPC weapons post to the same Wwise stream as the player's. A capture
-taken in a RES or near a station yields hundreds of ids on dozens of objects and cannot be untangled
-by inspection. The clean sessions (Krait, FDL in open space) produced small, obviously-player event
-sets; the contaminated ones produced 747 ids. If a capture has ids on >6 objects, treat it as
-contaminated and re-take it rather than interpreting it.
+**The rule that actually works:** ids appearing on many sequential objects are **ship-wide systems**
+(ambience, alarms, module damage). A player weapon touches **one to three** objects. Filter by object
+spread, not by hope.
+
+This also makes the heat alarm a legitimate future cue — it is exactly the kind of thing a haptic
+should convey.
+
+### Huge cannon (confirmed, 3 shots)
+
+```
+3707292169 (obj …95008) + 2451328951 (obj …90144) + 3975300138/3709041249 (obj …97440)
++1.0 s   3707292169 kind=2   ← tail
++3.85 s  3554266277          ← magazine feed clunk
+```
+
+Consistent across three shots. The feed clunk is a distinct, delayed impulse the voice should carry.
+
+### Burst laser (small, confirmed)
+
+`4082689140` + `4054162962` alternating on one object, ~60 ms apart, for ~1.1 s per pull, three pulls
+~2 s apart. The weapon fires **several rounds per press**, so the haptic is a short train of impulses,
+not a single kick.
+
+### Not mapped
+
+- Pulse laser (medium, gimballed) — reported as already captured in an earlier pass but not isolated.
+- Seeker missiles / torpedoes — not on this hull.
 
 ### Still open
 
