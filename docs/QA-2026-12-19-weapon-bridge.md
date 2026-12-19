@@ -83,3 +83,34 @@ changes. Stated here rather than counted as passing.
 - **Seekers and torpedoes are not captured** (never fitted), so they have no voice.
 - **4,623 unmapped events** in the Anaconda capture remain unmapped and are reported, never guessed.
 - The bridge has been exercised **offline only** — nothing has been felt on the stick yet.
+
+## Round 2 — judge found a MAJOR bridge defect (W6-QA, verdict REWORK)
+
+Judge's finding, reproduced here because it is the reason this round exists: `WeaponVoiceCatalog.Parse`
+assumed every id was `<family>_<size>`. Five of the fifteen cue-map voices are not:
+
+    weapon_cannon_huge_feed     size sits in the MIDDLE of the id
+    weapon_rail_fire            no size token at all
+    weapon_rail_charge_1..3     a trailing charge stage
+
+None of them built a voice, so at the real bridge `PlayVoice` returned null, the sink counted a refusal,
+and the rail ramp/discharge plus the cannon-feed clunk produced **no haptic at all**. The offline gates
+could not see it: `simulate` uses `RecordingSink` (never touches the catalog) and `selftest` installed
+only the four voices that happened to parse.
+
+Fix: `ParseFull` takes the id apart (trailing stage number, size token anywhere in the id, `_fire`
+folded onto the rail recipe) instead of assuming an order; a staged charge also scales the band so the
+ramp is felt building. `Parse` is kept as the two-field view.
+
+Guard against the whole class: a selftest now loads `data/cue-map-20261219.json` and asserts **every**
+cue voice builds and yields a full band set.
+
+Mutation check (the test must bite): renaming the `cannon_feed` recipe makes it fail with
+`unbuildable cue voice: weapon_cannon_huge_feed` and exit 1; restoring makes it green again.
+
+Also surfaced in this round: `simulate` now prints the engine's own counters (fired, deduped,
+rate-capped, ignored, unmapped), which judge flagged as silently dropped in the end-to-end path.
+
+Re-run after the fix: build 0/0, selftest OK (37 checks), lint OK, simulate 354 commands / 9 voices /
+64 suppressed / 15 refreshed-not-restarted / bands g1:31 g2:245 g3:27 g4:49, verify exit=1 (expected
+cross-ship mismatch), suites 906 passed / 0 failed.

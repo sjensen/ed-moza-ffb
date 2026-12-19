@@ -357,6 +357,9 @@ many continuous voices refreshed, and which ids are still unmapped.
         Console.WriteLine($"commands {commands.Count}  voices {voices.Count}  " +
                           $"suppressed {runtime.Guard.Suppressed}  confirmed ids {runtime.Guard.Confirmed}");
         var distinctVoices = sink.Entries.Where(e => e.Action == "play").Select(e => e.Voice).Distinct().Count();
+        Console.WriteLine($"engine: fired {runtime.Engine.Fired}  deduped {runtime.Engine.Deduped}  " +
+                          $"rate-capped {runtime.Engine.RateCapped}  ignored {runtime.Engine.IgnoredCount}  " +
+                          $"unmapped {runtime.Engine.Unmapped}");
         var bands = commands.Where(c => c.Shape != "continuous")
                             .GroupBy(c => WeaponVoiceCatalog.BandOf(c.Gain))
                             .OrderBy(g => g.Key)
@@ -518,6 +521,31 @@ many continuous voices refreshed, and which ids are still unmapped.
         sink.Stop("weapon_beam_large", 1200, "silence");
         Check("sink plays registered voices and counts refusals",
             sink.Played == 2 && sink.Refused == 1 && sink.Released == 1);
+
+        // The class-killer: EVERY voice the cue map can emit must build a real engine voice.
+        // This is the test whose absence let 5 of 15 cue voices resolve to nothing at the bridge.
+        var cueMapPath = new[] { "data/cue-map-20261219.json", "../../data/cue-map-20261219.json" }
+            .FirstOrDefault(File.Exists);
+        Check("cue map found for the buildability check", cueMapPath is not null);
+        if (cueMapPath is not null)
+        {
+            var cueVoices = LoadMap(cueMapPath).Cues.Select(c => c.Voice)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var unbuildable = cueVoices.Where(v => WeaponVoiceCatalog.Build(v) is null).ToList();
+            Check($"every cue-map voice builds ({cueVoices.Count} voices)", unbuildable.Count == 0);
+            foreach (var bad in unbuildable) Console.WriteLine($"  unbuildable cue voice: {bad}");
+
+            var bandCounts = cueVoices.ToDictionary(v => v,
+                v => WeaponVoiceCatalog.BuildBanded(v).Count(), StringComparer.OrdinalIgnoreCase);
+            Check("every cue voice yields a full band set",
+                bandCounts.Values.All(n => n == WeaponVoiceCatalog.BandCount));
+        }
+        Check("cannon feed parses with the size in the middle",
+            WeaponVoiceCatalog.Parse("weapon_cannon_huge_feed") == ("cannon_feed", "huge"));
+        Check("rail discharge parses to the rail recipe",
+            WeaponVoiceCatalog.Parse("weapon_rail_fire") == ("rail", "medium"));
+        Check("staged rail charge keeps its stage",
+            WeaponVoiceCatalog.ParseFull("weapon_rail_charge_3") is { family: "rail_charge", stage: 3 });
 
         foreach (var f in failures) Console.WriteLine($"FAIL {f}");
         Console.WriteLine(failures.Count == 0 ? "selftest OK" : $"{failures.Count} failure(s)");

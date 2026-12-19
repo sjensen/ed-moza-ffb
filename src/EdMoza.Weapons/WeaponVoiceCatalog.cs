@@ -7,10 +7,10 @@ namespace EdMoza.Weapons;
 /// Weapon voices as the bridge understands them. A cue map entry names a voice
 /// ("weapon_plasma_large"); this turns that name into a real sequence the EffectEngine can play.
 ///
-/// The engine's voice path plays a FIXED magnitude per voice, so a per-shot level needs a voice per
+/// The engine's voice path plays a FIXED magnitude per voice, so a per-cue level needs a voice per
 /// level: every weapon voice is registered four times, "<id>_g1".."<id>_g4", and the sink picks the band
-/// from the cue's measured magnitude. Size stays in the id (it selects the base level); the band
-/// supplies the shot-to-shot difference.
+/// from the cue's measured magnitude. In banded mode the SIZE is only a label on the id - the level
+/// comes from the band - and a staged rail charge scales the band so the ramp is felt building.
 ///
 /// Duration still comes from the measured envelope, never from taste.
 /// </summary>
@@ -43,15 +43,54 @@ public static class WeaponVoiceCatalog
         _ => 0.70,
     };
 
-    /// <summary>Split "weapon_plasma_large" into ("plasma","large"). Unknown shapes return null.</summary>
+    /// <summary>
+    /// Split a cue voice id into family, size and (for the rail) a charge stage.
+    ///
+    /// The ids are NOT uniform "&lt;family&gt;_&lt;size&gt;": the cue map carries `weapon_cannon_huge_feed`
+    /// (size in the middle), `weapon_rail_fire`, and `weapon_rail_charge_1..3` (a trailing stage). Every
+    /// one of those failed to build in the first pass and would have played nothing on the real base,
+    /// so the parser takes the tokens apart instead of assuming an order.
+    /// </summary>
     public static (string family, string size)? Parse(string voiceId)
+        => ParseFull(voiceId) is { } full ? (full.family, full.size) : null;
+
+    public static (string family, string size, int? stage)? ParseFull(string voiceId)
     {
         if (!voiceId.StartsWith(Prefix, StringComparison.Ordinal)) return null;
-        var rest = voiceId[Prefix.Length..];
-        foreach (var size in new[] { "small", "medium", "large", "huge" })
-            if (rest.EndsWith("_" + size, StringComparison.Ordinal))
-                return (rest[..^(size.Length + 1)], size);
-        return (rest, "medium");
+
+        var tokens = voiceId[Prefix.Length..].Split('_', StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (tokens.Count == 0) return null;
+
+        // A charge stage is a trailing bare number: rail_charge_1 .. _3.
+        int? stage = null;
+        if (tokens.Count > 1 && int.TryParse(tokens[^1], out var n) && n is >= 1 and <= 9)
+        {
+            stage = n;
+            tokens.RemoveAt(tokens.Count - 1);
+        }
+
+        // Size can appear anywhere in the id (cannon_huge_feed), so find it, do not assume the end.
+        var size = "medium";
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            if (tokens[i] is "small" or "medium" or "large" or "huge")
+            {
+                size = tokens[i];
+                tokens.RemoveAt(i);
+                break;
+            }
+        }
+
+        var family = string.Join('_', tokens);
+        if (family.Length == 0) return null;
+
+        // The rail discharges with the id "..._fire"; the discharge itself is the plain rail recipe.
+        if (family.EndsWith("_fire", StringComparison.Ordinal))
+            family = family[..^5];
+
+        return Families.ContainsKey(family) || family == "rail_charge" || family == "cannon_feed"
+            ? (family, size, stage)
+            : null;
     }
 
     /// <summary>Level bands. Four is deliberate: enough to feel, few enough to keep the voice list sane.</summary>
@@ -75,12 +114,14 @@ public static class WeaponVoiceCatalog
     /// <summary>Build the Voice for one id; null when the family has no recipe.</summary>
     public static Voice? Build(string voiceId)
     {
-        var parsed = Parse(voiceId);
+        var parsed = ParseFull(voiceId);
         if (parsed is null) return null;
-        var (family, size) = parsed.Value;
+        var (family, size, stage) = parsed.Value;
         if (!Families.TryGetValue(family, out var f)) return null;
 
-        var mag = Math.Round(Math.Clamp(f.Mag * SizeScale(size), 0.0, 1.0), 2);
+        // A staged charge climbs: stage 1 half, stage 3 full, so the ramp is felt building.
+        var stageScale = stage is { } s ? 0.5 + 0.25 * (s - 1) : 1.0;
+        var mag = Math.Round(Math.Clamp(f.Mag * SizeScale(size) * stageScale, 0.0, 1.0), 2);
         var steps = new List<VoiceStep>
         {
             new(f.Type, mag, f.DurMs, f.PeriodMs, "y"),
@@ -97,9 +138,9 @@ public static class WeaponVoiceCatalog
     /// <summary>One voice per level band for a cue voice id.</summary>
     public static IEnumerable<KeyValuePair<string, Voice>> BuildBanded(string voiceId)
     {
-        var parsed = Parse(voiceId);
+        var parsed = ParseFull(voiceId);
         if (parsed is null) yield break;
-        var (family, _) = parsed.Value;
+        var (family, _, stage) = parsed.Value;
         if (!Families.TryGetValue(family, out var f)) yield break;
 
         for (var band = 1; band <= BandCount; band++)
