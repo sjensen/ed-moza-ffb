@@ -480,6 +480,29 @@ many continuous voices refreshed, and which ids are still unmapped.
         sched2.Submit(plasmaCmd with { AtMs = 3000 });
         Check("plasma impulses overlap", sched2.Started == 2 && rec2.Entries.Count == 2);
 
+        // Bridge: the voice names must resolve to real engine gestures, not strings.
+        var engine = new EdMoza.Harness.Engine.EffectEngine(() => 0.0);
+        var registered = WeaponVoiceCatalog.Install(engine,
+            new[] { "weapon_pulse_medium", "weapon_plasma_large", "weapon_beam_large", "weapon_cannon_huge" });
+        Check("catalog parses family and size", WeaponVoiceCatalog.Parse("weapon_plasma_large") == ("plasma", "large"));
+        Check("catalog builds a voice for a known family", WeaponVoiceCatalog.Build("weapon_cannon_huge") is not null);
+        Check("catalog refuses an unknown family", WeaponVoiceCatalog.Build("weapon_photon_huge") is null);
+        Check("engine accepts a registered weapon voice", engine.PlayVoice("weapon_pulse_medium", "weapon") is not null);
+        Check("engine refuses an unregistered voice", engine.PlayVoice("weapon_photon_huge", "weapon") is null);
+        Check("size scales the voice level",
+            WeaponVoiceCatalog.Build("weapon_pulse_huge")!.Tracks[0].Seq[0].Mag >
+            WeaponVoiceCatalog.Build("weapon_pulse_small")!.Tracks[0].Seq[0].Mag);
+        Check("plasma voice carries its measured tail",
+            WeaponVoiceCatalog.Build("weapon_plasma_large")!.Tracks[0].Seq.Count == 2);
+
+        var sink = new MozaHapticSink(engine);
+        sink.Play(new HapticCommand(0, "weapon_pulse_medium", 0.6, 12, 60, "impulse", 0, "test"));
+        sink.Play(new HapticCommand(0, "weapon_beam_large", 0.35, 80, 120, "continuous", 0, "test"));
+        sink.Play(new HapticCommand(0, "weapon_photon_huge", 0.9, 12, 60, "impulse", 0, "test"));
+        sink.Stop("weapon_beam_large", 1200, "silence");
+        Check("sink plays registered voices and counts refusals",
+            sink.Played == 2 && sink.Refused == 1 && sink.Released == 1);
+
         foreach (var f in failures) Console.WriteLine($"FAIL {f}");
         Console.WriteLine(failures.Count == 0 ? "selftest OK" : $"{failures.Count} failure(s)");
         return failures.Count == 0 ? 0 : 1;
