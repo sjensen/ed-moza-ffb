@@ -176,16 +176,20 @@ should convey.
 
 Consistent across three shots. The feed clunk is a distinct, delayed impulse the voice should carry.
 
-### Burst laser (small, confirmed)
+### Pulse laser (medium, confirmed by a 3 s hold)
 
-`4082689140` + `4054162962` alternating on one object, ~60 ms apart, for ~1.1 s per pull, three pulls
-~2 s apart. The weapon fires **several rounds per press**, so the haptic is a short train of impulses,
-not a single kick.
+`4082689140` + `4054162962` on one object, repeating every **281 ms (~3.55 Hz)** for as long as the
+trigger is held. The haptic is a bright impulse **train**, not a single shot.
 
-### Not mapped
+**Retraction:** these same two ids were earlier written down here as the small burst laser, from three
+1.1 s windows that were mistaken for three-round bursts. They were short holds of the pulse. The lesson
+is a method rule: a short capture cannot distinguish "fires a fixed burst per press" from "repeats
+while held" — **hold for 3 s** before labelling either.
 
-- Pulse laser (medium, gimballed) — reported as already captured in an earlier pass but not isolated.
-- Seeker missiles / torpedoes — not on this hull.
+### Not mapped — do not guess
+
+- **Burst laser (small)** — earlier signature retracted (see above). Unlabelled.
+- Seeker missiles / torpedoes — not fitted on this hull.
 
 ### Still open
 
