@@ -186,9 +186,21 @@ trigger is held. The haptic is a bright impulse **train**, not a single shot.
 is a method rule: a short capture cannot distinguish "fires a fixed burst per press" from "repeats
 while held" — **hold for 3 s** before labelling either.
 
+### Burst laser (small, confirmed — 3 s hold)
+
+`2990777456` on one object. Structure: **three rounds 78 ms apart, then ~450 ms recharge**, repeating
+while held (~600 ms per cycle):
+
+```
+gaps: 78, 78, 450 | 78, 78, 437 | 78, 78, 453 ...
+```
+
+That grouping is what separates it from the pulse laser's even 281 ms train. The earlier label was
+wrong for a different reason than "wrong weapon" — the capture was too short to show the group
+structure at all.
+
 ### Not mapped — do not guess
 
-- **Burst laser (small)** — earlier signature retracted (see above). Unlabelled.
 - Seeker missiles / torpedoes — not fitted on this hull.
 
 ### Still open
