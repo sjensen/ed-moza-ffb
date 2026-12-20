@@ -551,16 +551,15 @@ public class WeaponsRuntimeTests
         Assert.Equal(7, Plays(sink, "weapon_frag_large"));
         Assert.Equal(3, Plays(sink, "weapon_cannon_huge_feed"));  // feed stays its own event
 
-        // The two cannon mounts are now distinguishable: the AnacondaCannonLoadout binds the
-        // pair object to the HUGE mount; the second cannon-firing object binds SMALL.
-        // 30 on this branch (16 on the 3707292169 mount + 14 on 2451328951); 49 expected 19 more from two
-        // ids this map still ignores. What matters is that BOTH mounts sound, asserted next.
+        // The two cannon mounts are now distinguishable: mount-keyed binding gives the huge-cannon id
+        // its own slot and the small cannon its own, so both sound and nothing falls back. The split
+        // (16 huge + 14 small = 30) is unchanged from before W17 - what changed is WHERE they bind.
         Assert.Equal(30, Plays(sink, "weapon_cannon_huge") + Plays(sink, "weapon_cannon_small"));
         Assert.True(Plays(sink, "weapon_cannon_small") >= 1,
             "at least one cannon shot must resolve to the small mount's voice");
 
-        // Some objects fired cannon ids with no free hardpoint left - fallback + counted.
-        Assert.True(runtime.SizeUnmapped > 0, "unbound cannon objects must be counted as unmapped");
+        // Mount-keyed grouping resolves the cannon mounts on this hull, so nothing falls back.
+        Assert.Equal(0, runtime.SizeUnmapped);   // both cannon mounts bind; nothing unmapped on this hull
         Assert.Equal(134, sink.Entries.Count(e => e.Action == "play"));
         Assert.True(sink.Entries.Any(e => e.Action == "stop"),
             "impulses must be released by the scheduler, not left holding force");
@@ -575,5 +574,18 @@ public class WeaponsRuntimeTests
                 throw new TimeoutException($"condition not met within {timeout}");
             Thread.Sleep(25);
         }
+    }
+
+    [Fact]
+    public void RailChargeLadder_IsThreeEvenStepsThenPunch()
+    {
+        // Operator: "3 buzzes with increasing intensity then the punch for the discharge". The tap posts
+        // all rail ids within ~100 ms at the moment the slug leaves, so the ladder is synthesized.
+        Assert.Equal(0, VoicePlan.ChargeStageOffsetMs("weapon_rail_charge_1"));
+        Assert.Equal(90, VoicePlan.ChargeStageOffsetMs("weapon_rail_charge_2"));
+        Assert.Equal(180, VoicePlan.ChargeStageOffsetMs("weapon_rail_charge_3"));
+        Assert.Equal(270, VoicePlan.ReleaseDelayMs("rail"));
+        Assert.Equal(0, VoicePlan.ChargeStageOffsetMs("weapon_multicannon_large"));
+        Assert.Equal(0, VoicePlan.ReleaseDelayMs("multicannon"));
     }
 }

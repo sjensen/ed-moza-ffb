@@ -75,6 +75,37 @@ internal static class TestRepo
     /// W14 (t_435679a9): a cannon cue map with a two-event shot LAYER PAIR - two ids, same family,
     /// same object, same tick - plus a single extra cannon id for mount-binding tests.
     /// </summary>
+    /// <summary>
+    /// W17 (t_87c4ee5c): the same cannon id posted on several GameObjects. With a mount identity the
+    /// binder treats the whole id as ONE hardpoint - one huge slot, everyone reuses it - instead of
+    /// letting each object consume a fresh slot and exhaust the fit.
+    /// </summary>
+    public const string MountedCannonCueMap = """
+{
+  "game_version": "test-w17",
+  "source": "derived",
+  "captured_at": "2026-12-20T00:00:00Z",
+  "cues": [
+    { "event_id": 3707292169, "family": "cannon", "size": "huge", "voice": "weapon_cannon_huge", "mount": "cannon-huge", "kind": "post", "magnitude": 0.9, "evidence": "w17-test: one physical hardpoint" },
+    { "event_id": 2451328951, "family": "cannon", "size": "small", "voice": "weapon_cannon_huge", "mount": "cannon-small", "kind": "post", "magnitude": 0.9, "evidence": "w17-test: the other cannon hardpoint" }
+  ],
+  "ignored": []
+}
+""";
+
+    /// <summary>Cannon cue with NO mount identity - forces the legacy object-keyed path.</summary>
+    public const string PlainCannonCueMap = """
+{
+  "game_version": "test-w17",
+  "source": "derived",
+  "captured_at": "2026-12-20T00:00:00Z",
+  "cues": [
+    { "event_id": 403, "family": "cannon", "size": "huge", "voice": "weapon_cannon_huge", "kind": "post", "magnitude": 0.9, "evidence": "w17-test: unmounted cannon" }
+  ],
+  "ignored": []
+}
+""";
+
     public const string CannonPairCueMap = """
 {
   "game_version": "test-w14",

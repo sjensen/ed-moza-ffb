@@ -111,21 +111,40 @@ public sealed class ShotCollapser
 /// </summary>
 public sealed class MountBinder
 {
-    private readonly Dictionary<(ulong GameObject, string BaseFamily), string> _bound = new();
+    // Object-keyed binding keeps the legacy first-fire-per-object semantics for cues that carry no
+    // mount identity (synthetic maps and untouched ids). Mount-keyed binding collapses every id that
+    // posts on the same physical hardpoint into ONE slot, so a mount seen on 12 GameObjects binds
+    // once and every object reuses its size instead of each consuming a fresh slot.
+    private readonly Dictionary<(ulong GameObject, string BaseFamily), string> _boundObject = new();
+    private readonly Dictionary<(string Mount, string BaseFamily), string> _boundMount = new();
     private readonly Dictionary<string, Queue<string>> _slots = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, HashSet<ulong>> _unmappedReported = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HashSet<string>> _unmappedReported = new(StringComparer.Ordinal);
+    private readonly Dictionary<uint, string> _mountOf = new();
     private readonly Action<string>? _log;
 
-    /// <summary>Fired shots whose object no hardpoint could be bound - counted, never silent.</summary>
-    public int SizeUnmapped { get; private set; }
+    // Three per-step failure counters (W17, t_87c4ee5c) - never collapsed into one. All three fall
+    // back to the cue size and are described as "with no hardpoint", but each records WHERE resolution
+    // stopped. NoFit = the fit defines no hardpoints at all; NotPaired = the fit has no hardpoint for
+    // this base family (the object cannot be paired to a mount); Exhausted = a hardpoint exists but
+    // every slot of it is already bound to earlier objects. SizeUnmapped is their total and drives the
+    // operator-facing "mount binding: N shot(s) with no hardpoint" line.
+    public int NoFitUnmapped { get; private set; }
+    public int NotPairedUnmapped { get; private set; }
+    public int ExhaustedUnmapped { get; private set; }
+
+    /// <summary>Fired shots that could not be bound to a hardpoint, across every reason.</summary>
+    public int SizeUnmapped => NoFitUnmapped + NotPairedUnmapped + ExhaustedUnmapped;
 
     /// <summary>Free hardpoint sizes per base family, in loadout mount order.</summary>
     public IReadOnlyDictionary<string, int> FreeSlots =>
         _slots.ToDictionary(kv => kv.Key, kv => kv.Value.Count, StringComparer.Ordinal);
 
-    public MountBinder(JournalFit? fit, Action<string>? log = null)
+    public MountBinder(JournalFit? fit, Action<string>? log = null, CueMap? map = null)
     {
         _log = log;
+        if (map is not null)
+            foreach (var c in map.Cues)
+                if (c.Mount.Length > 0) _mountOf[c.EventId] = c.Mount;
         if (fit is null) return;
         foreach (var w in fit.Weapons)
         {
@@ -146,43 +165,93 @@ public sealed class MountBinder
     /// </summary>
     public WeaponHit Resolve(WeaponHit hit)
     {
-        if (_slots.Count == 0) return hit; // no fit: the cue map is trusted as-is
-
         var baseFamily = JournalFit.BaseFamily(hit.Family);
-        if (!_slots.TryGetValue(baseFamily, out var slots)) return hit; // family not fitted (guard already handled fired hits)
 
-        var key = (hit.GameObject, baseFamily);
-        if (!_bound.TryGetValue(key, out var size))
+        // Step 1 - no fit: no hardpoints to resolve against at all; the cue map is trusted as-is.
+        if (_slots.Count == 0)
+        {
+            if (hit.Disposition == "fired") NoFitUnmapped++;
+            return hit;
+        }
+
+        // Step 2 - not paired: the fit defines hardpoints but none for this base family, so the object
+        // cannot be attributed to a mount (e.g. a feed-only id whose family the loadout lacks).
+        if (!_slots.TryGetValue(baseFamily, out var slots))
+        {
+            if (hit.Disposition == "fired") NotPairedUnmapped++;
+            return hit;
+        }
+
+        // A cue-level mount identity (W17) lets all the GameObjects of one hardpoint share a single
+        // slot; without it we keep the legacy per-object binding.
+        var mount = _mountOf.TryGetValue(hit.EventId, out var m) ? m : "";
+        string? size = mount.Length > 0
+            ? (_boundMount.TryGetValue((mount, baseFamily), out var sm) ? sm : null)
+            : (_boundObject.TryGetValue((hit.GameObject, baseFamily), out var so) ? so : null);
+        var bound = size is not null;
+
+        if (!bound)
         {
             if (hit.Disposition == "fired" && slots.Count > 0)
             {
-                _bound[key] = size = slots.Dequeue();
+                // Bind to the real hardpoint. When a mount/object has to pick one of several free
+                // slots of its family, prefer the slot whose size matches the cue - that is the
+                // strongest evidence of WHICH physical mount it is (a huge-cannon cue must land on
+                // the huge slot even when the small cannon fired first). Falls back to first-free
+                // for object-keyed binding so legacy synthetic maps keep their arrival-order size.
+                if (mount.Length > 0)
+                {
+                    string chosen = slots.Peek();
+                    foreach (var s in slots)
+                        if (s == hit.Size) { chosen = s; break; }
+                    if (chosen != slots.Peek())
+                    {
+                        // Dequeue the size-match while preserving the rest of the queue order.
+                        var retained = new Queue<string>();
+                        while (slots.Count > 0)
+                        {
+                            var s = slots.Dequeue();
+                            if (s == chosen) continue;
+                            retained.Enqueue(s);
+                        }
+                        _boundMount[(mount, baseFamily)] = size = chosen;
+                        foreach (var s in retained) slots.Enqueue(s);
+                    }
+                    else _boundMount[(mount, baseFamily)] = size = slots.Dequeue();
+                }
+                else _boundObject[(hit.GameObject, baseFamily)] = size = slots.Dequeue();
             }
             else
             {
-                if (hit.Disposition == "fired") SizeUnmapped++;
-                LogOnce(key, $"object {hit.GameObject} fires '{hit.Family}' but no free '{baseFamily}' hardpoint "
-                             + "remains in the fit - using the cue's captured size (unmapped)");
+                // Step 3 - exhausted: no slot remains for this family (fired) or the object was never
+                // registered (refresh/release of an unbound identity). Fired shots are counted; the
+                // non-fired pass-throughs are not, so the held-voice scheduler is never starved.
+                if (hit.Disposition == "fired") ExhaustedUnmapped++;
+                LogOnce(baseFamily, mount.Length > 0 ? mount : hit.GameObject.ToString(),
+                    $"object {hit.GameObject} fires '{hit.Family}' but no free '{baseFamily}' hardpoint "
+                    + "remains in the fit - using the cue's captured size (unmapped)");
                 return hit;
             }
         }
 
         // Bound: the voice must carry the mount size, and the gain must land in the matching band.
-        var voice = WeaponVoiceCatalog.WithSize(hit.Voice, size) ?? hit.Voice;
+        // `size` is still typed string? , but every path past the bind block set it (either the
+        // bound lookup hit or the fired bind assigned a dequeued slot) - so forgive the container.
+        var voice = WeaponVoiceCatalog.WithSize(hit.Voice, size!) ?? hit.Voice;
         var gain = hit.Magnitude
-                   * WeaponVoiceCatalog.SizeScaleOf(size)
+                   * WeaponVoiceCatalog.SizeScaleOf(size!)
                    / WeaponVoiceCatalog.SizeScaleOf(hit.Size);
-        return hit with { Voice = voice, Size = size, Magnitude = gain };
+        return hit with { Voice = voice, Size = size!, Magnitude = gain };
     }
 
-    private void LogOnce((ulong GameObject, string BaseFamily) key, string line)
+    private void LogOnce(string baseFamily, string identity, string line)
     {
-        if (!_unmappedReported.TryGetValue(key.BaseFamily, out var objs))
+        if (!_unmappedReported.TryGetValue(baseFamily, out var ids))
         {
-            objs = new HashSet<ulong>();
-            _unmappedReported[key.BaseFamily] = objs;
+            ids = new HashSet<string>();
+            _unmappedReported[baseFamily] = ids;
         }
-        if (!objs.Add(key.GameObject)) return;
+        if (!ids.Add(identity)) return;
         _log?.Invoke("weapons: " + line);
     }
 }

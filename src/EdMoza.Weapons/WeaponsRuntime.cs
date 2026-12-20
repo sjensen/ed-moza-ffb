@@ -129,6 +129,15 @@ public sealed class WeaponsRuntime : IDisposable
     /// <summary>Fired shots with no free hardpoint of their family — cue size + counted (unmapped).</summary>
     public int SizeUnmapped => _weaponRuntime?.SizeUnmapped ?? 0;
 
+    /// <summary>Of the unmapped: no fit was available to resolve sizes from.</summary>
+    public int NoFitUnmapped => _weaponRuntime?.NoFitUnmapped ?? 0;
+
+    /// <summary>Of the unmapped: the fit defined hardpoints but none for the base family.</summary>
+    public int NotPairedUnmapped => _weaponRuntime?.NotPairedUnmapped ?? 0;
+
+    /// <summary>Of the unmapped: a hardpoint existed but every slot was already bound.</summary>
+    public int ExhaustedUnmapped => _weaponRuntime?.ExhaustedUnmapped ?? 0;
+
     /// <summary>Current ship name from the fit, or null.</summary>
     public string? Ship => _fit?.Ship;
 

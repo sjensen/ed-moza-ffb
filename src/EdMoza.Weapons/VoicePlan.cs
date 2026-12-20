@@ -44,7 +44,7 @@ public static class VoicePlan
         ["frag"] = new(18, 180, "impulse", 0, "one event per shot, 3.25 s reload"),
         ["plasma"] = new(20, 350, "impulse", 0, "thump only - the old 2.2 s tail was the bolt in flight, not the ship (operator)"),
         ["rail"] = new(5, 260, "impulse", 0, "discharge after a 950 ms staged charge"),
-        ["rail_charge"] = new(200, 200, "ramp", 0, "three ascending stages into the discharge"),
+        ["rail_charge"] = new(0, 120, "impulse", 0, "buzz arrives at full level immediately; a 200 ms ramp attack made it feel late"),
         ["missile"] = new(30, 250, "impulse", 0, "launch impulse only; flight and impact are out of scope"),
     };
 
@@ -57,10 +57,44 @@ public static class VoicePlan
                 "release the held voice (engine stop contract: gain 0 through the same effect)");
 
         if (hit.Disposition != "fired") return null;
+
+        // The tap proves the rail posts its three charge stages AND the discharge inside ~55 ms, all at
+        // the moment the slug leaves - there is no charge event to ride. So the charge is synthesized:
+        // the buzz runs from the event and the punch is pushed back by a rail-only delay, which is the
+        // only way the operator hears charge-then-release instead of both at once.
+        var at = hit.AtMs + ReleaseDelayMs(hit.Family) + ChargeStageOffsetMs(hit.Voice);
         if (!Recipes.TryGetValue(hit.Family, out var r))
-            return new HapticCommand(hit.AtMs, hit.Voice, hit.Magnitude, 15, 120, "impulse", 0,
+            return new HapticCommand(at, hit.Voice, hit.Magnitude, 15, 120, "impulse", 0,
                 $"no recipe for family '{hit.Family}' - default impulse used");
 
-        return new HapticCommand(hit.AtMs, hit.Voice, hit.Magnitude, r.AttackMs, r.DecayMs, r.Shape, r.SustainMs, r.Note);
+        return new HapticCommand(at, hit.Voice, hit.Magnitude, r.AttackMs, r.DecayMs, r.Shape, r.SustainMs, r.Note);
+    }
+
+    /// <summary>
+    /// Simulated charge lead, per family. Rails have no charge event in the tap, so the discharge is
+    /// delayed to sit after the synthesized buzz. Every other family is 0: their events already carry
+    /// the true timing and delaying them would put the haptic behind the gun.
+    /// </summary>
+    public static int ReleaseDelayMs(string family) => family switch
+    {
+        // Three charge stages at ChargeStageMs each, then the punch: the tap posts all of them inside
+        // ~100 ms at the moment the slug leaves, so the ladder is laid out here instead of trusted.
+        "rail" => 3 * ChargeStageMs,
+        _ => 0,
+    };
+
+    /// <summary>Length of one synthesized rail charge stage.</summary>
+    public const int ChargeStageMs = 90;
+
+    /// <summary>
+    /// Stage n of a rail charge lands (n-1)*ChargeStageMs after the event, so the three buzzes are
+    /// evenly spaced instead of stacking on the same tick. Parses the trailing _1/_2/_3 of a voice id;
+    /// anything else is 0 and unaffected.
+    /// </summary>
+    public static int ChargeStageOffsetMs(string voice)
+    {
+        if (!voice.StartsWith("weapon_rail_charge_", StringComparison.Ordinal)) return 0;
+        var tail = voice[^1];
+        return tail is >= '1' and <= '9' ? (tail - '1') * ChargeStageMs : 0;
     }
 }

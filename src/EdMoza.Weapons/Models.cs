@@ -54,6 +54,16 @@ public sealed class Cue
     public double Magnitude { get; set; } = 0.5;   // 0..1 after all gains
 
     /// <summary>
+    /// Physical-mount identity shared by the ids of ONE hardpoint (W17, t_87c4ee5c). The tap posts one
+    /// physical mount on many GameObjects (a cannon shot id fires on 12+ objects), so object-keyed
+    /// binding lets every extra object consume a slot and exhaust the fit. When a non-empty mount is
+    /// present the binder keys the binding by mount + base family instead of object, so all the layer
+    /// ids of one hardpoint reuse a single slot and its real size. Empty = legacy object-keyed binding
+    /// (synthetic maps and untouched ids behave exactly as before).
+    /// </summary>
+    public string Mount { get; set; } = "";
+
+    /// <summary>
     /// True when the id is re-posted for as long as the trigger is held and the voice should sustain
     /// instead of restarting (beam: measured 500 ms refresh). Decided by the cue, never by the event
     /// kind - the tap's kind=2 also appears on ballistic cycles and on plasma tails, so it does not mean

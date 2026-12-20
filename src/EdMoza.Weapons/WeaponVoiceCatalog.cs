@@ -29,7 +29,7 @@ public static class WeaponVoiceCatalog
             ["frag"]           = ("constant", 0.90, 65,  200),    // cannon punch, shorter: same force, less of it (operator)
             ["plasma"]         = ("constant", 0.80, 350, 200),
             ["rail"]           = ("constant", 0.60, 95,  200),  // release punches like the cannon (operator), not a 260 ms shove
-            ["rail_charge"]    = ("sine",     0.50, 420, 20),   // electric buzz while charging, then a punch (operator)
+            ["rail_charge"]    = ("sine",     0.50, 90,  20),   // one 90 ms stage of the three-step charge ladder (operator: 3 buzzes, rising, then the punch)
             ["missile"]        = ("ramp",     0.60, 220, 200),    // push must finish before the missile is away (operator)
             ["beam"]           = ("sine",     0.35, 410, 50),    // option B: deeper ~90 ms gap at each emitter switch (operator audition)
         };

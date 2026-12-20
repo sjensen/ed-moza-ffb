@@ -76,6 +76,15 @@ public sealed class WeaponRuntime
     /// <summary>Fired shots no hardpoint could be bound - fallback to the cue size, counted.</summary>
     public int SizeUnmapped => Binder.SizeUnmapped;
 
+    /// <summary>Of the unmapped shots: no fit was available to resolve sizes from.</summary>
+    public int NoFitUnmapped => Binder.NoFitUnmapped;
+
+    /// <summary>Of the unmapped shots: the fit defined hardpoints but none for the base family.</summary>
+    public int NotPairedUnmapped => Binder.NotPairedUnmapped;
+
+    /// <summary>Of the unmapped shots: a hardpoint existed but every slot was already bound.</summary>
+    public int ExhaustedUnmapped => Binder.ExhaustedUnmapped;
+
     public WeaponRuntime(CueMap map, JournalFit? fit, WeaponEngine.Options? options = null,
         Action<string>? log = null)
     {
@@ -83,7 +92,7 @@ public sealed class WeaponRuntime
         Guard = new SessionGuard(fit);
         Fit = fit;
         Collapser = new ShotCollapser();
-        Binder = new MountBinder(fit, log);
+        Binder = new MountBinder(fit, log, map);
     }
 
     /// <summary>Hits that should actually reach the base, in order.</summary>

@@ -353,6 +353,7 @@ many continuous voices refreshed, and which ids are still unmapped.
                           $"suppressed {runtime.Guard.Suppressed}  confirmed ids {runtime.Guard.Confirmed}");
         Console.WriteLine($"shot collapse: {runtime.Collapsed} layer(s) merged - one press is one command");
         Console.WriteLine($"mount binding: {runtime.SizeUnmapped} shot(s) with no hardpoint - cue size + counted (unmapped)");
+        Console.WriteLine($"  breakdown: {runtime.NoFitUnmapped} no fit, {runtime.NotPairedUnmapped} not paired, {runtime.ExhaustedUnmapped} hardpoint exhausted");
         var distinctVoices = sink.Entries.Where(e => e.Action == "play").Select(e => e.Voice).Distinct().Count();
         Console.WriteLine($"engine: fired {runtime.Engine.Fired}  deduped {runtime.Engine.Deduped}  " +
                           $"rate-capped {runtime.Engine.RateCapped}  ignored {runtime.Engine.IgnoredCount}  " +
