@@ -483,9 +483,10 @@ public sealed class WeaponsRuntime : IDisposable
     {
         while (!token.IsCancellationRequested)
         {
-            // 100 ms ceiling: the idle tick has to run often enough that a released held voice stops
-            // promptly, not on the next shot of some other weapon.
-            _wake?.WaitOne(TimeSpan.FromSeconds(System.Math.Min(_fallbackPoll, 0.1)));
+            // 10 ms ceiling: the watcher wake handles the fast path, but a shot that lands between
+            // wakes must not wait a whole poll interval - that lag is what the operator hears as "almost
+            // in sync". The idle tick also needs to run often enough to stop a held voice promptly.
+            _wake?.WaitOne(TimeSpan.FromSeconds(System.Math.Min(_fallbackPoll, 0.01)));
             if (token.IsCancellationRequested) break;
             try { Step(); }
             catch (Exception) { /* keep the reactor alive */ }
