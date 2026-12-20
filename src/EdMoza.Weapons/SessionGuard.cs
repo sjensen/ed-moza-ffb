@@ -79,6 +79,15 @@ public sealed class WeaponRuntime
         return allowed;
     }
 
+    /// <summary>Release held voices that stopped being refreshed (the idle tick calls this).</summary>
+    public IReadOnlyList<WeaponHit> ReleaseExpired(long nowMs)
+    {
+        var allowed = new List<WeaponHit>();
+        foreach (var hit in Engine.ReleaseExpired(nowMs))
+            if (Guard.Evaluate(hit).Allowed) allowed.Add(hit);
+        return allowed;
+    }
+
     public IReadOnlyList<WeaponHit> FlushAll(long nowMs)
     {
         var allowed = new List<WeaponHit>();

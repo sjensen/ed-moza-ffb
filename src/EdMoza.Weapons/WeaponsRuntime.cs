@@ -75,6 +75,7 @@ public sealed class WeaponsRuntime : IDisposable
     private long _lastTickMs;
     private string? _journalSig;          // (newest journal file, length, mtime) change detector
     private int _commandCount;
+    private DateTime _lastEventWall = DateTime.UtcNow;   // wall clock of the last tap event
 
     private bool _tapMissingLogged;
     private bool _journalMissingLogged;
@@ -197,6 +198,27 @@ public sealed class WeaponsRuntime : IDisposable
         if (_stopped || _map is null || _scheduler is null || _weaponRuntime is null) return;
         DrainTap();
         CheckJournalChange();
+        IdleTick();
+    }
+
+    /// <summary>
+    /// Release what stopped being refreshed. The engine can only expire a held voice when it is asked,
+    /// and until now it was only asked while other events arrived - so letting go of the beam left it
+    /// running until the next shot of any weapon. The reactor calls this every ~100 ms on its own.
+    /// </summary>
+    private void IdleTick()
+    {
+        if (_weaponRuntime is null || _scheduler is null) return;
+        var elapsed = (long)(DateTime.UtcNow - _lastEventWall).TotalMilliseconds;
+        var now = _lastTickMs + elapsed;
+        _scheduler.Tick(now);
+        foreach (var hit in _weaponRuntime.ReleaseExpired(now))
+        {
+            var cmd = VoicePlan.Plan(hit);
+            if (cmd is null) continue;
+            _commandCount++;
+            _scheduler.Submit(cmd.Value);
+        }
     }
 
     private void DrainTap()
@@ -277,6 +299,7 @@ public sealed class WeaponsRuntime : IDisposable
     private void ProcessEvent(TapEvent e)
     {
         _lastTickMs = e.TickMs;
+        _lastEventWall = DateTime.UtcNow;
         var scheduler = _scheduler!;
         scheduler.Tick(e.TickMs);
         foreach (var hit in _weaponRuntime!.Process(e))
@@ -284,6 +307,7 @@ public sealed class WeaponsRuntime : IDisposable
             if (hit.Disposition == "refreshed")
             {
                 scheduler.Refresh(hit.Voice, e.TickMs);
+                if (_sink is MozaHapticSink moza) moza.RefreshContinuous(hit.Voice, e.TickMs);
                 continue;
             }
             var cmd = VoicePlan.Plan(hit);
@@ -450,7 +474,9 @@ public sealed class WeaponsRuntime : IDisposable
     {
         while (!token.IsCancellationRequested)
         {
-            _wake?.WaitOne(TimeSpan.FromSeconds(_fallbackPoll));
+            // 100 ms ceiling: the idle tick has to run often enough that a released held voice stops
+            // promptly, not on the next shot of some other weapon.
+            _wake?.WaitOne(TimeSpan.FromSeconds(System.Math.Min(_fallbackPoll, 0.1)));
             if (token.IsCancellationRequested) break;
             try { Step(); }
             catch (Exception) { /* keep the reactor alive */ }

@@ -62,6 +62,9 @@ public static class WeaponVoiceCatalog
     /// emitters alternate and the tap cannot see the switch. Operator wants a buzz, not a pulse, so the
     /// beam runs a 30 ms sine (~33 Hz) - high enough to read as vibration rather than a rocking pulse.
     /// </summary>
+    /// <summary>True when the family's emitters alternate, so the voice should alternate with them.</summary>
+    public static bool IsAlternating(string voice) => voice.Contains("beam", StringComparison.Ordinal);
+
     public static int ContinuousPeriod(string voice)
     {
         foreach (var family in Families.Keys)

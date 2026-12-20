@@ -15,6 +15,12 @@ namespace EdMoza.Weapons;
 /// </summary>
 public sealed class MozaHapticSink : IHapticSink
 {
+    // Two buzz variants for the beam's two emitters: the tap cannot say which emitter is live, so each
+    // refresh advances the variant and the operator feels two voices taking turns.
+    private static readonly int[] BeamPeriods = { 30, 50 };
+    private readonly Dictionary<string, int> _variant = new();
+    private readonly Dictionary<string, double> _lastGain = new();
+
     private readonly EffectEngine _engine;
     private readonly string _axis;
     private readonly Action<string>? _log;
@@ -36,8 +42,11 @@ public sealed class MozaHapticSink : IHapticSink
 
         if (c.Shape == "continuous")
         {
-            var spec = new EffectSpec(c.Voice, "sine", 0.0, 0, _axis, Continuous: true,
-                PeriodMs: WeaponVoiceCatalog.ContinuousPeriod(c.Voice));
+            var period = WeaponVoiceCatalog.ContinuousPeriod(c.Voice);
+            if (WeaponVoiceCatalog.IsAlternating(c.Voice))
+                period = BeamPeriods[NextVariant(c.Voice)];
+            _lastGain[c.Voice] = c.Gain;
+            var spec = new EffectSpec(c.Voice, "sine", 0.0, 0, _axis, Continuous: true, PeriodMs: period);
             var signal = _engine.UpdateContinuous(spec, c.Gain, "weapon", c.Voice, at);
             if (signal is null) { Refused++; _log?.Invoke($"refused continuous {c.Voice}"); return; }
             Played++;
@@ -54,6 +63,27 @@ public sealed class MozaHapticSink : IHapticSink
             return;
         }
         Played++;
+    }
+
+    /// <summary>
+    /// A held voice was refreshed. For the beam this advances to the other emitter's buzz, so the two
+    /// alternate instead of sounding identical for as long as the trigger is down.
+    /// </summary>
+    public void RefreshContinuous(string voice, long atMs)
+    {
+        if (!WeaponVoiceCatalog.IsAlternating(voice)) return;
+        if (!_lastGain.TryGetValue(voice, out var gain)) return;
+        var period = BeamPeriods[NextVariant(voice)];
+        var spec = new EffectSpec(voice, "sine", 0.0, 0, _axis, Continuous: true, PeriodMs: period);
+        _engine.UpdateContinuous(spec, gain, "weapon", voice, atMs / 1000.0);
+        Played++;
+    }
+
+    private int NextVariant(string voice)
+    {
+        var next = _variant.TryGetValue(voice, out var v) ? (v + 1) % BeamPeriods.Length : 0;
+        _variant[voice] = next;
+        return next;
     }
 
     public void Stop(string voice, long atMs, string reason)
