@@ -53,32 +53,10 @@
       "size": "huge",
       "voice": "weapon_cannon_huge",
       "kind": "post",
-      "magnitude": 0.9,
+      "magnitude": 0.55,
       "continuous": false,
       "timeout_ms": 0,
       "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 3 shots, shot layer + 1.0 s tail"
-    },
-    {
-      "event_id": 2451328951,
-      "family": "cannon",
-      "size": "huge",
-      "voice": "weapon_cannon_huge",
-      "kind": "post",
-      "magnitude": 0.9,
-      "continuous": false,
-      "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 3 shots, shot layer 2"
-    },
-    {
-      "event_id": 3975300138,
-      "family": "cannon",
-      "size": "huge",
-      "voice": "weapon_cannon_huge",
-      "kind": "post",
-      "magnitude": 0.9,
-      "continuous": false,
-      "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): shot layer 3"
     },
     {
       "event_id": 3554266277,
@@ -354,6 +332,16 @@
       "event_id": 3709041249,
       "reason": "duplicate shot layer - fires on the SAME tick and object as 3975300138, so it doubled the thump",
       "evidence": "operator tap log 2026-12-20: seq=9380/9381 tick=78903640 obj=1923872494528 ids 3975300138 + 3709041249"
+    },
+    {
+      "event_id": 2451328951,
+      "reason": "same shot, second voice - the cannon fires several ids on one press and each one played",
+      "evidence": "operator 2026-12-20: 'the cannon is still giving me 2 thumps and it is too strong'"
+    },
+    {
+      "event_id": 3975300138,
+      "reason": "same shot, second voice - the cannon fires several ids on one press and each one played",
+      "evidence": "operator 2026-12-20: 'the cannon is still giving me 2 thumps and it is too strong'"
     }
   ]
 }

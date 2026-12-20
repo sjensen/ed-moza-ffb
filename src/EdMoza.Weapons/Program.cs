@@ -419,10 +419,11 @@ many continuous voices refreshed, and which ids are still unmapped.
         var rel = e.ReleaseExpired(t + 5000);
         Check("beam auto-releases after timeout", rel.Any(h => h.Disposition == "released"));
 
-        // The plasma lesson: an impulse cue must not turn into a running voice just because the tap
-        // posts kind=2 (ExecuteActionOnEvent) on the same id.
+        // The cannon lesson: the tap posts kind=2 (start) on the SAME id 1250 ms after the shot, and
+        // an impulse cue must neither run as a voice nor fire again. One shot, one hit.
         var tail = e.Process(new TapEvent(9, t + 5200, 0, 6, 1, TapEvent.KindStart, 1, 0, 0, true));
-        Check("kind=2 on an impulse cue stays an impulse", tail[0].Disposition == "fired");
+        Check("kind=2 on an impulse cue is ignored, not fired",
+              tail[0].Disposition == "kind_ignored" && e.KindIgnored == 1);
 
         // The guard: a cue for a weapon this hull does not carry must never reach the base.
         var fitNoMc = new JournalFit

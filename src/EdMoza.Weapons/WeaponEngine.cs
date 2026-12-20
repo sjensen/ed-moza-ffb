@@ -39,6 +39,9 @@ public sealed class WeaponEngine
     public int Deduped { get; private set; }
     public int RateCapped { get; private set; }
     public int Unmapped { get; private set; }
+
+    /// <summary>Start/stop markers that arrived for a one-shot cue and were correctly not fired.</summary>
+    public int KindIgnored { get; private set; }
     public int IgnoredCount { get; private set; }
     public int Released { get; private set; }
 
@@ -66,6 +69,17 @@ public sealed class WeaponEngine
         {
             Unmapped++;
             hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, "", "", "", "post", 0, "unmapped"));
+            return hits;
+        }
+
+        // A one-shot cue answers to POST events only. The game also posts a kind=2 "start" marker
+        // later in the same shot's life - the cannon does it exactly 1250 ms after firing - and
+        // treating that marker as a fire is what made one cannon press feel like two thumps.
+        if (!cue.Continuous && e.Kind != TapEvent.KindPost)
+        {
+            KindIgnored++;
+            hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, cue.Voice,
+                cue.Family, cue.Size, cue.Kind, 0, "kind_ignored"));
             return hits;
         }
 
