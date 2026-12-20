@@ -566,6 +566,57 @@ public class WeaponsRuntimeTests
     }
 
     [Fact]
+    public void OperatorCapture_NoCannonSizePin_HugeAndSmallCannonsResolveToDistinctVoices()
+    {
+        // t_b3994a2e: commit 632d32b manually pinned cue 2451328951's size to "small" because the
+        // binder resolved only ~10% of shots, so the two Anaconda cannons sounded the same. With
+        // W17 mount-keyed binding the pin is gone from the shipped map (2451328951 is size "huge",
+        // voice weapon_cannon_huge, NO mount field - the binder must do the work). This replay
+        // asserts the two cannon MOUNTS resolve to DIFFERENT voices purely from binding:
+        //   * 2451328951 (the small mount's id, 14 shots in the operator capture) must bind SMALL;
+        //   * 3707292169 (the huge mount's id) must bind HUGE;
+        //   * nothing may fall back to the cue's captured size (SizeUnmapped == 0).
+        // It FAILS if binding resolution regresses: without the binder both ids keep their cue
+        // voice (weapon_cannon_huge), the small count drops to 0 and the split collapses to 30/0 -
+        // the exact failure mode the pin papered over. This is the "both mounts sound" assertion,
+        // now direction-checked so a swapped binding (small id -> huge slot) cannot sneak through.
+        var capture = Path.Combine(TestRepo.RepoRoot(), "fixtures", "tap", "anaconda-operator-20261220a.tapcap");
+        if (!File.Exists(capture))
+            throw new FileNotFoundException(
+                $"operator capture not found at '{capture}' - it ships with the W14 fixture set.");
+
+        var sandbox = TestRepo.Sandbox("t_b3994a2e-pin-removed",
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaOperatorLoadout);
+        var tap = Path.Combine(sandbox, "capture.log");
+        File.Copy(capture, tap);
+
+        var options = new WeaponsRuntimeOptions
+        {
+            Enabled = true,
+            TapLogPath = tap,
+            JournalDir = Path.Combine(sandbox, "journal"),
+            CueMapPath = TestRepo.CueMapPath(),   // the SHIPPED map - pin removed
+            StartAtTail = false,
+            ManualStep = true,
+        };
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Start(options, engine, sink, log);
+
+        runtime.Step(); // one drain over the whole capture
+
+        // The two cannon mounts resolve to DIFFERENT voices, with the exact deterministic split
+        // (measured by replaying the fixture with the shipped map and an EDMOZA_DEBUG_BIND trace:
+        // 14 BIND id=2451328951 -> small, 16 BIND id=3707292169 -> huge).
+        Assert.Equal(16, Plays(sink, "weapon_cannon_huge"));
+        Assert.Equal(14, Plays(sink, "weapon_cannon_small"));
+        Assert.NotEqual(Plays(sink, "weapon_cannon_huge"), Plays(sink, "weapon_cannon_small"));
+        Assert.Equal(0, runtime.SizeUnmapped);   // both mounts bind - nothing falls back to cue size
+    }
+
+    [Fact]
     public void MountedCannonId_ManyObjects_ShareOneHardpoint_NoExhaustion()
     {
         // W17 (t_87c4ee5c) common case: ONE physical mount posts on several GameObjects. The binder
