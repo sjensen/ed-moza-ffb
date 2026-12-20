@@ -42,6 +42,16 @@ public sealed class WeaponEngine
 
     /// <summary>Start/stop markers that arrived for a one-shot cue and were correctly not fired.</summary>
     public int KindIgnored { get; private set; }
+
+    /// <summary>Held voices stopped by the inferred release marker rather than by a timeout.</summary>
+    public int StopInferred { get; private set; }
+
+    // The beam posts kind=2 and kind=1 on the SAME tick while the trigger is held, but the moment the
+    // trigger is released it posts a kind=2 on its own - no kind=3 stop ever appears. So a lone kind=2
+    // is the release signature: remember it, and if no kind=1 lands on that same tick within the grace
+    // window, let the voice go. This is what stops the beam with the trigger instead of a timeout.
+    private readonly Dictionary<(uint id, ulong obj), long> _pendingStop = new();
+    private const int StopGraceMs = 150;
     public int IgnoredCount { get; private set; }
     public int Released { get; private set; }
 
@@ -97,6 +107,14 @@ public sealed class WeaponEngine
             return hits;
         }
 
+        // Only a start marker on an ALREADY running voice can be a release: the first press has no voice
+        // to stop, so arming there would cut the beam 150 ms after it began.
+        if (cue.Continuous && e.Kind == TapEvent.KindStart && _active.ContainsKey(key))
+            _pendingStop[key] = e.TickMs;
+        else if (cue.Continuous && e.Kind == TapEvent.KindPost &&
+                 _pendingStop.TryGetValue(key, out var pendingTick) && pendingTick == e.TickMs)
+            _pendingStop.Remove(key);   // the post arrived: this was a refresh, not a release
+
         if (_lastFire.TryGetValue(key, out var last) && e.TickMs - last < _opt.DedupeMs)
         {
             Deduped++;
@@ -151,8 +169,22 @@ public sealed class WeaponEngine
     /// <summary>Release continuous voices that stopped being refreshed.</summary>
     public IReadOnlyList<WeaponHit> ReleaseExpired(long nowMs)
     {
-        if (_active.Count == 0) return Array.Empty<WeaponHit>();
         var hits = new List<WeaponHit>();
+
+        // Inferred release: a lone kind=2 with no kind=1 on the same tick is what the game posts when the
+        // trigger comes up (the beam never sends kind=3). The grace only has to outlast same-tick pairing.
+        foreach (var kv in _pendingStop.ToList())
+        {
+            if (nowMs - kv.Value < StopGraceMs) continue;
+            _pendingStop.Remove(kv.Key);
+            if (!_active.Remove(kv.Key, out var stopping)) continue;
+            var stoppingCue = _byId[kv.Key.Item1];
+            StopInferred++;
+            Released++;
+            hits.Add(new WeaponHit(kv.Value + StopGraceMs, kv.Key.Item1, kv.Key.Item2, stopping.voice,
+                stoppingCue.Family, stoppingCue.Size, "stop", 0, "released"));
+        }
+
         foreach (var kv in _active.ToList())
         {
             var cue = _byId[kv.Key.Item1];
@@ -164,6 +196,7 @@ public sealed class WeaponEngine
             hits.Add(new WeaponHit(nowMs, kv.Key.Item1, kv.Key.Item2, kv.Value.voice,
                 cue.Family, cue.Size, "stop", 0, "released"));
         }
+
         return hits;
     }
 

@@ -36,7 +36,8 @@ public sealed class MozaHapticSink : IHapticSink
 
         if (c.Shape == "continuous")
         {
-            var spec = new EffectSpec(c.Voice, "sine", 0.0, 0, _axis, Continuous: true, PeriodMs: 50);
+            var spec = new EffectSpec(c.Voice, "sine", 0.0, 0, _axis, Continuous: true,
+                PeriodMs: WeaponVoiceCatalog.ContinuousPeriod(c.Voice));
             var signal = _engine.UpdateContinuous(spec, c.Gain, "weapon", c.Voice, at);
             if (signal is null) { Refused++; _log?.Invoke($"refused continuous {c.Voice}"); return; }
             Played++;
@@ -57,7 +58,8 @@ public sealed class MozaHapticSink : IHapticSink
 
     public void Stop(string voice, long atMs, string reason)
     {
-        var spec = new EffectSpec(voice, "sine", 0.0, 0, _axis, Continuous: true, PeriodMs: 50);
+        var spec = new EffectSpec(voice, "sine", 0.0, 0, _axis, Continuous: true,
+            PeriodMs: WeaponVoiceCatalog.ContinuousPeriod(voice));
         _engine.UpdateContinuous(spec, 0.0, "weapon", voice, atMs / 1000.0);
         Released++;
     }

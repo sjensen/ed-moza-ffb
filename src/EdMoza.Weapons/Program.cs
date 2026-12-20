@@ -410,14 +410,19 @@ many continuous voices refreshed, and which ids are still unmapped.
         var s = e.Process(new TapEvent(5, t + 100, 0, 5, 2, TapEvent.KindStart, 1, 0, 0, true));
         Check("beam start fires", s[0].Disposition == "fired");
 
-        // A held beam re-posts every ~500 ms: it must refresh, not re-strike.
+        // A held beam re-posts kind=2 AND kind=1 on the same tick every ~500 ms (measured): the pair is a
+        // refresh, and the start marker must not be mistaken for a release.
         var r1 = e.Process(new TapEvent(7, t + 600, 0, 5, 2, TapEvent.KindStart, 1, 0, 0, true));
-        Check("beam refresh does not re-fire", r1[0].Disposition == "refreshed");
-        var r2 = e.Process(new TapEvent(8, t + 1100, 0, 5, 2, TapEvent.KindStart, 1, 0, 0, true));
-        Check("beam keeps refreshing while held", r2[0].Disposition == "refreshed");
+        var r1b = e.Process(new TapEvent(8, t + 600, 0, 5, 2, TapEvent.KindPost, 1, 0, 0, true));
+        Check("beam refresh does not re-fire", r1.Last().Disposition == "refreshed");
+        Check("paired post cancels the inferred release", r1b.All(h => h.Disposition != "released"));
 
-        var rel = e.ReleaseExpired(t + 5000);
-        Check("beam auto-releases after timeout", rel.Any(h => h.Disposition == "released"));
+        // Released trigger: the game posts a kind=2 alone, never a kind=3. That lone marker is the stop.
+        var lone = e.Process(new TapEvent(9, t + 1100, 0, 5, 2, TapEvent.KindStart, 1, 0, 0, true));
+        Check("lone kind=2 does not re-strike", lone.Last().Disposition == "refreshed");
+        var rel = e.ReleaseExpired(t + 1300);
+        Check("lone kind=2 releases the beam with the trigger",
+              rel.Any(h => h.Disposition == "released") && e.StopInferred >= 1);
 
         // The cannon lesson: the tap posts kind=2 (start) on the SAME id 1250 ms after the shot, and
         // an impulse cue must neither run as a voice nor fire again. One shot, one hit.
