@@ -424,6 +424,11 @@ many continuous voices refreshed, and which ids are still unmapped.
         Check("lone kind=2 releases the beam with the trigger",
               rel.Any(h => h.Disposition == "released") && e.StopInferred >= 1);
 
+        // The release must survive the planner: it used to be dropped here, which is why a released
+        // beam kept buzzing. A release is a command with zero gain and the stop shape.
+        var stopPlan = VoicePlan.Plan(new WeaponHit(0, 5, 6, "weapon_beam_large", "beam", "large", "stop", 0, "released"));
+        Check("release plans a stop command", stopPlan is { Shape: "stop", Gain: 0.0 });
+
         // The cannon lesson: the tap posts kind=2 (start) on the SAME id 1250 ms after the shot, and
         // an impulse cue must neither run as a voice nor fire again. One shot, one hit.
         var tail = e.Process(new TapEvent(9, t + 5200, 0, 6, 1, TapEvent.KindStart, 1, 0, 0, true));

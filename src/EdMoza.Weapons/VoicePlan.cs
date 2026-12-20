@@ -40,6 +40,12 @@ public static class VoicePlan
 
     public static HapticCommand? Plan(WeaponHit hit)
     {
+        // A release is the whole point of a held voice: dropping it here is what left the beam running
+        // after the trigger came up. It plans as a zero-gain continuous command, i.e. the engine's stop.
+        if (hit.Disposition == "released")
+            return new HapticCommand(hit.AtMs, hit.Voice, 0.0, 0, 0, "stop", 0,
+                "release the held voice (engine stop contract: gain 0 through the same effect)");
+
         if (hit.Disposition != "fired") return null;
         if (!Recipes.TryGetValue(hit.Family, out var r))
             return new HapticCommand(hit.AtMs, hit.Voice, hit.Magnitude, 15, 120, "impulse", 0,

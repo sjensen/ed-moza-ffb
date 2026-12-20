@@ -40,6 +40,12 @@ public sealed class MozaHapticSink : IHapticSink
     {
         var at = c.AtMs / 1000.0;   // the engine's clock is seconds; captures are milliseconds
 
+        if (c.Shape == "stop")
+        {
+            Stop(c.Voice, c.AtMs, c.Note);
+            return;
+        }
+
         if (c.Shape == "continuous")
         {
             var period = WeaponVoiceCatalog.ContinuousPeriod(c.Voice);
@@ -84,6 +90,21 @@ public sealed class MozaHapticSink : IHapticSink
         var next = _variant.TryGetValue(voice, out var v) ? (v + 1) % BeamPeriods.Length : 0;
         _variant[voice] = next;
         return next;
+    }
+
+    /// <summary>
+    /// Push zero force through every weapon voice we know about. A bridge killed while a held voice was
+    /// engaged leaves the block holding force in the base, and that survives a restart - this is the
+    /// sweep that guarantees the stick starts silent.
+    /// </summary>
+    public void SilenceAll(IEnumerable<string> voices, long atMs)
+    {
+        foreach (var voice in voices.Distinct(StringComparer.Ordinal))
+        {
+            var spec = new EffectSpec(voice, "sine", 0.0, 0, _axis, Continuous: true,
+                PeriodMs: WeaponVoiceCatalog.ContinuousPeriod(voice));
+            _engine.UpdateContinuous(spec, 0.0, "weapon", voice, atMs / 1000.0);
+        }
     }
 
     public void Stop(string voice, long atMs, string reason)

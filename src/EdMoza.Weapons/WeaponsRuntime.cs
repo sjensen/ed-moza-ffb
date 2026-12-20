@@ -165,6 +165,13 @@ public sealed class WeaponsRuntime : IDisposable
 
         // 3. Fit from the newest journal Loadout. A missing journal dir logs once and the
         //    guard trusts the map until a journal appears.
+        // Start silent: a previous process killed mid-hold can leave a block engaged in the base.
+        if (_sink is MozaHapticSink sweeper)
+        {
+            try { sweeper.SilenceAll(_installedVoiceIds, 0); }
+            catch (Exception e) { _log?.Invoke($"weapons: startup silence sweep failed ({e.Message})"); }
+        }
+
         _fit = LoadFit(logMissing: true);
         if (_fit is not null)
             _log?.Invoke($"weapons: fit {_fit.Ship} \"{_fit.ShipName}\" {_fit.ShipIdent} - {_fit.Weapons.Count} hardpoints");
