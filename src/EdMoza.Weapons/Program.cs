@@ -546,6 +546,19 @@ many continuous voices refreshed, and which ids are still unmapped.
         Check("rail charge stages climb at the same band", stage1 < stage2 && stage2 < stage3);
         Check("rail charge stage 3 reaches the full band level", Math.Abs(stage3 - 0.5) < 0.001);
 
+        // Recoil direction: a forward-firing gun must push BACK (dir_y 18000), not forward (0).
+        static int FirstDirY(string id) => WeaponVoiceCatalog.BuildBanded(id)
+            .First().Value.Tracks[0].Seq[0].DirY;
+        Check("cannon pushes BACK", FirstDirY("weapon_cannon_huge") == 18000);
+        Check("cannon feed clunk pushes BACK", FirstDirY("weapon_cannon_huge_feed") == 18000);
+        Check("frag pushes BACK", FirstDirY("weapon_frag_large") == 18000);
+        Check("plasma pushes BACK", FirstDirY("weapon_plasma_large") == 18000);
+        Check("rail pushes BACK", FirstDirY("weapon_rail_fire") == 18000);
+        Check("beam stays neutral (no recoil)", FirstDirY("weapon_beam_large") == 0);
+        // Frag is a thump, not a buzz (operator, live test).
+        Check("frag is a constant thump", WeaponVoiceCatalog.BuildBanded("weapon_frag_large")
+            .First().Value.Tracks[0].Seq[0].Type == "constant");
+
         foreach (var f in failures) Console.WriteLine($"FAIL {f}");
         Console.WriteLine(failures.Count == 0 ? "selftest OK" : $"{failures.Count} failure(s)");
         return failures.Count == 0 ? 0 : 1;

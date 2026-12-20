@@ -26,7 +26,7 @@ public static class WeaponVoiceCatalog
             ["multicannon"]    = ("sine",     0.70, 90,  25),
             ["cannon"]         = ("constant", 0.90, 220, 200),
             ["cannon_feed"]    = ("sine",     0.35, 120, 40),
-            ["frag"]           = ("sine",     0.70, 180, 18),
+            ["frag"]           = ("constant", 0.70, 200, 200),   // thump, not a buzz (operator, live test)
             ["plasma"]         = ("constant", 0.80, 350, 200),
             ["rail"]           = ("constant", 0.85, 260, 200),
             ["rail_charge"]    = ("ramp",     0.50, 950, 200),
@@ -111,6 +111,19 @@ public static class WeaponVoiceCatalog
     /// <summary>The engine voice id for a cue voice at a given band, e.g. weapon_pulse_large_g3.</summary>
     public static string BandedId(string voiceId, int band) => $"{voiceId}_g{Math.Clamp(band, 1, BandCount)}";
 
+    /// <summary>
+    /// Which way the kick pushes the stick, in the engine's direction-corner encoding:
+    /// 0 = FORWARD, 18000 = BACK (see the corner semantics in Models/Voice.cs and
+    /// ThrustVector.DirY_Backward). A gun that fires forward recoils backward, so every
+    /// recoiling family pushes BACK; beams and pulse/burst lasers have no recoil and stay neutral.
+    /// Defaulting to 0 pushed every shot forward, which the operator felt immediately on the cannon.
+    /// </summary>
+    public static int RecoilDirY(string family) => family switch
+    {
+        "cannon" or "cannon_feed" or "multicannon" or "frag" or "plasma" or "rail" or "missile" => 18000,
+        _ => 0,
+    };
+
     /// <summary>Build the Voice for one id; null when the family has no recipe.</summary>
     public static Voice? Build(string voiceId)
     {
@@ -122,14 +135,15 @@ public static class WeaponVoiceCatalog
         // A staged charge climbs: stage 1 half, stage 3 full, so the ramp is felt building.
         var stageScale = stage is { } s ? 0.5 + 0.25 * (s - 1) : 1.0;
         var mag = Math.Round(Math.Clamp(f.Mag * SizeScale(size) * stageScale, 0.0, 1.0), 2);
+        var dirY = RecoilDirY(family);
         var steps = new List<VoiceStep>
         {
-            new(f.Type, mag, f.DurMs, f.PeriodMs, "y"),
+            new(f.Type, mag, f.DurMs, f.PeriodMs, "y", DirY: dirY),
         };
 
         // The plasma's measured tail: the bolt lingers ~2.2 s and must not cut the next shot.
         if (family == "plasma")
-            steps.Add(new VoiceStep("sine", Math.Round(mag * 0.3, 2), 2200, 400, "y"));
+            steps.Add(new VoiceStep("sine", Math.Round(mag * 0.3, 2), 2200, 400, "y", DirY: dirY));
 
         var track = new VoiceTrack(steps);
         return new Voice(voiceId, VoiceLibrary.BlockAuto, new[] { track });
@@ -150,9 +164,10 @@ public static class WeaponVoiceCatalog
         for (var band = 1; band <= BandCount; band++)
         {
             var mag = Math.Round(Math.Clamp(BandLevels[band - 1] * stageScale, 0.0, 1.0), 2);
-            var steps = new List<VoiceStep> { new(f.Type, mag, f.DurMs, f.PeriodMs, "y") };
+            var dirY = RecoilDirY(family);
+            var steps = new List<VoiceStep> { new(f.Type, mag, f.DurMs, f.PeriodMs, "y", DirY: dirY) };
             if (family == "plasma")
-                steps.Add(new VoiceStep("sine", Math.Round(mag * 0.3, 2), 2200, 400, "y"));
+                steps.Add(new VoiceStep("sine", Math.Round(mag * 0.3, 2), 2200, 400, "y", DirY: dirY));
             yield return new(BandedId(voiceId, band),
                 new Voice(BandedId(voiceId, band), VoiceLibrary.BlockAuto, new[] { new VoiceTrack(steps) }));
         }
