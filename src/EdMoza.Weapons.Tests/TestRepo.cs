@@ -72,10 +72,6 @@ internal static class TestRepo
         """"{"timestamp":"2026-12-19T13:00:00Z","event":"Loadout","Ship":"krait_mkii","ShipName":"NEMESIS","ShipIdent":"BBB-222","Modules":[{"Slot":"MediumHardpoint1","Item":"hpt_plasmaaccelerator_fixed_medium"}]}"""";
 
     /// <summary>
-    /// W14 (t_435679a9): a cannon cue map with a two-event shot LAYER PAIR - two ids, same family,
-    /// same object, same tick - plus a single extra cannon id for mount-binding tests.
-    /// </summary>
-    /// <summary>
     /// W17 (t_87c4ee5c): the same cannon id posted on several GameObjects. With a mount identity the
     /// binder treats the whole id as ONE hardpoint - one huge slot, everyone reuses it - instead of
     /// letting each object consume a fresh slot and exhaust the fit.
@@ -106,6 +102,10 @@ internal static class TestRepo
 }
 """;
 
+    /// <summary>
+    /// W14 (t_435679a9): a cannon cue map with a two-event shot LAYER PAIR - two ids, same family,
+    /// same object, same tick - plus a single extra cannon id for mount-binding tests.
+    /// </summary>
     public const string CannonPairCueMap = """
 {
   "game_version": "test-w14",

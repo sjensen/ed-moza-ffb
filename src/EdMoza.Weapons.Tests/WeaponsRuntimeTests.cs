@@ -565,6 +565,152 @@ public class WeaponsRuntimeTests
             "impulses must be released by the scheduler, not left holding force");
     }
 
+    [Fact]
+    public void MountedCannonId_ManyObjects_ShareOneHardpoint_NoExhaustion()
+    {
+        // W17 (t_87c4ee5c) common case: ONE physical mount posts on several GameObjects. The binder
+        // must resolve all of them to the mount's real size instead of letting each object consume a
+        // slot and exhaust the fit (which is what produced the 346 "no hardpoint" shots on the live tap).
+        var sandbox = TestRepo.Sandbox("w17-mounted-many",
+            cueMap: TestRepo.MountedCannonCueMap,     // id 3707292169 carries mount "cannon-huge"
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaCannonLoadout,  // HugeHardpoint1 + SmallHardpoint2
+            tapName: "tap.log",
+            tapLines: new[]
+            {
+                TestRepo.TapLine(1, 1000, 3707292169, 11),
+                TestRepo.TapLine(2, 1100, 3707292169, 22),
+                TestRepo.TapLine(3, 1200, 3707292169, 33),
+                TestRepo.TapLine(4, 1300, 3707292169, 44),
+            });
+
+        var options = Options(sandbox);
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Start(options, engine, sink, log);
+
+        runtime.Step();
+
+        // All four GameObjects are the SAME hardpoint -> all resolve to the mount's huge size.
+        Assert.Equal(4, Plays(sink, "weapon_cannon_huge"));
+        Assert.Equal(0, Plays(sink, "weapon_cannon_small"));
+        Assert.Equal(0, runtime.SizeUnmapped);                // nothing exhausted
+        Assert.Equal(4, runtime.CommandCount);                // each shot stays its own command
+    }
+
+    [Fact]
+    public void MountedCannons_TwoMounts_SmallStillBindsSmall_WhenFiredFirst()
+    {
+        // W17 deterministic pairing: even when the small mount fires before the huge one, the cue's
+        // size evidence routes the small-cannon id to the small slot and the huge-cannon id to the
+        // huge slot - binding does not depend on tap arrival order.
+        var sandbox = TestRepo.Sandbox("w17-mounted-order",
+            cueMap: TestRepo.MountedCannonCueMap,
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaCannonLoadout,
+            tapName: "tap.log",
+            tapLines: new[]
+            {
+                TestRepo.TapLine(1, 1000, 2451328951, 5),     // small mount fires FIRST
+                TestRepo.TapLine(2, 1100, 3707292169, 5),     // then the huge mount
+            });
+
+        var options = Options(sandbox);
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Start(options, engine, sink, log);
+
+        runtime.Step();
+
+        Assert.Equal(1, Plays(sink, "weapon_cannon_huge"));
+        Assert.Equal(1, Plays(sink, "weapon_cannon_small"));
+        Assert.Equal(0, runtime.SizeUnmapped);
+        // The two still land on different bands - size comes from the fit, not cue fallback.
+        var huge = sink.Entries.Single(e => e.Voice == "weapon_cannon_huge");
+        var small = sink.Entries.Single(e => e.Voice == "weapon_cannon_small");
+        Assert.InRange(small.Gain, 0.0, huge.Gain - 0.05);
+    }
+
+    [Fact]
+    public void NoFit_And_NotPaired_And_Exhausted_CountedSeparately()
+    {
+        // W17 (t_87c4ee5c): when binding cannot resolve, each step is counted on its own counter -
+        // never collapsed into one. NoFit = no fit at all; NotPaired = fit present but no hardpoint of
+        // the family; Exhausted = fit has the family but every slot is gone.
+        var hit = (ulong obj, int seq) => new WeaponHit(
+            seq, 403, obj, "weapon_cannon_huge", "cannon", "huge", "post", 0.9, "fired");
+        var map = new CueMap { Cues = { new Cue { EventId = 403, Family = "cannon",
+            Size = "huge", Voice = "weapon_cannon_huge" } } };
+
+        // (i) No fit at all -> no-fit bucket, falls back to cue size.
+        var noFit = new MountBinder(null, log: null, map);
+        noFit.Resolve(hit(1, 1));
+        Assert.Equal(1, noFit.NoFitUnmapped);
+        Assert.Equal(0, noFit.NotPairedUnmapped);
+        Assert.Equal(0, noFit.ExhaustedUnmapped);
+        Assert.Equal(1, noFit.SizeUnmapped);
+
+        // (ii) Fit present but the fit's single family is not cannon -> the object cannot be paired.
+        var fitting = new JournalFit { Ship = "anaconda", ShipName = "DAUNTLESS", Weapons = new[]
+        {
+            new JournalFit.Weapon("MediumHardpoint1", "hpt_pulselaser_fixed_medium", "pulse", "medium"),
+        } };
+        var notPaired = new MountBinder(fitting, log: null, map);
+        notPaired.Resolve(hit(1, 1));
+        Assert.Equal(0, notPaired.NoFitUnmapped);
+        Assert.Equal(1, notPaired.NotPairedUnmapped);
+        Assert.Equal(0, notPaired.ExhaustedUnmapped);
+        Assert.Equal(1, notPaired.SizeUnmapped);
+
+        // (iii) Fit has ONE cannon slot; two objects fire cannon -> the first binds, the second exhausts.
+        var cannonFit = new JournalFit { Ship = "anaconda", ShipName = "DAUNTLESS", Weapons = new[]
+        {
+            new JournalFit.Weapon("HugeHardpoint1", "hpt_cannon_gimbal_huge", "cannon", "huge"),
+        } };
+        var binder = new MountBinder(cannonFit, log: null, map);
+        binder.Resolve(hit(11, 1));
+        binder.Resolve(hit(22, 2));   // second cannon object -> exhausted
+        Assert.Equal(0, binder.NoFitUnmapped);
+        Assert.Equal(0, binder.NotPairedUnmapped);
+        Assert.Equal(1, binder.ExhaustedUnmapped);
+        Assert.Equal(1, binder.SizeUnmapped);
+    }
+
+    [Fact]
+    public void UnmountedCannon_PreservesLegacyObjectBinding_AndFallback()
+    {
+        // W17: cues WITHOUT a mount identity keep the legacy per-object first-fire binding, and the
+        // fallback (cue size + counted as unmapped) still works for genuinely unresolvable objects.
+        // This is the same setup as UnboundObject_ but through the mounted-map ctor to prove the
+        // unmounted path survives the W17 rework unchanged (3 slots wanted, 2 fitted -> 1 unmapped).
+        var sandbox = TestRepo.Sandbox("w17-plain-fallback",
+            cueMap: TestRepo.PlainCannonCueMap,       // id 403 has NO mount field
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaCannonLoadout,  // two cannon slots
+            tapName: "tap.log",
+            tapLines: new[]
+            {
+                TestRepo.TapLine(1, 1000, 403, 11),   // binds huge
+                TestRepo.TapLine(2, 1100, 403, 22),   // binds small
+                TestRepo.TapLine(3, 1200, 403, 33),   // no slot left -> unmapped fallback
+            });
+
+        var options = Options(sandbox);
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Start(options, engine, sink, log);
+
+        runtime.Step();
+
+        Assert.Equal(2, Plays(sink, "weapon_cannon_huge")); // obj11 (bound) + obj33 (cue-size fallback)
+        Assert.Equal(1, Plays(sink, "weapon_cannon_small")); // obj22 (bound)
+        Assert.Equal(1, runtime.SizeUnmapped);
+        Assert.Contains(log, l => l.Contains("no free 'cannon' hardpoint", StringComparison.Ordinal));
+    }
+
     private static void WaitFor(Func<bool> condition, TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;
@@ -587,5 +733,19 @@ public class WeaponsRuntimeTests
         Assert.Equal(270, VoicePlan.ReleaseDelayMs("rail"));
         Assert.Equal(0, VoicePlan.ChargeStageOffsetMs("weapon_multicannon_large"));
         Assert.Equal(0, VoicePlan.ReleaseDelayMs("multicannon"));
+    }
+
+    [Fact]
+    public void RailLadder_PlansThreeStagesThenPunch_EvenWhenEveryEventSharesOneTick()
+    {
+        // Live shape: charge_1/2/3 and the discharge all arrive on nearly the same tick. The planner must
+        // still lay them out as a ladder, or the whole sequence collapses onto the discharge.
+        WeaponHit Hit(string voice, uint id) =>
+            new(1000, id, 1, voice, "rail", "medium", "post", 0.3, "fired");
+
+        Assert.Equal(1000, VoicePlan.Plan(Hit("weapon_rail_charge_1", 1719607939))!.Value.AtMs);
+        Assert.Equal(1090, VoicePlan.Plan(Hit("weapon_rail_charge_2", 2816368454))!.Value.AtMs);
+        Assert.Equal(1180, VoicePlan.Plan(Hit("weapon_rail_charge_3", 2812560341))!.Value.AtMs);
+        Assert.Equal(1270, VoicePlan.Plan(Hit("weapon_rail_fire", 2195309462))!.Value.AtMs);
     }
 }
