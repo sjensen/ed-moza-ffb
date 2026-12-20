@@ -38,7 +38,7 @@ public static class VoicePlan
             "gentle high-frequency buzz modulated at the ~2 Hz emitter cycle; release on 600 ms silence"),
         ["pulse"] = new(12, 60, "impulse", 0, "single sharp strike, 281 ms repeat while held"),
         ["burst"] = new(12, 70, "impulse", 0, "three-round train, 78/78/450 ms groups"),
-        ["multicannon"] = new(25, 90, "impulse", 0, "mechanical rounds; cadence 156 ms medium / 250 ms huge"),
+        ["multicannon"] = new(4, 45, "impulse", 0, "mechanical rounds; cadence 156 ms medium / 250 ms huge; 4 ms attack = crack, not push"),
         ["cannon"] = new(15, 220, "impulse", 0, "heavy single bang with a 1 s tail"),
         ["cannon_feed"] = new(10, 120, "impulse", 0, "magazine feed clunk, arrives 3.85 s after the shot"),
         ["frag"] = new(18, 180, "impulse", 0, "one event per shot, 3.25 s reload"),
@@ -88,7 +88,7 @@ public static class VoicePlan
     };
 
     /// <summary>Length of one synthesized rail charge stage.</summary>
-    public const int ChargeStageMs = 90;
+    public const int ChargeStageMs = 75;
 
     /// <summary>
     /// Stage n of a rail charge lands (n-1)*ChargeStageMs after the event, so the three buzzes are

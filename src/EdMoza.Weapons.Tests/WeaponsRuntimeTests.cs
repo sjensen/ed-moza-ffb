@@ -728,9 +728,9 @@ public class WeaponsRuntimeTests
         // Operator: "3 buzzes with increasing intensity then the punch for the discharge". The tap posts
         // all rail ids within ~100 ms at the moment the slug leaves, so the ladder is synthesized.
         Assert.Equal(0, VoicePlan.ChargeStageOffsetMs("weapon_rail_charge_1"));
-        Assert.Equal(90, VoicePlan.ChargeStageOffsetMs("weapon_rail_charge_2"));
-        Assert.Equal(180, VoicePlan.ChargeStageOffsetMs("weapon_rail_charge_3"));
-        Assert.Equal(270, VoicePlan.ReleaseDelayMs("rail"));
+        Assert.Equal(75, VoicePlan.ChargeStageOffsetMs("weapon_rail_charge_2"));
+        Assert.Equal(150, VoicePlan.ChargeStageOffsetMs("weapon_rail_charge_3"));
+        Assert.Equal(225, VoicePlan.ReleaseDelayMs("rail"));
         Assert.Equal(0, VoicePlan.ChargeStageOffsetMs("weapon_multicannon_large"));
         Assert.Equal(0, VoicePlan.ReleaseDelayMs("multicannon"));
     }
@@ -744,8 +744,8 @@ public class WeaponsRuntimeTests
             new(1000, id, 1, voice, "rail", "medium", "post", 0.3, "fired");
 
         Assert.Equal(1000, VoicePlan.Plan(Hit("weapon_rail_charge_1", 1719607939))!.Value.AtMs);
-        Assert.Equal(1090, VoicePlan.Plan(Hit("weapon_rail_charge_2", 2816368454))!.Value.AtMs);
-        Assert.Equal(1180, VoicePlan.Plan(Hit("weapon_rail_charge_3", 2812560341))!.Value.AtMs);
-        Assert.Equal(1270, VoicePlan.Plan(Hit("weapon_rail_fire", 2195309462))!.Value.AtMs);
+        Assert.Equal(1075, VoicePlan.Plan(Hit("weapon_rail_charge_2", 2816368454))!.Value.AtMs);
+        Assert.Equal(1150, VoicePlan.Plan(Hit("weapon_rail_charge_3", 2812560341))!.Value.AtMs);
+        Assert.Equal(1225, VoicePlan.Plan(Hit("weapon_rail_fire", 2195309462))!.Value.AtMs);
     }
 }
