@@ -140,8 +140,11 @@ public sealed class WeaponEngine
         if (cue.Continuous)
             _active[key] = (e.TickMs, cue.Voice);
 
+        // Size scales the force: the mount that fired decides how hard the stick is hit, so the
+        // huge cannon and the small cannon on the same event id no longer feel identical.
+        var gain = Math.Round(Math.Clamp(cue.Magnitude * WeaponVoiceCatalog.SizeScale(cue.Size), 0.0, 1.0), 2);
         hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, cue.Voice,
-            cue.Family, cue.Size, cue.Kind, cue.Magnitude, "fired"));
+            cue.Family, cue.Size, cue.Kind, gain, "fired"));
         return hits;
     }
 

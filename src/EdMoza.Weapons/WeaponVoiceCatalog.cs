@@ -34,7 +34,12 @@ public static class WeaponVoiceCatalog
             ["beam"]           = ("sine",     0.35, 500, 50),
         };
 
-    private static double SizeScale(string size) => size switch
+    /// <summary>
+    /// A mount size is a physical fact, not a label: a huge cannon hits the hull harder than a small
+    /// one. The engine multiplies the cue's measured level by this before choosing a band, so a
+    /// small hardpoint genuinely lands in a lower band than a huge one on the same event id.
+    /// </summary>
+    public static double SizeScale(string size) => size switch
     {
         "small" => 0.55,
         "medium" => 0.70,
