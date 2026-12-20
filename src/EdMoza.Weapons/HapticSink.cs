@@ -36,6 +36,11 @@ public sealed class HapticScheduler
 {
     private readonly IHapticSink _sink;
     private readonly Dictionary<string, long> _running = new(StringComparer.Ordinal);
+
+    // Impulse voices get the same treatment the lasers already had: the scheduler, not the sink,
+    // decides when they are over. An impulse used to have no expiry at all, so a short fast voice
+    // (multicannon) could be left holding force on the stick after the trigger was released.
+    private readonly List<(string Voice, long Expiry)> _impulses = new();
     private readonly int _silenceMs;
 
     public int Started { get; private set; }
@@ -66,7 +71,10 @@ public sealed class HapticScheduler
         }
 
         Started++;
-        _sink.Play(cmd);   // impulses overlap by design; the sink owns voice allocation
+        // Overlap is by design (plasma tails), so the expiry is per shot and the stop waits for the
+        // LAST shot of that voice to finish rather than cutting the newest one short.
+        _impulses.Add((cmd.Voice, cmd.AtMs + Math.Max(cmd.SustainMs, MinImpulseMs)));
+        _sink.Play(cmd);
     }
 
     /// <summary>
@@ -83,9 +91,25 @@ public sealed class HapticScheduler
         }
     }
 
-    /// <summary>Release continuous voices whose refresh stopped arriving.</summary>
+    /// <summary>Release continuous voices whose refresh stopped arriving, and impulses past their end.</summary>
     public void Tick(long nowMs)
     {
+        if (_impulses.Count > 0)
+        {
+            _impulses.RemoveAll(e => e.Expiry + _silenceMs < nowMs);   // long forgotten
+            var done = _impulses
+                .GroupBy(e => e.Voice, StringComparer.Ordinal)
+                .Where(g => g.Max(e => e.Expiry) <= nowMs && !_running.ContainsKey(g.Key))
+                .Select(g => g.Key)
+                .ToList();
+            foreach (var voice in done)
+            {
+                _impulses.RemoveAll(e => e.Voice == voice);
+                Stopped++;
+                _sink.Stop(voice, nowMs, "expired");
+            }
+        }
+
         foreach (var kv in _running.ToList())
         {
             if (nowMs - kv.Value <= _silenceMs) continue;
@@ -106,4 +130,7 @@ public sealed class HapticScheduler
     }
 
     public bool IsRunning(string voice) => _running.ContainsKey(voice);
+
+    /// <summary>Shortest lifetime an impulse is allowed before the scheduler releases it.</summary>
+    private const int MinImpulseMs = 40;
 }

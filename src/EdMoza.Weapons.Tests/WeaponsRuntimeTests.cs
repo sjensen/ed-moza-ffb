@@ -83,8 +83,9 @@ public class WeaponsRuntimeTests
         runtime.Step(); // one drain pass over the whole capture (StartAtTail=false)
 
         Assert.Equal(expectedCommands, runtime.CommandCount);
-        Assert.Equal(expectedCommands, sink.Entries.Count);
-        Assert.All(sink.Entries, e => Assert.Equal("play", e.Action));
+        // Plays only: since the impulse expiry landed, the scheduler also emits `stop` entries (one per
+        // impulse voice once its last shot is over), so the raw entry count is no longer the parity number.
+        Assert.Equal(expectedCommands, sink.Entries.Count(e => e.Action == "play"));
         Assert.Equal(expectedCommands, Plays(sink, "weapon_burst_medium"));
     }
 
@@ -537,7 +538,8 @@ public class WeaponsRuntimeTests
         // 153 on the W14 branch. This branch differs for two map reasons: the ambience ids are ignored
         // (fewer mapped events) and a second cannon id that had been silenced as a duplicate is now a
         // real cue again (one more mount voice). The cannon delta is the invariant, asserted below.
-        Assert.Equal(134, runtime.CommandCount);
+        // Plays only - impulse expiry adds scheduler `stop` traffic that is not a command.
+        Assert.Equal(134, sink.Entries.Count(e => e.Action == "play"));
         // 0 here: this branch's map already ignores the duplicate cannon layer, so the capture no
         // longer presents a layer pair. Collapse behaviour is covered by the engine selftest and the
         // LayerPair_* tests.
@@ -559,7 +561,9 @@ public class WeaponsRuntimeTests
 
         // Some objects fired cannon ids with no free hardpoint left - fallback + counted.
         Assert.True(runtime.SizeUnmapped > 0, "unbound cannon objects must be counted as unmapped");
-        Assert.Equal(134, sink.Entries.Count);
+        Assert.Equal(134, sink.Entries.Count(e => e.Action == "play"));
+        Assert.True(sink.Entries.Any(e => e.Action == "stop"),
+            "impulses must be released by the scheduler, not left holding force");
     }
 
     private static void WaitFor(Func<bool> condition, TimeSpan timeout)
