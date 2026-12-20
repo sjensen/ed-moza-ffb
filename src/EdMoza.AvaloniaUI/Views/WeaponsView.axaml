@@ -53,6 +53,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button Content="{Binding}" Tag="{Binding}" Click="AuditionFamily"
+                                        IsEnabled="{Binding $parent[ItemsControl].DataContext.AuditionEnabled}"
                                         Margin="0,0,8,8" MinWidth="110"
                                         ToolTip.Tip="Play this family's voice on the rig now — no flying, no capture."/>
                             </DataTemplate>

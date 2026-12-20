@@ -102,6 +102,7 @@ public sealed class WeaponsRuntime : IDisposable
     private DateTime _lastEventWall = DateTime.UtcNow;   // wall clock of the last tap event
     private DateTime _lastClockLog = DateTime.MinValue;  // throttles the tick<->clock heartbeat
     private DateTime? _lastEventUtc;                     // W15: last haptic traffic (snapshot staleness)
+    private int _auditionCount;           // manual voice-audition plays (kept SEPARATE from live traffic)
 
     private bool _tapMissingLogged;
     private bool _journalMissingLogged;
@@ -164,6 +165,10 @@ public sealed class WeaponsRuntime : IDisposable
     /// <summary>Of the unmapped: a hardpoint existed but every slot was already bound.</summary>
     public int ExhaustedUnmapped => _weaponRuntime?.ExhaustedUnmapped ?? 0;
 
+    /// <summary>Manual voice-audition plays (W15). Kept separate from live-traffic counters.</summary>
+    public int AuditionCount => _auditionCount;
+
+
     /// <summary>Current ship name from the fit, or null.</summary>
     public string? Ship => _fit?.Ship;
 
@@ -201,6 +206,7 @@ public sealed class WeaponsRuntime : IDisposable
         DateTime? LastEventUtc, // null = no traffic yet / stale stream
         int ShotsSeen,          // WeaponEngine.Fired
         int CommandsEmitted,    // runtime command counter
+        int Auditions,          // manual voice-audition plays (separate from live traffic)
         int DuplicatesCollapsed,// WeaponEngine.Deduped
         int Unmapped,           // WeaponEngine.Unmapped
         int RateCapped,         // WeaponEngine.RateCapped
@@ -227,6 +233,7 @@ public sealed class WeaponsRuntime : IDisposable
             _lastEventUtc,
             engine?.Fired ?? 0,
             _commandCount,
+            _auditionCount,
             engine?.Deduped ?? 0,
             engine?.Unmapped ?? 0,
             engine?.RateCapped ?? 0,
@@ -243,19 +250,26 @@ public sealed class WeaponsRuntime : IDisposable
         _weaponRuntime?.Guard.ResetCounters();
         _scheduler?.ResetCounters();
         _commandCount = 0;
+        _auditionCount = 0;
     }
 
     /// <summary>
     /// Voice audition (W15): play one cue family's voice through the EXACT force path a real shot
-    /// takes — pick a real cue in that family, classify it as a fired hit, and submit it to the
-    /// same HapticScheduler / sink / EffectEngine the live loop uses (not a test tone). A beam
-    /// (continuous shape) is held for a short demo window then released through the scheduler.
-    /// Returns the voice id played, or null if the family is not in the map / the runtime is off.
+    /// takes — pick the family's most representative cue, classify it as a fired hit, and submit it
+    /// through the same HapticScheduler / sink / EffectEngine the live loop uses (not a test tone).
+    /// A beam (continuous shape) is held for a short demo window then released through the scheduler
+    /// — but ONLY when this call actually STARTED it, so an audition can never release a voice the
+    /// operator is live-firing.
+    ///
+    /// Auditions stay out of the live indicators: they do NOT set <see cref="LastEventUtc"/> (a
+    /// stale tap stream must still read as stale) and do NOT increment <see cref="CommandCount"/>;
+    /// they only bump <see cref="AuditionCount"/>. Returns the voice id played, or null if the
+    /// family is not in the map / the runtime is off.
     /// </summary>
     public string? Audition(string family)
     {
         if (_stopped || _map is null || _scheduler is null || _weaponRuntime is null) return null;
-        var cue = _map.Cues.FirstOrDefault(c => c.Family == family);
+        var cue = RepresentativeCue(family);
         if (cue is null) { _log?.Invoke($"weapons: audition '{family}' - no such family"); return null; }
 
         long atMs = Math.Max(_lastTickMs, 0);
@@ -264,14 +278,32 @@ public sealed class WeaponsRuntime : IDisposable
         var cmd = VoicePlan.Plan(hit);
         if (cmd is null) { _log?.Invoke($"weapons: audition '{family}' - no plan"); return null; }
 
-        _commandCount++;
-        _lastEventUtc = DateTime.UtcNow;
-        _scheduler.Submit(cmd.Value);
-        _log?.Invoke($"weapons: audition '{family}' shipped {cmd.Value.Voice} ({cmd.Value.Shape})");
+        bool started = _scheduler.Submit(cmd.Value);
+        _auditionCount++;
+        _log?.Invoke(started
+            ? $"weapons: audition '{family}' started {cmd.Value.Voice} ({cmd.Value.Shape})"
+            : $"weapons: audition '{family}' skipped - {cmd.Value.Voice} already live, untouched");
 
-        if (cmd.Value.Shape == "continuous")
+        // Only release a voice this call STARTED. If the voice is already running (real fire), the
+        // submit was swallowed as a refresh and a release here would kill the live beam — don't.
+        if (started && cmd.Value.Shape == "continuous")
             ScheduleAuditionRelease(cmd.Value.Voice, atMs);
         return cue.Voice;
+    }
+
+    /// <summary>
+    /// The single most representative cue of a family for audition: prefer the literal 'fire'/'discharge'
+    /// cue (rail's staged charge is a ramp toward the discharge, not the shot the operator wants to
+    /// evaluate), otherwise the strongest single shot in the family (e.g. burst medium over small).
+    /// Deterministic tie-break: the first such cue in map order. Null when the family is absent.
+    /// </summary>
+    private Cue? RepresentativeCue(string family)
+    {
+        var cues = _map?.Cues.Where(c => c.Family == family).ToList();
+        if (cues is null || cues.Count == 0) return null;
+        var fire = cues.FirstOrDefault(c => c.Voice.EndsWith("_fire", StringComparison.Ordinal));
+        if (fire is not null) return fire;
+        return cues.MaxBy(c => c.Magnitude) ?? cues[0];
     }
 
     private async void ScheduleAuditionRelease(string voice, long atMs)
