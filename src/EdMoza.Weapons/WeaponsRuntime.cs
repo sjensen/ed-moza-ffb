@@ -41,6 +41,19 @@ public sealed class WeaponsRuntimeOptions
 
     /// <summary>Fixed internal reliability-poll interval, mirroring LiveBridge.FallbackPollSec.</summary>
     public double FallbackPollSec { get; init; } = LiveBridge.FallbackPollSec;
+
+    /// <summary>
+    /// W16 (t_037b47fe): inline <c>{"voices":[...]}</c> table (the operator-facing config section).
+    /// When present and valid it is the active table at startup; fallback is <see cref="TablePath"/>.
+    /// </summary>
+    public string TableJson { get; init; } = "";
+
+    /// <summary>
+    /// W16 (t_037b47fe): the voice profile table file, hot-reloaded on save. Used when
+    /// <see cref="TableJson"/> is empty. Blank = the shipped default data/weapons-voices.json.
+    /// An invalid save keeps the previous table running and logs the reason.
+    /// </summary>
+    public string TablePath { get; init; } = "data/weapons-voices.json";
 }
 
 /// <summary>
@@ -70,6 +83,11 @@ public sealed class WeaponsRuntime : IDisposable
     private HapticScheduler? _scheduler;
     private string[] _installedVoiceIds = Array.Empty<string>();
 
+    private VoiceProfileTable _table = VoiceProfileTable.FromProfiles(Array.Empty<VoiceProfile>());
+    private string _tablePath = "";         // the resolved table file (hot-reloaded when set)
+    private string? _voicesSig;             // (path, length, mtime) change detector for the table file
+    private bool _voicesUnreadableLogged;
+
     private long _tapOffset;              // byte watermark into the tap log (complete lines only)
     private DateTime _tapStampUtc;        // last-write stamp at the watermark (replacement detection)
     private long _lastTickMs;
@@ -92,6 +110,7 @@ public sealed class WeaponsRuntime : IDisposable
         _sink = sink;
         _log = log;
         _fallbackPoll = options.FallbackPollSec > 0 ? options.FallbackPollSec : LiveBridge.FallbackPollSec;
+        _tablePath = ResolveTablePath(options.TablePath);
     }
 
     /// <summary>The resolved tap log path.</summary>
@@ -111,6 +130,12 @@ public sealed class WeaponsRuntime : IDisposable
 
     /// <summary>True when the cue map failed to load — the runtime is deliberately inert.</summary>
     public bool Inert => _map is null;
+
+    /// <summary>The active voice profile table (W16). Null while inert.</summary>
+    public VoiceProfileTable? Table => _map is null ? null : _table;
+
+    /// <summary>The resolved voice profile table file (blank when only inline config voices were used).</summary>
+    public string TablePath => _tablePath;
 
     /// <summary>Number of haptic commands submitted — the offline `simulate` parity counter.</summary>
     public int CommandCount => _commandCount;
@@ -149,11 +174,16 @@ public sealed class WeaponsRuntime : IDisposable
             return; // inert: Step() and Stop() become no-ops
         }
 
-        // 2. Register the map's voices through the catalog (the only seam; EffectEngine is untouched).
+        // 1b. Voice profile table (W16): the inline config section wins, else the table file.
+        //        Invalid or unreadable at startup logs once and runs the compiled defaults —
+        //        the runtime still starts, it just doesn't know the operator's exact gains yet.
+        _table = LoadTableAtStart();
+
+        // 2. Register the map's voices through the catalog (banded for compat + literal profiles).
         _installedVoiceIds = _map.Cues.Select(c => c.Voice).Distinct().ToArray();
         try
         {
-            WeaponVoiceCatalog.Install(_engine, _installedVoiceIds);
+            WeaponVoiceCatalog.InstallLiteral(_engine, _installedVoiceIds, _table);
         }
         catch (Exception e)
         {
@@ -161,6 +191,7 @@ public sealed class WeaponsRuntime : IDisposable
             _map = null; // stay inert rather than fire voices that cannot resolve
             return;
         }
+        _voicesSig = VoiceSignature();
 
         // 3. Fit from the newest journal Loadout. A missing journal dir logs once and the
         //    guard trusts the map until a journal appears.
@@ -197,6 +228,7 @@ public sealed class WeaponsRuntime : IDisposable
         if (_stopped || _map is null || _scheduler is null || _weaponRuntime is null) return;
         DrainTap();
         CheckJournalChange();
+        CheckVoicesChange();
     }
 
     private void DrainTap()
@@ -352,7 +384,10 @@ public sealed class WeaponsRuntime : IDisposable
 
     private void RebuildRuntime()
     {
-        _weaponRuntime = new WeaponRuntime(_map!, _fit);
+        // The gain resolver reads the live _table field, so a hot-reload that swaps the table
+        // changes the next fired command's gain without rebuilding the engine.
+        _weaponRuntime = new WeaponRuntime(_map!, _fit,
+            new WeaponEngine.Options { ProfileGain = (family, size) => _table.Resolve(family, size)?.Gain });
         _scheduler = new HapticScheduler(_sink);
         _lastTickMs = 0;
     }
@@ -372,8 +407,138 @@ public sealed class WeaponsRuntime : IDisposable
     public void ReinstallVoices()
     {
         if (_stopped || _map is null || _installedVoiceIds.Length == 0) return;
-        try { WeaponVoiceCatalog.Install(_engine, _installedVoiceIds); }
+        try { WeaponVoiceCatalog.InstallLiteral(_engine, _installedVoiceIds, _table); }
         catch (Exception e) { _log?.Invoke($"weapons: voice re-registration failed ({e.Message})"); }
+    }
+
+    // ---- W16 (t_037b47fe): voice profile table load + hot reload --------------------------------
+
+    /// <summary>Startup table: inline config section wins, else the table file. Never throws.</summary>
+    private VoiceProfileTable LoadTableAtStart()
+    {
+        if (!string.IsNullOrWhiteSpace(_options.TableJson))
+        {
+            var inline = VoiceProfileTable.FromConfig(_options.TableJson);
+            if (inline.IsValid) return inline;
+            _log?.Invoke($"weapons: inline voices invalid - using the table file/compiled defaults ({inline.Error})");
+        }
+
+        var t = ReadTableFile();
+        if (t is not null && t.IsValid) return t;
+        return VoiceProfileTable.FromProfiles(Array.Empty<VoiceProfile>()); // compiled defaults
+    }
+
+    /// <summary>Read + validate the table file. Null only on a hard read failure (keep the old table).</summary>
+    private VoiceProfileTable? ReadTableFile()
+    {
+        if (string.IsNullOrWhiteSpace(_tablePath))
+            return VoiceProfileTable.FromProfiles(Array.Empty<VoiceProfile>());
+        try
+        {
+            if (!File.Exists(_tablePath))
+            {
+                LogOnce(ref _voicesUnreadableLogged,
+                    $"weapons: voices table '{_tablePath}' not found - running compiled defaults");
+                return VoiceProfileTable.FromProfiles(Array.Empty<VoiceProfile>());
+            }
+            return VoiceProfileTable.FromConfig(File.ReadAllText(_tablePath));
+        }
+        catch (Exception e)
+        {
+            LogOnce(ref _voicesUnreadableLogged,
+                $"weapons: voices table '{_tablePath}' unreadable ({e.Message}) - keeping previous table");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Hot reload: re-read the table file. When the new table is valid it is swapped in and the
+    /// literal voices re-registered so the next shot feels it; an invalid table keeps the previous
+    /// one running and logs the reason. Returns the accepted table, or null when unreadable/invalid.
+    /// </summary>
+    public VoiceProfileTable? ReloadVoices()
+    {
+        if (_stopped || _map is null) return null;
+        var t = ReadTableFile();
+        if (t is null) return null;                       // unreadable: keep everything, log once
+        if (!t.IsValid)
+        {
+            _log?.Invoke($"weapons: voices change rejected - keeping previous table ({t.Error})");
+            return null;
+        }
+
+        var changed = DiscoverChanged(_table, t);
+        _table = t;
+        _voicesUnreadableLogged = false;
+        try { WeaponVoiceCatalog.InstallLiteral(_engine, _installedVoiceIds, _table); }
+        catch (Exception e) { _log?.Invoke($"weapons: voice re-registration failed ({e.Message})"); }
+        _log?.Invoke(changed.Length == 0
+            ? "weapons: voices hot-reloaded (accepted; no profile fields changed)"
+            : $"weapons: voices hot-reloaded - {changed}");
+        return t;
+    }
+
+    /// <summary>
+    /// Apply a table directly (the GUI path: it owns config.json and calls this after ApplyConfig,
+    /// exactly as it already calls <see cref="ReinstallVoices"/>). Same validate-then-swap contract.
+    /// </summary>
+    public VoiceProfileTable? ApplyVoices(VoiceProfileTable? table)
+    {
+        if (_stopped || _map is null) return null;
+        if (table is null || !table.IsValid)
+        {
+            if (table is not null) _log?.Invoke($"weapons: voices rejected - keeping previous table ({table.Error})");
+            return null;
+        }
+        var changed = DiscoverChanged(_table, table);
+        _table = table;
+        try { WeaponVoiceCatalog.InstallLiteral(_engine, _installedVoiceIds, _table); }
+        catch (Exception e) { _log?.Invoke($"weapons: voice re-registration failed ({e.Message})"); }
+        if (changed.Length > 0) _log?.Invoke($"weapons: voices applied - {changed}");
+        return table;
+    }
+
+    /// <summary>Re-read the table file when its (path, length, mtime) identity changes.</summary>
+    private void CheckVoicesChange()
+    {
+        if (_stopped || _map is null || string.IsNullOrWhiteSpace(_tablePath)) return;
+        var sig = VoiceSignature();
+        if (sig is null) return;                    // missing/unreadable now: retry next poll, stay quiet
+        if (sig == _voicesSig) return;
+        _voicesSig = sig;
+        ReloadVoices();
+    }
+
+    private string? VoiceSignature()
+    {
+        try
+        {
+            if (!File.Exists(_tablePath)) return null;
+            var fi = new FileInfo(_tablePath);
+            return $"{_tablePath}|{fi.Length}|{fi.LastWriteTimeUtc.Ticks}";
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>One compact line naming the entries whose profile changed (added or gain edited).</summary>
+    private static string DiscoverChanged(VoiceProfileTable old, VoiceProfileTable newTable)
+    {
+        var lines = new List<string>();
+        foreach (var p in newTable.Entries)
+        {
+            var before = old.Entries.FirstOrDefault(o => o.Family == p.Family && o.Size == p.Size);
+            if (before is null) lines.Add($"{p.Key} added (gain {p.Gain:0.000})");
+            else if (before.Gain != p.Gain) lines.Add($"{p.Key} gain {before.Gain:0.000}->{p.Gain:0.000}");
+        }
+        return string.Join(", ", lines);
+    }
+
+    /// <summary>Resolve the table file path (env-expanded override or the shipped default).</summary>
+    public static string ResolveTablePath(string? overridePath)
+    {
+        if (!string.IsNullOrWhiteSpace(overridePath))
+            return Environment.ExpandEnvironmentVariables(overridePath);
+        return "data/weapons-voices.json";
     }
 
     /// <summary>
