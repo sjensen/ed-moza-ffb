@@ -42,6 +42,18 @@ public sealed class WeaponEngine
     public int IgnoredCount { get; private set; }
     public int Released { get; private set; }
 
+    /// <summary>Zero every classification counter (W15 UI "reset counters" button).</summary>
+    public void ResetCounters()
+    {
+        Fired = 0;
+        Refreshed = 0;
+        Deduped = 0;
+        RateCapped = 0;
+        Unmapped = 0;
+        IgnoredCount = 0;
+        Released = 0;
+    }
+
     public WeaponEngine(CueMap map, Options? options = null)
     {
         _map = map;

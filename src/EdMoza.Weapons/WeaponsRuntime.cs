@@ -75,6 +75,7 @@ public sealed class WeaponsRuntime : IDisposable
     private long _lastTickMs;
     private string? _journalSig;          // (newest journal file, length, mtime) change detector
     private int _commandCount;
+    private DateTime? _lastEventUtc;      // last time a tap event produced haptic traffic (staleness)
 
     private bool _tapMissingLogged;
     private bool _journalMissingLogged;
@@ -117,6 +118,127 @@ public sealed class WeaponsRuntime : IDisposable
 
     /// <summary>Current ship name from the fit, or null.</summary>
     public string? Ship => _fit?.Ship;
+
+    /// <summary>The cue map path the runtime is gating on (as configured).</summary>
+    public string CueMapPath => _options.CueMapPath;
+
+    /// <summary>Number of distinct voices installed from the cue map (the map's voice count).</summary>
+    public int VoiceCount => _installedVoiceIds.Length;
+
+    /// <summary>The distinct cue families in map order — the voice-audition button set.</summary>
+    public IReadOnlyList<string> Families =>
+        _map?.Cues.Select(c => c.Family).Distinct().ToArray() ?? Array.Empty<string>();
+
+    /// <summary>The last time a tap event produced haptic traffic (null = never — a stale stream reads as null).</summary>
+    public DateTime? LastEventUtc => _lastEventUtc;
+
+    /// <summary>Human-readable fit summary for the status block, or empty when no fit is known.</summary>
+    public string FitSummary => _fit is null
+        ? ""
+        : $"{_fit.Ship} \"{_fit.ShipName}\" - {_fit.Weapons.Count} hardpoints";
+
+    /// <summary>
+    /// Read-only snapshot of everything the weapons panel shows: the ACTIVE/OFF state plus the
+    /// exact reason when off, the live pipeline counters, and the running engine/guard/scheduler
+    /// tallies. The UI reads this whole struct once per refresh tick — no crawling internals.
+    /// </summary>
+    public sealed record StatusSnapshot(
+        bool Active,            // !Inert && running and wired
+        string? OffReason,      // why it is off when !Active (else null)
+        string CueMapPath,
+        int VoiceCount,
+        string? Ship,           // from the live fit, may be null
+        string FitSummary,      // e.g. anaconda "DAUNTLESS" - 8 hardpoints ("" = no fit)
+        string TapLog,
+        DateTime? LastEventUtc, // null = no traffic yet / stale stream
+        int ShotsSeen,          // WeaponEngine.Fired
+        int CommandsEmitted,    // runtime command counter
+        int DuplicatesCollapsed,// WeaponEngine.Deduped
+        int Unmapped,           // WeaponEngine.Unmapped
+        int RateCapped,         // WeaponEngine.RateCapped
+        int Suppressed,         // SessionGuard.Suppressed
+        int Confirmed,          // SessionGuard.Confirmed
+        int Started,            // HapticScheduler.Started
+        int Stopped);           // HapticScheduler.Stopped
+
+    /// <summary>Build today's status snapshot. Never throws from an inert/stopped runtime.</summary>
+    public StatusSnapshot SnapshotStatus()
+    {
+        var engine = _weaponRuntime?.Engine;
+        var guard = _weaponRuntime?.Guard;
+        return new StatusSnapshot(
+            Active: !Inert && !_stopped && _scheduler is not null && _weaponRuntime is not null,
+            OffReason: Inert
+                ? "cue map unreadable"
+                : _stopped ? "runtime stopped" : null,
+            CueMapPath,
+            VoiceCount,
+            Ship,
+            FitSummary,
+            TapLog,
+            _lastEventUtc,
+            engine?.Fired ?? 0,
+            _commandCount,
+            engine?.Deduped ?? 0,
+            engine?.Unmapped ?? 0,
+            engine?.RateCapped ?? 0,
+            guard?.Suppressed ?? 0,
+            guard?.Confirmed ?? 0,
+            _scheduler?.Started ?? 0,
+            _scheduler?.Stopped ?? 0);
+    }
+
+    /// <summary>Zero the engine, guard, scheduler and runtime command counters (W15 Reset button).</summary>
+    public void ResetCounters()
+    {
+        _weaponRuntime?.Engine.ResetCounters();
+        _weaponRuntime?.Guard.ResetCounters();
+        _scheduler?.ResetCounters();
+        _commandCount = 0;
+    }
+
+    /// <summary>
+    /// Voice audition (W15): play one cue family's voice through the EXACT force path a real shot
+    /// takes — pick a real cue in that family, classify it as a fired hit, and submit it to the
+    /// same HapticScheduler / sink / EffectEngine the live loop uses (not a test tone). A beam
+    /// (continuous shape) is held for a short demo window then released through the scheduler.
+    /// Returns the voice id played, or null if the family is not in the map / the runtime is off.
+    /// </summary>
+    public string? Audition(string family)
+    {
+        if (_stopped || _map is null || _scheduler is null || _weaponRuntime is null) return null;
+        var cue = _map.Cues.FirstOrDefault(c => c.Family == family);
+        if (cue is null) { _log?.Invoke($"weapons: audition '{family}' - no such family"); return null; }
+
+        long atMs = Math.Max(_lastTickMs, 0);
+        var hit = new WeaponHit(atMs, cue.EventId, 0, cue.Voice, cue.Family, cue.Size,
+            cue.Continuous ? "start" : cue.Kind, cue.Magnitude, "fired");
+        var cmd = VoicePlan.Plan(hit);
+        if (cmd is null) { _log?.Invoke($"weapons: audition '{family}' - no plan"); return null; }
+
+        _commandCount++;
+        _lastEventUtc = DateTime.UtcNow;
+        _scheduler.Submit(cmd.Value);
+        _log?.Invoke($"weapons: audition '{family}' shipped {cmd.Value.Voice} ({cmd.Value.Shape})");
+
+        if (cmd.Value.Shape == "continuous")
+            ScheduleAuditionRelease(cmd.Value.Voice, atMs);
+        return cue.Voice;
+    }
+
+    private async void ScheduleAuditionRelease(string voice, long atMs)
+    {
+        try
+        {
+            await Task.Delay(AuditionHoldMs).ConfigureAwait(false);
+            if (_stopped) return;
+            _scheduler?.Release(voice, atMs + AuditionHoldMs);
+            _log?.Invoke($"weapons: audition '{voice}' released after {AuditionHoldMs} ms");
+        }
+        catch (Exception) { /* the release must never crash the UI */ }
+    }
+
+    private const int AuditionHoldMs = 700;
 
     /// <summary>
     /// Start the live weapon runtime. Returns null when the feature is disabled — the bridge then
@@ -289,6 +411,7 @@ public sealed class WeaponsRuntime : IDisposable
             var cmd = VoicePlan.Plan(hit);
             if (cmd is null) continue;
             _commandCount++;
+            _lastEventUtc = DateTime.UtcNow;
             scheduler.Submit(cmd.Value);
         }
     }

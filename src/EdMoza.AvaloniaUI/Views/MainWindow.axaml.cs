@@ -50,6 +50,10 @@ namespace EdMoza.AvaloniaUI.Views
             {
                 Vm.RefreshDiagnostics();
             }
+            // The Weapons panel always refreshes: pre-load it shows "waiting for
+            // engine", and once the runtime is up every value comes from the live
+            // snapshot (W15 t_e07ce1c5).
+            Vm.RefreshWeapons();
         }
 
         private void StopEngine()

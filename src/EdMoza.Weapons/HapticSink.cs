@@ -83,6 +83,17 @@ public sealed class HapticScheduler
         }
     }
 
+    /// <summary>
+    /// Release ONE running voice (the W15 voice-audition path) without touching the others. Stops
+    /// the beam through the sink and forgets it so a later real refresh re-strikes normally.
+    /// </summary>
+    public void Release(string voice, long atMs)
+    {
+        if (!_running.Remove(voice)) return;
+        Stopped++;
+        _sink.Stop(voice, atMs, "audition");
+    }
+
     /// <summary>Release continuous voices whose refresh stopped arriving.</summary>
     public void Tick(long nowMs)
     {
@@ -106,4 +117,12 @@ public sealed class HapticScheduler
     }
 
     public bool IsRunning(string voice) => _running.ContainsKey(voice);
+
+    /// <summary>Zero the play/refresh/stop tallies (W15 UI "reset counters" button).</summary>
+    public void ResetCounters()
+    {
+        Started = 0;
+        RefreshedNotRestarted = 0;
+        Stopped = 0;
+    }
 }
