@@ -84,13 +84,6 @@ public sealed class CueMap
     public List<IgnoredId> Ignored { get; set; } = new();
 
     /// <summary>
-    /// Global force trim, applied to every weapon command. Operator: the whole size ladder felt too
-    /// strong while the differences between sizes were right, so the fix is one calibration factor
-    /// rather than four separate level changes.
-    /// </summary>
-    public double GainTrim { get; set; } = 1.0;
-
-    /// <summary>
     /// Load a cue map with the project's JSON conventions (snake_case, comments allowed, trailing
     /// commas tolerated). The single loader both the CLI and the live runtime use, so the offline
     /// pipeline and the live one can never disagree about what a cue means.
@@ -107,7 +100,6 @@ public sealed class CueMap
         var map = System.Text.Json.JsonSerializer.Deserialize<CueMap>(System.IO.File.ReadAllText(path), opts)
                   ?? throw new System.IO.InvalidDataException($"{path}: empty cue map");
         if (map.Cues.Count == 0) throw new System.IO.InvalidDataException($"{path}: no cues");
-        VoicePlan.Trim = map.GainTrim;   // one place, so CLI and live cannot disagree
         return map;
     }
 }
