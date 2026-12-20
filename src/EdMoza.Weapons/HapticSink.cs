@@ -48,7 +48,13 @@ public sealed class HapticScheduler
         _silenceMs = silenceMs;
     }
 
-    public void Submit(in HapticCommand cmd)
+    /// <summary>
+    /// Submit a planned command. Returns TRUE when the command actually started/played a voice,
+    /// FALSE when it was swallowed as a refresh because the (continuous) voice is already running
+    /// — the caller uses that to know whether *this* call owns the voice, so an audition can only
+    /// release a voice it actually started and never a live one.
+    /// </summary>
+    public bool Submit(in HapticCommand cmd)
     {
         if (cmd.Shape == "continuous")
         {
@@ -57,16 +63,17 @@ public sealed class HapticScheduler
                 // The beam re-posts every ~500 ms. Re-striking the stick here is the bug this guards.
                 RefreshedNotRestarted++;
                 _running[cmd.Voice] = cmd.AtMs;
-                return;
+                return false;   // already running: this call did NOT start it — it refreshed it
             }
             _running[cmd.Voice] = cmd.AtMs;
             Started++;
             _sink.Play(cmd);
-            return;
+            return true;
         }
 
         Started++;
         _sink.Play(cmd);   // impulses overlap by design; the sink owns voice allocation
+        return true;
     }
 
     /// <summary>

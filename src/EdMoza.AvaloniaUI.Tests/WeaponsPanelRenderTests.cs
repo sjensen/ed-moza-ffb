@@ -11,6 +11,7 @@ using EdMoza.AvaloniaUI.Views;
 using EdMoza.Harness.Engine;
 using EdMoza.Weapons;
 using System.IO;
+using System.Linq;
 
 namespace EdMoza.AvaloniaUI.Tests;
 
@@ -124,26 +125,37 @@ public class WeaponsPanelRenderTests
             await HeadlessUiHarness.ShowAndSettleAsync(window);
 
             vm.Refresh();
+            await HeadlessUiHarness.SettleAsync();   // let the family buttons realize after Families fills
 
             var status = HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText");
             var cueMap = HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsCueMap");
             Assert.NotNull(status);
             Assert.Equal("ACTIVE", status.Text);
             Assert.True(vm.IsActive);
+            Assert.True(vm.AuditionEnabled);
             Assert.True(cueMap.Text.Contains("voices"),
                 $"cue map text missing 'voices': '{cueMap.Text}'"); // cue map path + voice count
             Assert.Contains("pulse", vm.Families);            // live family button set
             Assert.Equal(3, vm.Families.Count);
 
-            // Audition of a pulse family goes through the runtime's real scheduler/sink.
+            // When ACTIVE the realized audition buttons are rendered AND enabled (finding #3).
+            var auditionButtons = HeadlessUiHarness.Descendants(view)
+                .OfType<Button>().Where(b => b.Tag is string { Length: > 0 }).ToList();
+            Assert.Equal(3, auditionButtons.Count);
+            Assert.All(auditionButtons, b => Assert.True(b.IsEnabled));
+
+            // Audition of a pulse family goes through the runtime's real scheduler/sink. It is a
+            // manual play: counts as an audition, never as a live command (finding #4).
             vm.Audition("pulse");
             Assert.Equal(1, vm.Started);                      // HapticScheduler.Started
-            Assert.Equal(1, vm.CommandsEmitted);
+            Assert.Equal(1, vm.Auditions);
+            Assert.Equal(0, vm.CommandsEmitted);
 
             // Audition of the continuous (beam) family engages then auto-releases. We assert the
             // play engaged immediately; the 700 ms release is exercised by the Weapons suite.
             vm.Audition("beam");
-            Assert.Equal(2, vm.CommandsEmitted);
+            Assert.Equal(2, vm.Auditions);
+            Assert.Equal(0, vm.CommandsEmitted);
 
             // Controls apply hot to the shared config object the panel reads.
             vm.MasterGain = 2.0;
@@ -187,6 +199,41 @@ public class WeaponsPanelRenderTests
             Assert.Equal("OFF", HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText").Text);
             Assert.False(vm.IsActive);
             Assert.Contains("cue map unreadable", vm.OffReason);
+            window.Close();
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch { } }
+    }
+
+    // OFF + "runtime stopped": the family set still renders (the cue map is loaded) but the audit
+    // buttons are DISABLED via the IsEnabled binding — the caption "if the pipeline is off, the
+    // buttons are disabled" is now TRUE (finding #3).
+    [AvaloniaFact]
+    public async Task WeaponsView_DisablesAuditionButtons_WhenPipelineIsOff()
+    {
+        var dir = TempDir("stopped");
+        try
+        {
+            WriteCueMap(dir);
+            var runtime = StartRuntime(dir, out _);
+            runtime.Stop();   // shut the pipeline down; the cue map stays cached so families remain
+
+            var vm = new WeaponsViewModel(() => runtime, () => SharedConfig(true), () => true, _ => { });
+            var view = new WeaponsView { DataContext = vm };
+            var window = new Window { Width = 1200, Height = 800, Content = view };
+            await HeadlessUiHarness.ShowAndSettleAsync(window);
+
+            vm.Refresh();
+            await HeadlessUiHarness.SettleAsync();   // let the family buttons realize after Families fills
+
+            Assert.Equal("OFF", HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText").Text);
+            Assert.False(vm.IsActive);
+            Assert.False(vm.AuditionEnabled);
+            Assert.Equal(3, vm.Families.Count);   // family set is still known after a stop
+
+            var buttons = HeadlessUiHarness.Descendants(view)
+                .OfType<Button>().Where(b => b.Tag is string { Length: > 0 }).ToList();
+            Assert.Equal(3, buttons.Count);
+            Assert.All(buttons, b => Assert.False(b.IsEnabled));   // disabled when the pipeline is off
             window.Close();
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch { } }

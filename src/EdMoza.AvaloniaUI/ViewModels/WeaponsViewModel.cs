@@ -23,6 +23,7 @@ namespace EdMoza.AvaloniaUI.ViewModels
         private readonly Action<string> _log;
 
         private bool _active;
+        private bool _auditionEnabled;
         private bool _off;
         private bool _waitingForEngine;
         private string _offReason = "";
@@ -34,6 +35,7 @@ namespace EdMoza.AvaloniaUI.ViewModels
         private IReadOnlyList<string> _families = Array.Empty<string>();
         private int _shotsSeen;
         private int _commandsEmitted;
+        private int _auditions;
         private int _duplicates;
         private int _unmapped;
         private int _rateCapped;
@@ -62,6 +64,7 @@ namespace EdMoza.AvaloniaUI.ViewModels
         // ---- Status block ----
         public string EngineStateText { get => _engineStateText; private set { if (_engineStateText != value) { _engineStateText = value; OnPropertyChanged(); } } }
         public bool IsActive { get => _active; private set { if (_active != value) { _active = value; OnPropertyChanged(); } } }
+        public bool AuditionEnabled { get => _auditionEnabled; private set { if (_auditionEnabled != value) { _auditionEnabled = value; OnPropertyChanged(); } } }
         public bool IsOff { get => _off; private set { if (_off != value) { _off = value; OnPropertyChanged(); } } }
         public bool IsWaitingForEngine { get => _waitingForEngine; private set { if (_waitingForEngine != value) { _waitingForEngine = value; OnPropertyChanged(); } } }
         public string OffReason { get => _offReason; private set { if (_offReason != value) { _offReason = value; OnPropertyChanged(); } } }
@@ -80,6 +83,7 @@ namespace EdMoza.AvaloniaUI.ViewModels
         // ---- Live counters ----
         public int ShotsSeen { get => _shotsSeen; private set { if (_shotsSeen != value) { _shotsSeen = value; OnPropertyChanged(); } } }
         public int CommandsEmitted { get => _commandsEmitted; private set { if (_commandsEmitted != value) { _commandsEmitted = value; OnPropertyChanged(); } } }
+        public int Auditions { get => _auditions; private set { if (_auditions != value) { _auditions = value; OnPropertyChanged(); } } }
         public int DuplicatesCollapsed { get => _duplicates; private set { if (_duplicates != value) { _duplicates = value; OnPropertyChanged(); } } }
         public int Unmapped { get => _unmapped; private set { if (_unmapped != value) { _unmapped = value; OnPropertyChanged(); } } }
         public int RateCapped { get => _rateCapped; private set { if (_rateCapped != value) { _rateCapped = value; OnPropertyChanged(); } } }
@@ -179,17 +183,19 @@ namespace EdMoza.AvaloniaUI.ViewModels
                         ? "weapons runtime not available (weapons DLL missing)"
                         : "disabled in config (weapons.enabled = false)";
                 }
+                AuditionEnabled = false;   // no runtime to route an audition through
                 CueMapText = config.Weapons.CueMap;
                 FitText = "no loadout detected";
                 TapLogText = config.Weapons.TapLog;
                 TapAgeText = "";
-                SetCounters(0, 0, 0, 0, 0, 0, 0, 0, 0);
+                SetCounters(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
                 return;
             }
 
             var snap = runtime.SnapshotStatus();
             IsWaitingForEngine = false;
             IsActive = snap.Active;
+            AuditionEnabled = snap.Active;
             IsOff = !snap.Active;
             EngineStateText = snap.Active ? "ACTIVE" : "OFF";
             OffReason = snap.OffReason ?? "";
@@ -203,9 +209,9 @@ namespace EdMoza.AvaloniaUI.ViewModels
             TapLogText = snap.TapLog;
             TapAgeText = FormatTapAge(snap.LastEventUtc);
 
-            SetCounters(snap.ShotsSeen, snap.CommandsEmitted, snap.DuplicatesCollapsed,
-                snap.Unmapped, snap.RateCapped, snap.Suppressed, snap.Confirmed,
-                snap.Started, snap.Stopped);
+            SetCounters(snap.ShotsSeen, snap.CommandsEmitted, snap.Auditions,
+                snap.DuplicatesCollapsed, snap.Unmapped, snap.RateCapped, snap.Suppressed,
+                snap.Confirmed, snap.Started, snap.Stopped);
         }
 
         private static string FormatTapAge(DateTime? lastUtc)
@@ -218,11 +224,12 @@ namespace EdMoza.AvaloniaUI.ViewModels
             return $"last event {text} ago";
         }
 
-        private void SetCounters(int shots, int commands, int dups, int unmapped,
+        private void SetCounters(int shots, int commands, int auditions, int dups, int unmapped,
             int capped, int suppressed, int confirmed, int started, int stopped)
         {
             ShotsSeen = shots;
             CommandsEmitted = commands;
+            Auditions = auditions;
             DuplicatesCollapsed = dups;
             Unmapped = unmapped;
             RateCapped = capped;

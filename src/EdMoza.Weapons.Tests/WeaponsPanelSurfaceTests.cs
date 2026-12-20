@@ -177,7 +177,10 @@ public class WeaponsPanelSurfaceTests
 
         Assert.Equal("weapon_pulse_medium", voice);
         Assert.Equal(1, Plays(sink, "weapon_pulse_medium"));
-        Assert.Equal(1, runtime.CommandCount);
+        // An audition is a manual play, not a live shot: it must NOT count as a command emitted
+        // and must NOT mark the tap stream alive (finding #4).
+        Assert.Equal(0, runtime.CommandCount);
+        Assert.Equal(1, runtime.AuditionCount);
         Assert.Contains(log, l => l.Contains("audition", StringComparison.Ordinal));
     }
 
@@ -220,6 +223,99 @@ public class WeaponsPanelSurfaceTests
         Assert.Null(voice);
         Assert.Empty(sink.Entries);
         Assert.Equal(0, runtime.CommandCount);
+        Assert.Equal(0, runtime.AuditionCount);
+    }
+
+    [Fact]
+    public void Audition_ContinuousFamily_WhileLiveRunning_NeverKillsTheLiveVoice()
+    {
+        // No loadout: the mount binder is absent, so a real beam tap plays the SAME voice id the
+        // audition uses (weapon_beam_medium) — this is the exact collision the review reproduced.
+        var sandbox = TestRepo.Sandbox("audition-collision",
+            tapName: "tap.log",
+            tapLines: new[] { TestRepo.TapLine(1, 1000, 201, 1) });   // beam cue (continuous start)
+        var options = Options(sandbox);
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Start(options, engine, sink, log);
+
+        runtime.Step();   // REAL beam start: one play, voice held in the scheduler
+        Assert.Equal(1, Plays(sink, "weapon_beam_medium"));
+        Assert.True(runtime.Scheduler!.IsRunning("weapon_beam_medium"));
+
+        // Audition the SAME continuous voice while it is live-firing.
+        Assert.Equal("weapon_beam_medium", runtime.Audition("beam"));
+        Assert.True(Plays(sink, "weapon_beam_medium") == 1,
+            "audition of a running voice must not re-strike"); // still one play
+
+        // Wait past the audition hold window: the audition must NOT have scheduled a release of a
+        // voice it did not start, so the live beam survives (and no stop was ever issued).
+        Thread.Sleep(1200);
+        Assert.True(runtime.Scheduler.IsRunning("weapon_beam_medium"),
+            "the live beam must survive an audition of the same continuous voice");
+        Assert.True(Stops(sink, "weapon_beam_medium") == 0,
+            "an audition must never stop a live voice");
+    }
+
+    [Fact]
+    public void Audition_PicksRepresentativeCue_PreferencesTheFireCueThenTheStrongest()
+    {
+        const string repCues = """
+        {
+          "cues": [
+            {"event_id": 11, "family": "rail",        "size": "medium", "voice": "weapon_rail_charge_1",    "kind": "post", "magnitude": 0.3,  "continuous": false, "timeout_ms": 0},
+            {"event_id": 12, "family": "rail",        "size": "medium", "voice": "weapon_rail_fire",        "kind": "post", "magnitude": 0.7,  "continuous": false, "timeout_ms": 0},
+            {"event_id": 21, "family": "multicannon", "size": "large",  "voice": "weapon_multicannon_large","kind": "post", "magnitude": 0.7,  "continuous": false, "timeout_ms": 0},
+            {"event_id": 22, "family": "multicannon", "size": "huge",   "voice": "weapon_multicannon_huge", "kind": "post", "magnitude": 0.85, "continuous": false, "timeout_ms": 0},
+            {"event_id": 31, "family": "burst",       "size": "small",  "voice": "weapon_burst_small",      "kind": "post", "magnitude": 0.35, "continuous": false, "timeout_ms": 0},
+            {"event_id": 32, "family": "burst",       "size": "medium", "voice": "weapon_burst_medium",     "kind": "post", "magnitude": 0.55, "continuous": false, "timeout_ms": 0}
+          ],
+          "ignored": []
+        }
+        """;
+        var sandbox = TestRepo.Sandbox("audition-representative", cueMap: repCues);
+        var options = Options(sandbox);
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Start(options, engine, sink, log);
+
+        // rail: the DISCHARGE cue wins over the first-in-map staged charge cue.
+        Assert.Equal("weapon_rail_fire", runtime.Audition("rail"));
+        Assert.Equal(1, Plays(sink, "weapon_rail_fire"));
+        Assert.Equal(0, Plays(sink, "weapon_rail_charge_1"));
+
+        // multicannon: the strongest single shot (huge, 0.85) over the first map cue (large, 0.7).
+        Assert.Equal("weapon_multicannon_huge", runtime.Audition("multicannon"));
+        Assert.Equal(1, Plays(sink, "weapon_multicannon_huge"));
+
+        // burst: the strongest single shot (medium, 0.55) over the first map cue (small, 0.35).
+        Assert.Equal("weapon_burst_medium", runtime.Audition("burst"));
+        Assert.Equal(1, Plays(sink, "weapon_burst_medium"));
+        Assert.Equal(0, Plays(sink, "weapon_burst_small"));
+    }
+
+    [Fact]
+    public void Audition_Alone_StaysOutOfLiveIndicators()
+    {
+        var sandbox = TestRepo.Sandbox("audition-stale-clean",
+            tapName: "tap.log");   // an existing but EMPTY tap log: a stream with no events
+        var options = Options(sandbox);
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Start(options, engine, sink, log);
+
+        runtime.Audition("pulse");
+        runtime.Audition("beam");
+
+        var snap = runtime.SnapshotStatus();
+        // Auditions must NOT mark the stream alive, count as shots, or inflate commands.
+        Assert.Null(snap.LastEventUtc);
+        Assert.Equal(0, snap.ShotsSeen);
+        Assert.Equal(0, snap.CommandsEmitted);
+        Assert.Equal(2, snap.Auditions);
     }
 
     [Fact]
