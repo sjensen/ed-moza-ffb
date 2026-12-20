@@ -82,13 +82,13 @@
       "type": "constant"
     },
     "DockingDenied": {
-      "axis": "y",
+      "axis": "x",
       "direction": 0,
-      "duration_ms": 150,
+      "duration_ms": 220,
       "enabled": true,
-      "magnitude": 0.15,
-      "period": 200,
-      "type": "constant"
+      "magnitude": 0.18,
+      "period": 29,
+      "type": "sine"
     },
     "DockingGranted": {
       "axis": "y",

@@ -76,6 +76,7 @@ public sealed class WeaponsRuntime : IDisposable
     private string? _journalSig;          // (newest journal file, length, mtime) change detector
     private int _commandCount;
     private DateTime _lastEventWall = DateTime.UtcNow;   // wall clock of the last tap event
+    private DateTime _lastClockLog = DateTime.MinValue;  // throttles the tick<->clock heartbeat
 
     private bool _tapMissingLogged;
     private bool _journalMissingLogged;
@@ -231,6 +232,27 @@ public sealed class WeaponsRuntime : IDisposable
         if (_weaponRuntime is null || _scheduler is null) return;
         var elapsed = (long)(DateTime.UtcNow - _lastEventWall).TotalMilliseconds;
         var now = _lastTickMs + elapsed;
+
+        // Tick<->wall-clock heartbeat. The tap only records game ticks, so a journal event (which has a
+        // real timestamp) could never be matched to a tap id - that is why "which id is the docking
+        // denied sound" could not be answered from the logs. One line a second makes it answerable.
+        if ((DateTime.UtcNow - _lastClockLog).TotalSeconds >= 1)
+        {
+            _lastClockLog = DateTime.UtcNow;
+            var line = $"clock tick={now} wall={DateTime.Now:HH:mm:ss.fff}\n";
+            _log?.Invoke(line.TrimEnd());
+            try
+            {
+                // The runtime's log callback only reaches the UI panel, so the heartbeat also goes to a
+                // file next to the tap capture - that is what makes a journal timestamp matchable.
+                var dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EDMozaTap");
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "weapons-clock.log"), line);
+            }
+            catch (Exception) { /* diagnostics must never kill the loop */ }
+        }
+
         _scheduler.Tick(now);
         foreach (var hit in _weaponRuntime.ReleaseExpired(now))
         {
@@ -330,6 +352,18 @@ public sealed class WeaponsRuntime : IDisposable
     /// <summary>The shared per-hit pipeline (live events and drain-end collapsed flushes).</summary>
     private void HandleHit(WeaponHit hit, long atMs)
     {
+        // Fired-voice trail: which tap id produced which voice, with a real clock. Without this, a
+        // haptic felt at a known moment (a docking denial, say) cannot be traced back to its id.
+        try
+        {
+            var dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EDMozaTap");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "weapons-fires.log"),
+                $"{DateTime.Now:HH:mm:ss.fff} id={hit.EventId} voice={hit.Voice} disp={hit.Disposition} tick={atMs}\n");
+        }
+        catch (Exception) { /* diagnostics must never kill the loop */ }
+
         var scheduler = _scheduler!;
         if (hit.Disposition == "refreshed")
         {
