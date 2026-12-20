@@ -8,10 +8,10 @@
       "family": "beam",
       "size": "large",
       "voice": "weapon_beam_large",
-      "kind": "start",
+      "kind": "post",
       "magnitude": 0.3,
-      "continuous": true,
-      "timeout_ms": 580,
+      "continuous": false,
+      "timeout_ms": 0,
       "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): single hardpoint, 500 ms refresh while held, stop by silence"
     },
     {

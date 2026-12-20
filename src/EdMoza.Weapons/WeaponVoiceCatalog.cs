@@ -39,6 +39,23 @@ public static class WeaponVoiceCatalog
     /// one. The engine multiplies the cue's measured level by this before choosing a band, so a
     /// small hardpoint genuinely lands in a lower band than a huge one on the same event id.
     /// </summary>
+    /// <summary>
+    /// The beam's two emitters alternate inside the weapon and the tap only reports the mount, re-posting
+    /// every ~500 ms. The switch is therefore represented as a rhythm: four short pulses per refresh with
+    /// dead air between them, so the operator feels the emitters taking turns instead of one continuous
+    /// buzz. The sink's continuous path cannot express a gap, so the beam cue is a re-posted impulse.
+    /// </summary>
+    private static List<VoiceStep> BeamPulses(double mag, int dirY)
+    {
+        var steps = new List<VoiceStep>();
+        for (var i = 0; i < 4; i++)
+        {
+            steps.Add(new VoiceStep("sine", mag, 60, 40, "y", DirY: dirY));
+            steps.Add(new VoiceStep("constant", 0.0, 65, 0, "y", DirY: dirY));
+        }
+        return steps;
+    }
+
     public static double SizeScale(string size) => size switch
     {
         "small" => 0.55,
@@ -149,13 +166,7 @@ public static class WeaponVoiceCatalog
         // switch is represented as a rhythm, not an invented second voice: two pulses per 500 ms refresh
         // with a dead zone between them, which is the part the operator can actually feel.
         if (family == "beam")
-            steps = new List<VoiceStep>
-            {
-                new("sine", mag, 140, 40, "y", DirY: dirY),
-                new("constant", 0.0, 110, 0, "y", DirY: dirY),
-                new("sine", mag, 140, 40, "y", DirY: dirY),
-                new("constant", 0.0, 110, 0, "y", DirY: dirY),
-            };
+            steps = BeamPulses(mag, dirY);
 
         // No tail on plasma: the 2.2 s sine was the bolt travelling away from the ship, which the
         // hull does not transmit, so it has no business on the stick (operator, live test).
@@ -182,13 +193,7 @@ public static class WeaponVoiceCatalog
             var dirY = RecoilDirY(family);
             var steps = new List<VoiceStep> { new(f.Type, mag, f.DurMs, f.PeriodMs, "y", DirY: dirY) };
             if (family == "beam")
-                steps = new List<VoiceStep>
-                {
-                    new("sine", mag, 140, 40, "y", DirY: dirY),
-                    new("constant", 0.0, 110, 0, "y", DirY: dirY),
-                    new("sine", mag, 140, 40, "y", DirY: dirY),
-                    new("constant", 0.0, 110, 0, "y", DirY: dirY),
-                };
+                steps = BeamPulses(mag, dirY);
             yield return new(BandedId(voiceId, band),
                 new Voice(BandedId(voiceId, band), VoiceLibrary.BlockAuto, new[] { new VoiceTrack(steps) }));
         }
