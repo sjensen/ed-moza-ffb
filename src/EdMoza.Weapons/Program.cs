@@ -537,6 +537,15 @@ many continuous voices refreshed, and which ids are still unmapped.
         Check("staged rail charge keeps its stage",
             WeaponVoiceCatalog.ParseFull("weapon_rail_charge_3") is { family: "rail_charge", stage: 3 });
 
+        // Rail stages must differ at the SAME band, or the ramp is only 1->2 (W9-QA nit 2).
+        static double Band2Mag(string id) => WeaponVoiceCatalog.BuildBanded(id)
+            .First(kv => kv.Key.EndsWith("_g2", StringComparison.Ordinal)).Value.Tracks[0].Seq[0].Mag;
+        var stage1 = Band2Mag("weapon_rail_charge_1");
+        var stage2 = Band2Mag("weapon_rail_charge_2");
+        var stage3 = Band2Mag("weapon_rail_charge_3");
+        Check("rail charge stages climb at the same band", stage1 < stage2 && stage2 < stage3);
+        Check("rail charge stage 3 reaches the full band level", Math.Abs(stage3 - 0.5) < 0.001);
+
         foreach (var f in failures) Console.WriteLine($"FAIL {f}");
         Console.WriteLine(failures.Count == 0 ? "selftest OK" : $"{failures.Count} failure(s)");
         return failures.Count == 0 ? 0 : 1;

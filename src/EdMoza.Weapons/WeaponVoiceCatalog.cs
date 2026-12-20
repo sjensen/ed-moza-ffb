@@ -143,9 +143,13 @@ public static class WeaponVoiceCatalog
         var (family, _, stage) = parsed.Value;
         if (!Families.TryGetValue(family, out var f)) yield break;
 
+        // The stage must survive banding, or rail stages 2 and 3 both land on band 2 at the same
+        // magnitude and the "ramp builds" claim is only 1->2 (W9-QA nit 2).
+        var stageScale = stage is { } s ? 0.5 + 0.25 * (s - 1) : 1.0;
+
         for (var band = 1; band <= BandCount; band++)
         {
-            var mag = Math.Round(Math.Clamp(BandLevels[band - 1], 0.0, 1.0), 2);
+            var mag = Math.Round(Math.Clamp(BandLevels[band - 1] * stageScale, 0.0, 1.0), 2);
             var steps = new List<VoiceStep> { new(f.Type, mag, f.DurMs, f.PeriodMs, "y") };
             if (family == "plasma")
                 steps.Add(new VoiceStep("sine", Math.Round(mag * 0.3, 2), 2200, 400, "y"));

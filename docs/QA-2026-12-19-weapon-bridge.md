@@ -27,7 +27,7 @@ voice for every band.
 
 The engine plays a fixed magnitude per voice, so each weapon voice is registered four times
 (`<id>_g1`..`<id>_g4`) and the sink selects the band from the cue's measured magnitude. Band centres are
-0.25 / 0.50 / 0.75 / 1.00; size stays in the id and sets the base level.
+0.25 / 0.50 / 0.75 / 1.00; size stays in the id as a label only — in banded mode the level comes from the band, and a staged rail charge scales it so the ramp builds stage by stage.
 
 Real distribution from the Anaconda capture — all four bands in use, so this is not a single-level feel
 with extra plumbing:
