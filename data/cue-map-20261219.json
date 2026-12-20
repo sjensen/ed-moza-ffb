@@ -9,7 +9,7 @@
       "size": "large",
       "voice": "weapon_beam_large",
       "kind": "start",
-      "magnitude": 0.3,
+      "magnitude": 0.2,
       "continuous": true,
       "timeout_ms": 5000,
       "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): single hardpoint, 500 ms refresh while held, stop by silence"

@@ -59,15 +59,14 @@ public static class WeaponVoiceCatalog
     /// <summary>
     /// Period of the continuous (held) waveform, in ms. The sink used to hardcode 50 ms for every
     /// continuous voice, which is a 20 Hz buzz - no matter what the family asked for. The beam's two
-    /// emitters alternate and the tap cannot see the switch, so the beam uses a slow 125 ms sine: the
-    /// force swings through zero eight times a second, which is felt as a pulse with a gap rather than
-    /// a solid hum.
+    /// emitters alternate and the tap cannot see the switch. Operator wants a buzz, not a pulse, so the
+    /// beam runs a 30 ms sine (~33 Hz) - high enough to read as vibration rather than a rocking pulse.
     /// </summary>
     public static int ContinuousPeriod(string voice)
     {
         foreach (var family in Families.Keys)
             if (voice.Contains(family, StringComparison.Ordinal))
-                return family == "beam" ? 125 : 50;
+                return family == "beam" ? 30 : 50;
         return 50;
     }
 
