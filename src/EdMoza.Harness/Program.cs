@@ -2,12 +2,16 @@
 //
 // Modes:
 //   replay <scenario.json>   feed fixture causes through the engine (zero hardware).
-//   live  [--dir <telemetry>]  connect to ED while it runs and show real parsing.
+//   live  [--dir <telemetry>] [--config <file>]  connect to ED while it runs and
+//           show real parsing; with weapons.enabled:true in the bridge config it
+//           also starts the weapon-haptics runtime (W10, t_79621b29).
 //   memscan [--dir <out>] [--seconds N] [--hz H]  self-verify runtime memory location.
 //   list                       list the bundled replay scenarios.
 //
 // Flags:
 //   --json      emit newline-delimited JSON of signals + causes (scripts/tests).
+//   --config    live: bridge config.json path (default: EDMOZA_CONFIG_ROOT, else a
+//               writable CWD, else %LOCALAPPDATA%\EDMozaBridge — the GUI's file).
 //   --once      replay: run to completion and exit (default).
 //   --send      request hardware send (M2). Currently a documented no-op: the
 //               harness proves the pipeline without writing to the stick.
@@ -72,7 +76,7 @@ internal static class Program
 "ED-MOZA FFB diagnostics harness (M1)\n"
 + "\nUSAGE:\n"
 + "  edmoza-harness replay <scenario.json> [--json] [--once]\n"
-+ "  edmoza-harness live [--dir <telemetry>] [--json]\n"
++ "  edmoza-harness live [--dir <telemetry>] [--config <file>] [--json]\n"
 + "  edmoza-harness memscan [--dir <out>] [--seconds N] [--hz H] [--telemetry <ed-saved-games>]\n"
 + "                                 [--verbose] [--log-level debug|info|warn|error]\n"
 + "  edmoza-harness pointerscan --target <hex-addr> [--process <name>] [--module <name>]\n"
@@ -94,6 +98,10 @@ internal static class Program
 + "  --once   replay: run to completion and exit (default).\n"
 + "  --send   request hardware send (M2). Documented no-op: the harness proves\n"
 + "           the pipeline without writing to the stick.\n"
++ "  --config live: bridge config.json path (default: EDMOZA_CONFIG_ROOT, else a\n"
++ "           writable CWD, else %LOCALAPPDATA%\\EDMozaBridge — the GUI's file).\n"
++ "           With weapons.enabled:true the live bridge also starts the weapon\n"
++ "           haptics runtime (W10).\n"
 + "  --dir    telemetry directory override for live (FR-8), or bridge.log output\n"
 + "           dir for memscan.\n"
 + "  --telemetry memscan: ED Saved Games dir to read Status.json + journal tail from for\n"
@@ -147,8 +155,12 @@ internal static class Program
     {
         bool jsonOut = args.Contains("--json");
         string? dir = null;
+        string? configPath = null;
         for (int i = 0; i < args.Length; i++)
+        {
             if (args[i] == "--dir" && i + 1 < args.Length) dir = args[i + 1];
+            if ((args[i] == "--config" || args[i] == "-c") && i + 1 < args.Length) configPath = args[i + 1];
+        }
 
         var engine = new EffectEngine();
         var log = new EventLog();
@@ -160,8 +172,20 @@ internal static class Program
             return 2;
         }
 
+        // W10 (t_79621b29): the bridge's weapons section — the SAME config.json the
+        // GUI reads. A missing file is the silent today-behavior; a malformed file
+        // logs one line and keeps weapons off. Never crashes the bridge.
+        var weaponsSection = EdMoza.Harness.Weapons.BridgeConfigFile.Load(configPath,
+            line => log.LogLine(line, source: "live"));
+
         var stop = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
+
+        // W10 (t_79621b29): start the weapon-haptics runtime through the seam AFTER
+        // the engine/bridge are live. Null (disabled or a bad path) is a normal,
+        // silent-at-info outcome — exactly as today's startup behaves. Never throws.
+        var weapons = EdMoza.Harness.Weapons.WeaponsBridge.TryStart(weaponsSection, engine,
+            line => log.LogLine(line, source: "weapons"));
 
         try
         {
@@ -187,6 +211,11 @@ internal static class Program
         }
         finally
         {
+            // W10 (t_79621b29): end the weapons tail thread + file handles BEFORE
+            // the bridge stops (Ctrl-C, loop exit, or an exception — the single
+            // shutdown point). No orphaned handles, no exception on shutdown.
+            try { weapons?.Runtime?.Dispose(); }
+            catch (Exception) { /* shutdown must never throw */ }
             bridge.Stop();
         }
         return 0;
