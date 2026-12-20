@@ -43,7 +43,7 @@ public static class VoicePlan
         ["cannon_feed"] = new(10, 120, "impulse", 0, "magazine feed clunk, arrives 3.85 s after the shot"),
         ["frag"] = new(18, 180, "impulse", 0, "one event per shot, 3.25 s reload"),
         ["plasma"] = new(20, 350, "impulse", 0, "thump only - the old 2.2 s tail was the bolt in flight, not the ship (operator)"),
-        ["rail"] = new(5, 260, "impulse", 0, "discharge after a 950 ms staged charge"),
+        ["rail"] = new(0, 90, "impulse", 0, "discharge: instant attack, short decay - a snap, not a 260 ms shove"),
         ["rail_charge"] = new(0, 120, "impulse", 0, "buzz arrives at full level immediately; a 200 ms ramp attack made it feel late"),
         ["missile"] = new(30, 250, "impulse", 0, "launch impulse only; flight and impact are out of scope"),
     };

@@ -237,6 +237,8 @@ public sealed class MountBinder
         // Bound: the voice must carry the mount size, and the gain must land in the matching band.
         // `size` is still typed string? , but every path past the bind block set it (either the
         // bound lookup hit or the fired bind assigned a dequeued slot) - so forgive the container.
+        if (Environment.GetEnvironmentVariable("EDMOZA_DEBUG_BIND") == "1")
+            _log?.Invoke($"BIND id={hit.EventId} obj={hit.GameObject} mount='{mount}' -> {size} (cue {hit.Size})");
         var voice = WeaponVoiceCatalog.WithSize(hit.Voice, size!) ?? hit.Voice;
         var gain = hit.Magnitude
                    * WeaponVoiceCatalog.SizeScaleOf(size!)
