@@ -108,7 +108,7 @@
       "size": "medium",
       "voice": "weapon_missile_medium",
       "kind": "post",
-      "magnitude": 0.5,
+      "magnitude": 0.6,
       "continuous": false,
       "timeout_ms": 0,
       "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): launch id; 3737837460 is flight, deliberately ignored"
