@@ -31,7 +31,7 @@ public static class WeaponVoiceCatalog
             ["rail"]           = ("constant", 0.85, 260, 200),
             ["rail_charge"]    = ("ramp",     0.50, 950, 200),
             ["missile"]        = ("ramp",     0.60, 220, 200),    // push must finish before the missile is away (operator)
-            ["beam"]           = ("sine",     0.35, 500, 50),
+            ["beam"]           = ("sine",     0.35, 440, 50),    // 440 of the 500 ms refresh, so each emitter switch leaves a ~60 ms gap (operator)
         };
 
     /// <summary>
