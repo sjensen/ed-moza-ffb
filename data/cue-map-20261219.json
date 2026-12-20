@@ -163,7 +163,7 @@
       "size": "medium",
       "voice": "weapon_rail_charge_1",
       "kind": "post",
-      "magnitude": 0.3,
+      "magnitude": 0.18,
       "continuous": false,
       "timeout_ms": 0,
       "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): charge stage 1 (t=250 ms)"
@@ -174,7 +174,7 @@
       "size": "medium",
       "voice": "weapon_rail_charge_2",
       "kind": "post",
-      "magnitude": 0.45,
+      "magnitude": 0.28,
       "continuous": false,
       "timeout_ms": 0,
       "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): charge stage 2 (t=297 ms)"
@@ -185,7 +185,7 @@
       "size": "medium",
       "voice": "weapon_rail_charge_3",
       "kind": "post",
-      "magnitude": 0.6,
+      "magnitude": 0.38,
       "continuous": false,
       "timeout_ms": 0,
       "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): charge stage 3 (t=703 ms)"
@@ -196,7 +196,7 @@
       "size": "medium",
       "voice": "weapon_rail_fire",
       "kind": "post",
-      "magnitude": 0.7,
+      "magnitude": 0.41,
       "continuous": false,
       "timeout_ms": 0,
       "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): discharge (t=1203 ms)"

@@ -28,8 +28,8 @@ public static class WeaponVoiceCatalog
             ["cannon_feed"]    = ("sine",     0.35, 120, 40),
             ["frag"]           = ("constant", 0.90, 65,  200),    // cannon punch, shorter: same force, less of it (operator)
             ["plasma"]         = ("constant", 0.80, 350, 200),
-            ["rail"]           = ("constant", 0.85, 260, 200),
-            ["rail_charge"]    = ("ramp",     0.50, 950, 200),
+            ["rail"]           = ("constant", 0.60, 95,  200),  // release punches like the cannon (operator), not a 260 ms shove
+            ["rail_charge"]    = ("sine",     0.50, 420, 20),   // electric buzz while charging, then a punch (operator)
             ["missile"]        = ("ramp",     0.60, 220, 200),    // push must finish before the missile is away (operator)
             ["beam"]           = ("sine",     0.35, 410, 50),    // option B: deeper ~90 ms gap at each emitter switch (operator audition)
         };
@@ -206,7 +206,7 @@ public static class WeaponVoiceCatalog
     /// </summary>
     public static int RecoilDirY(string family) => family switch
     {
-        "cannon" or "cannon_feed" or "multicannon" or "frag" or "plasma" or "rail" or "missile" => 18000,
+        "cannon" or "cannon_feed" or "multicannon" or "frag" or "plasma" or "rail" or "rail_charge" or "missile" => 18000,
         _ => 0,
     };
 
