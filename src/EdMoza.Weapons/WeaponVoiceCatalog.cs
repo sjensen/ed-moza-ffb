@@ -23,7 +23,7 @@ public static class WeaponVoiceCatalog
         {
             ["pulse"]          = ("sine",     0.55, 60,  18),   // slower waveform - operator wanted the voice a little lower
             ["burst"]          = ("sine",     0.55, 70,  12),
-            ["multicannon"]    = ("constant", 0.70, 45, 200),  // sharp pop per round, NOT a buzz (operator: "sharp pops not a buzz")
+            ["multicannon"]    = ("constant", 0.70, 30, 200),  // sharp pop per round, NOT a buzz (operator); 30 ms reads crisper against the 156 ms cadence
             ["cannon"]         = ("constant", 0.60, 95, 200),    // single sharp thump (operator: too strong at 0.95)
             ["cannon_feed"]    = ("sine",     0.35, 120, 40),
             ["frag"]           = ("constant", 0.90, 65,  200),    // cannon punch, shorter: same force, less of it (operator)

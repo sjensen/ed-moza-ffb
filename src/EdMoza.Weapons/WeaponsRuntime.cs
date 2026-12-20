@@ -39,8 +39,14 @@ public sealed class WeaponsRuntimeOptions
     /// </summary>
     public bool ManualStep { get; init; }
 
-    /// <summary>Fixed internal reliability-poll interval, mirroring LiveBridge.FallbackPollSec.</summary>
-    public double FallbackPollSec { get; init; } = LiveBridge.FallbackPollSec;
+    /// <summary>
+    /// Fixed poll interval. The weapons runtime deliberately does not inherit LiveBridge's lazy fallback:
+    /// a FileSystemWatcher wake is OS-scheduled and may be delayed or coalesced by tens of milliseconds,
+    /// and on a 156 ms autocannon cadence that jitter is exactly the "close but not exactly in sync" the
+    /// operator reports. The tap file is tiny and local, so an 8 ms poll costs nothing and removes the
+    /// watcher's latency from the path.
+    /// </summary>
+    public double FallbackPollSec { get; init; } = 0.008;
 }
 
 /// <summary>
@@ -93,7 +99,7 @@ public sealed class WeaponsRuntime : IDisposable
         _engine = engine;
         _sink = sink;
         _log = log;
-        _fallbackPoll = options.FallbackPollSec > 0 ? options.FallbackPollSec : LiveBridge.FallbackPollSec;
+        _fallbackPoll = options.FallbackPollSec > 0 ? options.FallbackPollSec : 0.008;
     }
 
     /// <summary>The resolved tap log path.</summary>
