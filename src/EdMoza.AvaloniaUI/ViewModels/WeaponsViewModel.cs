@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using EdMoza.Weapons;
+
+namespace EdMoza.AvaloniaUI.ViewModels
+{
+    /// <summary>
+    /// W15 (t_e07ce1c5): the Weapons panel. Reads EVERY displayed value from the LIVE
+    /// <see cref="WeaponsRuntime"/> (via <see cref="SnapshotStatus"/>) and the shared Config —
+    /// never from hardcoded guesses. The panel is read-only w.r.t. the engine: audition ships
+    /// the family's voice through the runtime's real scheduler/sink (same force path as a shot),
+    /// and the master-gain / weapons-enable controls are applied hot through the same
+    /// <c>ApplyLiveConfig</c> path the rest of the bridge uses.
+    /// </summary>
+    public sealed class WeaponsViewModel : INotifyPropertyChanged
+    {
+        private readonly Func<WeaponsRuntime?> _runtime;
+        private readonly Func<Config> _config;
+        private readonly Func<bool> _engineRunning;
+        private readonly Action<string> _log;
+
+        private bool _active;
+        private bool _off;
+        private bool _waitingForEngine;
+        private string _offReason = "";
+        private string _cueMapText = "";
+        private string _fitText = "";
+        private string _tapLogText = "";
+        private string _tapAgeText = "";
+        private string _engineStateText = "";
+        private IReadOnlyList<string> _families = Array.Empty<string>();
+        private int _shotsSeen;
+        private int _commandsEmitted;
+        private int _duplicates;
+        private int _unmapped;
+        private int _rateCapped;
+        private int _suppressed;
+        private int _confirmed;
+        private int _started;
+        private int _stopped;
+
+        public WeaponsViewModel(
+            Func<WeaponsRuntime?> runtime,
+            Func<Config> config,
+            Func<bool> engineRunning,
+            Action<string> log)
+        {
+            _runtime = runtime;
+            _config = config;
+            _engineRunning = engineRunning;
+            _log = log;
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        private void OnPropertyChanged([CallerMemberName] string? name = null)
+            => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+        // ---- Status block ----
+        public string EngineStateText { get => _engineStateText; private set { if (_engineStateText != value) { _engineStateText = value; OnPropertyChanged(); } } }
+        public bool IsActive { get => _active; private set { if (_active != value) { _active = value; OnPropertyChanged(); } } }
+        public bool IsOff { get => _off; private set { if (_off != value) { _off = value; OnPropertyChanged(); } } }
+        public bool IsWaitingForEngine { get => _waitingForEngine; private set { if (_waitingForEngine != value) { _waitingForEngine = value; OnPropertyChanged(); } } }
+        public string OffReason { get => _offReason; private set { if (_offReason != value) { _offReason = value; OnPropertyChanged(); } } }
+        public string CueMapText { get => _cueMapText; private set { if (_cueMapText != value) { _cueMapText = value; OnPropertyChanged(); } } }
+        public string FitText { get => _fitText; private set { if (_fitText != value) { _fitText = value; OnPropertyChanged(); } } }
+        public string TapLogText { get => _tapLogText; private set { if (_tapLogText != value) { _tapLogText = value; OnPropertyChanged(); } } }
+        public string TapAgeText { get => _tapAgeText; private set { if (_tapAgeText != value) { _tapAgeText = value; OnPropertyChanged(); } } }
+
+        // ---- Voice audition ----
+        public IReadOnlyList<string> Families
+        {
+            get => _families;
+            private set { _families = value; OnPropertyChanged(); }
+        }
+
+        // ---- Live counters ----
+        public int ShotsSeen { get => _shotsSeen; private set { if (_shotsSeen != value) { _shotsSeen = value; OnPropertyChanged(); } } }
+        public int CommandsEmitted { get => _commandsEmitted; private set { if (_commandsEmitted != value) { _commandsEmitted = value; OnPropertyChanged(); } } }
+        public int DuplicatesCollapsed { get => _duplicates; private set { if (_duplicates != value) { _duplicates = value; OnPropertyChanged(); } } }
+        public int Unmapped { get => _unmapped; private set { if (_unmapped != value) { _unmapped = value; OnPropertyChanged(); } } }
+        public int RateCapped { get => _rateCapped; private set { if (_rateCapped != value) { _rateCapped = value; OnPropertyChanged(); } } }
+        public int Suppressed { get => _suppressed; private set { if (_suppressed != value) { _suppressed = value; OnPropertyChanged(); } } }
+        public int Confirmed { get => _confirmed; private set { if (_confirmed != value) { _confirmed = value; OnPropertyChanged(); } } }
+        public int Started { get => _started; private set { if (_started != value) { _started = value; OnPropertyChanged(); } } }
+        public int Stopped { get => _stopped; private set { if (_stopped != value) { _stopped = value; OnPropertyChanged(); } } }
+
+        // ---- Controls (hot-applied through the config path the bridge already uses) ----
+        // The enable toggle and master-gain edit the SHARED config object; the bridge's own
+        // 500 ms PollConfigChanges tick (MainWindow.RefreshTick) then applies the change live
+        // when the engine is running — the exact same config path every other edit uses, with
+        // no forced apply (and no crash) while the engine is stopped.
+        public bool WeaponsEnabled
+        {
+            get => _config().Weapons.Enabled;
+            set
+            {
+                if (_config().Weapons.Enabled == value) return;
+                _config().Weapons = _config().Weapons with { Enabled = value };
+                OnPropertyChanged();
+            }
+        }
+
+        public double MasterGain
+        {
+            get => _config().MasterGain;
+            set
+            {
+                var clamped = Math.Clamp(value, 0, 10);
+                if (Math.Abs(_config().MasterGain - clamped) < 1e-9) return;
+                _config().MasterGain = clamped;
+                OnPropertyChanged();
+            }
+        }
+
+        /// <summary>Trigger one family's voice through the real force path.</summary>
+        public void Audition(string family)
+        {
+            var rt = _runtime();
+            if (rt is null) { _log("weapons: audition skipped - runtime not running"); return; }
+            rt.Audition(family);
+            Refresh();   // reflect the click's effect on the counters immediately
+        }
+
+        /// <summary>Zero the live counters.</summary>
+        public void ResetCounters()
+        {
+            _runtime()?.ResetCounters();
+            Refresh();
+        }
+
+        /// <summary>
+        /// Re-read every displayed value from the live runtime + config. Called once per
+        /// UI refresh tick. Never throws: a not-yet-running engine reads as "waiting for engine",
+        /// an inert runtime as OFF with its reason.
+        /// </summary>
+        public void Refresh()
+        {
+            try
+            {
+                RefreshCore();
+            }
+            catch (Exception e)
+            {
+                _log($"weapons: panel refresh failed ({e.Message})");
+            }
+        }
+
+        private void RefreshCore()
+        {
+            var runtime = _runtime();
+            var config = _config();
+            var engineRunning = _engineRunning();
+
+            // Families are static for the lifecycle of a runtime; refresh them each tick so a
+            // freshly started runtime fills the button set even if the panel opened first.
+            Families = runtime?.Families ?? Array.Empty<string>();
+
+            if (runtime is null)
+            {
+                if (!engineRunning)
+                {
+                    IsWaitingForEngine = true;
+                    IsActive = false;
+                    IsOff = false;
+                    EngineStateText = "waiting for engine";
+                    OffReason = "the runtime engine has not been loaded yet";
+                }
+                else
+                {
+                    IsWaitingForEngine = false;
+                    IsActive = false;
+                    IsOff = true;
+                    EngineStateText = "OFF";
+                    OffReason = config.Weapons.Enabled
+                        ? "weapons runtime not available (weapons DLL missing)"
+                        : "disabled in config (weapons.enabled = false)";
+                }
+                CueMapText = config.Weapons.CueMap;
+                FitText = "no loadout detected";
+                TapLogText = config.Weapons.TapLog;
+                TapAgeText = "";
+                SetCounters(0, 0, 0, 0, 0, 0, 0, 0, 0);
+                return;
+            }
+
+            var snap = runtime.SnapshotStatus();
+            IsWaitingForEngine = false;
+            IsActive = snap.Active;
+            IsOff = !snap.Active;
+            EngineStateText = snap.Active ? "ACTIVE" : "OFF";
+            OffReason = snap.OffReason ?? "";
+
+            CueMapText = snap.Active
+                ? $"{snap.CueMapPath} - {snap.VoiceCount} voices"
+                : snap.CueMapPath;
+            FitText = string.IsNullOrWhiteSpace(snap.FitSummary)
+                ? "no loadout detected"
+                : snap.FitSummary;
+            TapLogText = snap.TapLog;
+            TapAgeText = FormatTapAge(snap.LastEventUtc);
+
+            SetCounters(snap.ShotsSeen, snap.CommandsEmitted, snap.DuplicatesCollapsed,
+                snap.Unmapped, snap.RateCapped, snap.Suppressed, snap.Confirmed,
+                snap.Started, snap.Stopped);
+        }
+
+        private static string FormatTapAge(DateTime? lastUtc)
+        {
+            if (lastUtc is null) return "no events yet";
+            var age = DateTime.UtcNow - lastUtc.Value;
+            var text = age.TotalSeconds < 60
+                ? $"{Math.Max(0, (int)age.TotalSeconds)}s"
+                : $"{age.TotalMinutes:0}m";
+            return $"last event {text} ago";
+        }
+
+        private void SetCounters(int shots, int commands, int dups, int unmapped,
+            int capped, int suppressed, int confirmed, int started, int stopped)
+        {
+            ShotsSeen = shots;
+            CommandsEmitted = commands;
+            DuplicatesCollapsed = dups;
+            Unmapped = unmapped;
+            RateCapped = capped;
+            Suppressed = suppressed;
+            Confirmed = confirmed;
+            Started = started;
+            Stopped = stopped;
+        }
+    }
+}
