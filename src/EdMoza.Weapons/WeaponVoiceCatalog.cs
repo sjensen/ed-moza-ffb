@@ -29,7 +29,7 @@ public static class WeaponVoiceCatalog
             ["frag"]           = ("constant", 0.90, 65,  200),    // cannon punch, shorter: same force, less of it (operator)
             ["plasma"]         = ("constant", 0.80, 350, 200),
             ["rail"]           = ("constant", 0.60, 95,  200),  // release punches like the cannon (operator), not a 260 ms shove
-            ["rail_charge"]    = ("sine",     0.50, 100, 20),  // one pulse per charge event; 60 ms at low level was below the felt floor (aborts buzzed nothing)   // one 90 ms stage of the three-step charge ladder (operator: 3 buzzes, rising, then the punch)
+            ["rail_charge"]    = ("sine",     0.50, 150, 20),  // one pulse per charge event; 60 ms at low level was below the felt floor (aborts buzzed nothing)   // one 90 ms stage of the three-step charge ladder (operator: 3 buzzes, rising, then the punch)
             ["missile"]        = ("ramp",     0.60, 220, 200),    // push must finish before the missile is away (operator)
             ["beam"]           = ("sine",     0.35, 410, 50),    // option B: deeper ~90 ms gap at each emitter switch (operator audition)
         };
@@ -231,6 +231,8 @@ public static class WeaponVoiceCatalog
         // with a dead zone between them, which is the part the operator can actually feel.
         if (family == "beam")
             steps = BeamPulses(mag, dirY);
+        if (family == "rail" && stage is null)
+            steps = RailDischarge(mag, dirY);
 
         // No tail on plasma: the 2.2 s sine was the bolt travelling away from the ship, which the
         // hull does not transmit, so it has no business on the stick (operator, live test).
@@ -238,6 +240,17 @@ public static class WeaponVoiceCatalog
         var track = new VoiceTrack(steps);
         return new Voice(voiceId, VoiceLibrary.BlockAuto, new[] { track });
     }
+
+    /// <summary>
+    /// The rail discharge is not a bare thump: it is the coil's electric crack INTO the kick (operator,
+    /// live test: "the final discharge is not just the punch it is a buzz and a punch"). Two steps on
+    /// one track, so it plays as a single gesture on a single block instead of two competing voices.
+    /// </summary>
+    private static List<VoiceStep> RailDischarge(double mag, int dirY) => new()
+    {
+        new("sine", Math.Round(Math.Clamp(mag * 0.65, 0.0, 1.0), 2), 55, 25, "y", DirY: dirY),
+        new("constant", mag, 90, 0, "y", DirY: dirY),
+    };
 
     /// <summary>One voice per level band for a cue voice id.</summary>
     public static IEnumerable<KeyValuePair<string, Voice>> BuildBanded(string voiceId)
@@ -258,6 +271,10 @@ public static class WeaponVoiceCatalog
             var steps = new List<VoiceStep> { new(f.Type, mag, f.DurMs, f.PeriodMs, "y", DirY: dirY) };
             if (family == "beam")
                 steps = BeamPulses(mag, dirY);
+            // BuildAll installs ONLY banded voices, so the discharge recipe must be applied here too -
+            // without it the crack+punch gesture never reached the engine.
+            if (family == "rail" && stage is null)
+                steps = RailDischarge(mag, dirY);
             yield return new(BandedId(voiceId, band),
                 new Voice(BandedId(voiceId, band), VoiceLibrary.BlockAuto, new[] { new VoiceTrack(steps) }));
         }

@@ -38,7 +38,10 @@ public sealed class MozaHapticSink : IHapticSink
 
     public void Play(in HapticCommand c)
     {
-        var at = c.AtMs / 1000.0;   // the engine's clock is seconds; captures are milliseconds
+        // CRITICAL: the engine's clock is WINDOWS time in seconds (DateTime ticks / 1e7), not the game's
+        // tick and not seconds since start. Passing the tap's game tick made LatencyMs() compute about
+        // 63 333 000 000 000 ms of "compensation", and the device collapsed every multi-voice gesture.
+        var at = EngineNow();
 
         if (c.Shape == "stop")
         {
@@ -65,10 +68,30 @@ public sealed class MozaHapticSink : IHapticSink
         if (played is null)
         {
             Refused++;
+            Trail($"{c.Voice} band={voiceId} REFUSED (not registered) at={c.AtMs}");
             _log?.Invoke($"refused {voiceId}: not registered with the engine");
             return;
         }
         Played++;
+        Trail($"{c.Voice} band={voiceId} played gain={c.Gain:0.00} at={c.AtMs}");
+    }
+
+    /// <summary>
+    /// Sink-level trail: what the engine was actually asked to play, and whether it accepted it. The
+    /// fires trail records hits the ENGINE decided to fire; this records whether the SINK could play
+    /// them, which is the difference between "we mapped it" and "the stick was driven".
+    /// </summary>
+    private static void Trail(string line)
+    {
+        try
+        {
+            var dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EDMozaTap");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "haptic-played.log"),
+                $"{DateTime.Now:HH:mm:ss.fff} {line}\n");
+        }
+        catch (Exception) { }
     }
 
     /// <summary>
@@ -103,9 +126,15 @@ public sealed class MozaHapticSink : IHapticSink
         {
             var spec = new EffectSpec(voice, "sine", 0.0, 0, _axis, Continuous: true,
                 PeriodMs: WeaponVoiceCatalog.ContinuousPeriod(voice));
-            _engine.UpdateContinuous(spec, 0.0, "weapon", voice, atMs / 1000.0);
+            _engine.UpdateContinuous(spec, 0.0, "weapon", voice, EngineNow());
         }
     }
+
+    /// <summary>
+    /// The engine's own now, in ITS clock domain: UTC DateTime ticks / 10^7 seconds (local time is 18 000 000 ms off in EST). Any other value makes
+    /// the engine compensate for a phantom delay (measured: 63933317024731 ms when fed a game tick).
+    /// </summary>
+    private static double EngineNow() => DateTime.UtcNow.Ticks / 10_000_000.0;
 
     public void Stop(string voice, long atMs, string reason)
     {
@@ -119,7 +148,7 @@ public sealed class MozaHapticSink : IHapticSink
             var banded = WeaponVoiceCatalog.BandedId(voice, band);
             var bandedSpec = new EffectSpec(banded, "sine", 0.0, 0, _axis, Continuous: true,
                 PeriodMs: WeaponVoiceCatalog.ContinuousPeriod(banded));
-            _engine.UpdateContinuous(bandedSpec, 0.0, "weapon", banded, atMs / 1000.0);
+            _engine.UpdateContinuous(bandedSpec, 0.0, "weapon", banded, EngineNow());
         }
 
         var spec = new EffectSpec(voice, "sine", 0.0, 0, _axis, Continuous: true,

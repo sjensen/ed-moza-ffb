@@ -2953,6 +2953,8 @@ public sealed class EffectEngine
 
     private void Emit(Signal signal)
     {
+        if (signal.EffectName?.StartsWith("weapon_rail", StringComparison.OrdinalIgnoreCase) == true)
+            RailTrail(signal);
         foreach (var cb in _callbacks)
         {
             try { cb(signal); }
@@ -2965,6 +2967,20 @@ public sealed class EffectEngine
             }
         }
         TotalSignals++;
+    }
+
+    /// <summary>Diagnostic: the engine's own view of the rail gesture, one line per signal.</summary>
+    private static void RailTrail(Signal s)
+    {
+        try
+        {
+            var dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EDMozaTap");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "engine-rail.log"),
+                $"{DateTime.Now:HH:mm:ss.fff} clock={s.EmittedAtSec:0.000} op={s.Operation} name={s.EffectName} dur={s.DurationMs} mag={s.Magnitude:0.00} block={s.EffectBlock} lat={s.LatencyMs:0.0}\n");
+        }
+        catch (Exception) { }
     }
 
     private void ReportSubscriberError(Exception ex, Signal signal)
