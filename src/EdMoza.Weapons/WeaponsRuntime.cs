@@ -205,7 +205,9 @@ public sealed class WeaponsRuntime : IDisposable
         if (_stopped || _map is null || _scheduler is null || _weaponRuntime is null) return;
         DrainTap();
         CheckJournalChange();
-        IdleTick();
+        // Live only: in ManualStep the caller owns the clock (and the offline parity tests compare this
+        // path against `simulate`, which has no wall clock to advance).
+        if (!_options.ManualStep) IdleTick();
     }
 
     /// <summary>

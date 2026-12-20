@@ -51,6 +51,12 @@ public sealed class WeaponEngine
     // is the release signature: remember it, and if no kind=1 lands on that same tick within the grace
     // window, let the voice go. This is what stops the beam with the trigger instead of a timeout.
     private readonly Dictionary<(uint id, ulong obj), long> _pendingStop = new();
+
+    // One pulse shot emits two different ids 16 ms apart on the same object (measured 84440062 vs
+    // 84440078), so the stick got a double-strike per shot. Same family, same object, inside this
+    // window = the same shot, no matter which id carried it.
+    private readonly Dictionary<(string family, ulong obj), (long tick, uint id)> _lastFamilyFire = new();
+    private const int CrossIdMs = 40;
     private const int StopGraceMs = 150;
     public int IgnoredCount { get; private set; }
     public int Released { get; private set; }
@@ -150,6 +156,20 @@ public sealed class WeaponEngine
                 cue.Family, cue.Size, cue.Kind, 0, "rate_capped"));
             return hits;
         }
+
+        // Cross-id collapse: a second id for the same family on the same object within 40 ms is the same
+        // shot arriving twice, not a second round.
+        var familyKey = (cue.Family, e.GameObject);
+        if (_lastFamilyFire.TryGetValue(familyKey, out var lastFamily)
+            && lastFamily.id != e.EventId                    // a DIFFERENT id...
+            && e.TickMs - lastFamily.tick < CrossIdMs)        // ...inside the same shot's window
+        {
+            Deduped++;
+            hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, cue.Voice,
+                cue.Family, cue.Size, cue.Kind, 0, "deduped"));
+            return hits;
+        }
+        _lastFamilyFire[familyKey] = (e.TickMs, e.EventId);
 
         _lastFire[key] = e.TickMs;
         _recentStarts.Enqueue(e.TickMs);

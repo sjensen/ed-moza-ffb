@@ -46,7 +46,9 @@ public class WeaponsRuntimeTests
         //     --capture evidence/tap-capture-20261219/tap-burst-laser.log \
         //     --map data/cue-map-20261219.json
         // before this test was written - the number is real, never guessed).
-        const int expectedCommands = 108;
+        // 108 -> 84 when the cross-id collapse landed: one shot can be reported by two different ids
+        // ~16 ms apart on the same object (measured on pulse), and that is one shot, not two.
+        const int expectedCommands = 84;
 
         var capture = TestRepo.CapturePath();
         if (!File.Exists(capture))
