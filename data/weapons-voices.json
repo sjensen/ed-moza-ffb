@@ -1,0 +1,112 @@
+{
+  "voices": [
+    {
+      "family": "beam",
+      "size": "large",
+      "gain": 0.64,
+      "shape": "sine",
+      "durationMs": 500,
+      "dirY": 0,
+      "tail": null
+    },
+    {
+      "family": "plasma",
+      "size": "large",
+      "gain": 0.25,
+      "shape": "constant",
+      "durationMs": 350,
+      "dirY": 18000,
+      "tail": null
+    },
+    {
+      "family": "frag",
+      "size": "large",
+      "gain": 0.5,
+      "shape": "constant",
+      "durationMs": 200,
+      "dirY": 18000,
+      "tail": null
+    },
+    {
+      "family": "cannon",
+      "size": "huge",
+      "gain": 0.5,
+      "shape": "constant",
+      "durationMs": 95,
+      "dirY": 18000,
+      "tail": null
+    },
+    {
+      "family": "cannon_feed",
+      "size": "huge",
+      "gain": 0.25,
+      "shape": "sine",
+      "durationMs": 120,
+      "dirY": 18000,
+      "tail": null
+    },
+    {
+      "family": "pulse",
+      "size": "medium",
+      "gain": 0.5,
+      "shape": "sine",
+      "durationMs": 60,
+      "dirY": 0,
+      "tail": null
+    },
+    {
+      "family": "burst",
+      "size": "small",
+      "gain": 0.25,
+      "shape": "sine",
+      "durationMs": 70,
+      "dirY": 0,
+      "tail": null
+    },
+    {
+      "family": "missile",
+      "size": "medium",
+      "gain": 0.25,
+      "shape": "constant",
+      "durationMs": 250,
+      "dirY": 18000,
+      "tail": null
+    },
+    {
+      "family": "multicannon",
+      "size": "large",
+      "gain": 0.5,
+      "shape": "sine",
+      "durationMs": 90,
+      "dirY": 18000,
+      "tail": null
+    },
+    {
+      "family": "multicannon",
+      "size": "huge",
+      "gain": 0.75,
+      "shape": "sine",
+      "durationMs": 90,
+      "dirY": 18000,
+      "tail": null
+    },
+    {
+      "family": "rail",
+      "size": "medium",
+      "gain": 0.25,
+      "shape": "constant",
+      "durationMs": 260,
+      "dirY": 18000,
+      "tail": null
+    },
+    {
+      "family": "burst",
+      "size": "medium",
+      "gain": 0.5,
+      "shape": "sine",
+      "durationMs": 70,
+      "dirY": 0,
+      "tail": null
+    }
+  ]
+}

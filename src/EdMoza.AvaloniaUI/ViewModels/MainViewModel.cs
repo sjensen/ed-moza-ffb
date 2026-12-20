@@ -1366,6 +1366,7 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 TapLogPath = w.TapLog ?? "",
                 JournalDir = w.JournalDir ?? "",
                 CueMapPath = string.IsNullOrWhiteSpace(w.CueMap) ? "data/cue-map-20261219.json" : w.CueMap,
+                TablePath = string.IsNullOrWhiteSpace(w.VoicesFile) ? "data/weapons-voices.json" : w.VoicesFile,
             }, _harness.Engine, null, EmitLogLine);
         }
 

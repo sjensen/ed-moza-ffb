@@ -199,7 +199,20 @@ public static class WeaponVoiceCatalog
     public static string BandedId(string voiceId, int band) => $"{voiceId}_g{Math.Clamp(band, 1, BandCount)}";
 
     /// <summary>
-    /// Which way the kick pushes the stick, in the engine's direction-corner encoding:
+    /// W16 (t_037b47fe): the compiled default profile for a (family, size) — the last step of the
+    /// resolution order. Derived from today's Families dictionary (the feel the operator just
+    /// approved), scaled by the mount size so a small hardpoint lands lower than a huge one even
+    /// before an operator table names it. dirY is the family's recoil direction; no tail. Returns
+    /// null only when the family has no recipe anywhere — the catalog refuses to guess.
+    /// </summary>
+    public static VoiceProfile? CompiledDefault(string family, string size)
+    {
+        if (!Families.TryGetValue(family, out var f)) return null;
+        var gain = Math.Round(Math.Clamp(f.Mag * SizeScale(size), 0.0, 1.0), 2);
+        return new VoiceProfile(family, size, gain, f.Type, f.DurMs, RecoilDirY(family), null);
+    }
+
+    /// <summary>Which way the kick pushes the stick, in the engine's direction-corner encoding:
     /// 0 = FORWARD, 18000 = BACK (see the corner semantics in Models/Voice.cs and
     /// ThrustVector.DirY_Backward). A gun that fires forward recoils backward, so every
     /// recoiling family pushes BACK; beams and pulse/burst lasers have no recoil and stay neutral.
@@ -310,6 +323,36 @@ public static class WeaponVoiceCatalog
         }
     }
 
+    /// <summary>
+    /// W16 (t_037b47fe): build the LITERAL voice for a cue id from a resolved voice profile. The
+    /// profile's <c>gain</c> is the force on the stick verbatim — 0.35 plays as 0.35, never rounded
+    /// up or down to a band. A staged rail charge still climbs so the ramp is felt; every other
+    /// stage scale is 1.0. The profile's shape/duration/dirY and optional tail are honoured. Returns
+    /// null when the family has no recipe anywhere (refuse to guess).
+    /// </summary>
+    public static Voice? BuildLiteral(string voiceId, VoiceProfileTable table)
+    {
+        var parsed = ParseFull(voiceId);
+        if (parsed is null || table is null) return null;
+        var (family, size, stage) = parsed.Value;
+        var profile = table.Resolve(family, size);
+        if (profile is null) return null;
+
+        var stageScale = stage is { } s ? 0.5 + 0.25 * (s - 1) : 1.0;
+        var mag = Math.Round(Math.Clamp(profile.Gain * stageScale, 0.0, 1.0), 2);
+        var steps = new List<VoiceStep>
+        {
+            new(profile.Shape, mag, profile.DurationMs, PeriodOf(family, profile.Shape), "y", DirY: profile.DirY),
+        };
+        if (profile.Tail is not null)
+            steps.Add(new(profile.Tail!, Math.Round(mag * 0.6, 2), 180, 20, "y", DirY: profile.DirY));
+        var track = new VoiceTrack(steps);
+        return new Voice(voiceId, VoiceLibrary.BlockAuto, new[] { track });
+    }
+
+    private static int PeriodOf(string family, string shape)
+        => Families.TryGetValue(family, out var f) ? f.PeriodMs : (shape == "sine" ? 12 : 200);
+
     /// <summary>Every weapon voice referenced by a cue map, at every level band.</summary>
     public static IReadOnlyDictionary<string, Voice> BuildAll(IEnumerable<string> voiceIds)
     {
@@ -325,6 +368,24 @@ public static class WeaponVoiceCatalog
         var merged = new Dictionary<string, Voice>(StringComparer.OrdinalIgnoreCase);
         foreach (var kv in VoiceLibrary.Seed()) merged[kv.Key] = kv.Value;
         foreach (var kv in BuildAll(voiceIds)) merged[kv.Key] = kv.Value;
+        engine.SetVoices(merged);
+        return merged;
+    }
+
+    /// <summary>
+    /// W16 (t_037b47fe): install seed + banded (compat) + LITERAL profile voices for the ids.
+    /// The banded set stays so banded-only offline tools (and a fallback during a refused literal)
+    /// still have a voice; the literal id (e.g. "weapon_cannon_huge") is registered at the profile's
+    /// exact gain so the operator's number is the force on the stick.
+    /// </summary>
+    public static IReadOnlyDictionary<string, Voice> InstallLiteral(
+        EffectEngine engine, IEnumerable<string> voiceIds, VoiceProfileTable table)
+    {
+        var merged = new Dictionary<string, Voice>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in VoiceLibrary.Seed()) merged[kv.Key] = kv.Value;
+        foreach (var kv in BuildAll(voiceIds)) merged[kv.Key] = kv.Value;
+        foreach (var id in voiceIds.Distinct(StringComparer.OrdinalIgnoreCase))
+            if (BuildLiteral(id, table) is { } lit) merged[lit.Name] = lit;
         engine.SetVoices(merged);
         return merged;
     }

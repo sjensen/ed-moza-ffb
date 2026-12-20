@@ -354,7 +354,8 @@ namespace EdMoza.AvaloniaUI.ViewModels
         [property: JsonPropertyName("enabled")] bool Enabled = false,
         [property: JsonPropertyName("tapLog")] string TapLog = "",
         [property: JsonPropertyName("journalDir")] string JournalDir = "",
-        [property: JsonPropertyName("cueMap")] string CueMap = "data/cue-map-20261219.json");
+        [property: JsonPropertyName("cueMap")] string CueMap = "data/cue-map-20261219.json",
+        [property: JsonPropertyName("voicesFile")] string VoicesFile = "data/weapons-voices.json");
 
     /// <summary>SDD-8 top-level bridge configuration.</summary>
     public record Config
