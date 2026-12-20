@@ -40,7 +40,18 @@ public sealed record MemoryRuntimeConfig(
     // t_360thrust: the SWAY FIGURE-8 TEXTURE. Null = channel OFF (backward compatible);
     // a non-null config (its Enabled flag also gates) arms the gentle slow Lissajous
     // "sideways-8" swell layered on the lateral (X) sway magnitude of the thrust voice.
-    SwayFigure8Config? SwayFigure8 = null)
+    SwayFigure8Config? SwayFigure8 = null,
+    // t_6bd03ec5 / W13-DEV: VERSION-MATCHED OFFSETS AT STARTUP (operator mandate —
+    // "whenever started check the ED ver and look for a matching offset"). Both fields
+    // defaulted so every existing caller/test still compiles unchanged.
+    // AutoUpdateOffsets=true arms the bounded background fetch (one attempt per
+    // version per session, verified-before-adopt) when no local table matches the
+    // live game version; false = mismatch only logs, never fetched.
+    bool AutoUpdateOffsets = true,
+    // The pinned upstream URL for the fetch (null/empty = use the fetcher's own
+    // PinnedSourceUrl). The AVAILABILITY of a matching table — not this string —
+    // decides whether anything is fetched.
+    string? OffsetsSource = null)
 {
     /// <summary>Memory path off (kill-switch tripped or never enabled).</summary>
     public static MemoryRuntimeConfig Off() =>

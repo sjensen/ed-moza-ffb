@@ -19,6 +19,37 @@ namespace EdMoza.Memory.Offsets;
 
 public static class WagnardXmlOffsets
 {
+    /// <summary>
+    /// The DOCUMENTED version-tag scheme for non-bundled offset docs (W13-DEV,
+    /// t_6bd03ec5): the ED game build a doc was measured on rides as the root element's
+    /// <c>version</c> attribute, e.g. <c>&lt;pointers version="4.5.0.2"&gt;</c>. Reads that
+    /// attribute, or null when the doc is unparseable or the attribute is absent (the
+    /// bundled file, whose tag lives in the catalog sidecar, is one such doc).
+    /// </summary>
+    public static string? ReadVersionAttribute(string xml)
+    {
+        try
+        {
+            var doc = XDocument.Parse(xml);
+            return doc.Root?.Attribute("version")?.Value;
+        }
+        catch (Exception) { return null; }   // malformed → no tag → not a match
+    }
+
+    /// <summary>Stamp (or rewrite) the root <c>version</c> attribute so a cached doc is
+    /// self-describing and selectable by the data-dir scan when copied out of the cache.
+    /// Returns the input unchanged when the doc cannot be parsed (never throws).</summary>
+    public static string WithVersionAttribute(string xml, string version)
+    {
+        try
+        {
+            var doc = XDocument.Parse(xml);
+            if (doc.Root != null) doc.Root.SetAttributeValue("version", version);
+            return doc.ToString(SaveOptions.DisableFormatting);
+        }
+        catch (Exception) { return xml; }
+    }
+
     /// <summary>Parse an EdMOZA_Offsets.xml document into one table per section
     /// (e.g. "Horizons", "Odyssey").</summary>
     public static List<OffsetTable> Load(string xml, string gameVersion, string source)

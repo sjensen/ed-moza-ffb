@@ -96,6 +96,21 @@ public static class OffsetDataCatalog
         return !SameVersion(a, b);                     // ANY drift (incl. point) flags stale
     }
 
+    /// <summary>
+    /// THE single version-equality used by the version-matched offset picker (W13-DEV,
+    /// t_6bd03ec5) and the staleness gate. Trailing-zero tolerant (4.5.0.2 == 4.5.0.2.0.0),
+    /// and an unparseable tag never equals anything (never guess). Deliberately the ONE
+    /// public comparison — the picker and <see cref="TableStaleFor"/> must never drift.
+    /// </summary>
+    public static bool VersionsEqual(string? a, string? b)
+    {
+        if (a is null || b is null) return false;
+        var pa = ParseVersion(a);
+        var pb = ParseVersion(b);
+        if (pa is null || pb is null) return false;      // unparseable → never equal
+        return SameVersion(pa, pb);
+    }
+
     /// <summary>True only for a genuine MAJOR version jump (e.g. 4.x → 5.x) — the narrow
     /// case where the pointer set genuinely needs re-importing and service must hard-refuse
     /// (read as stale no-signal rather than guess garbage). A point/minor drift or blank

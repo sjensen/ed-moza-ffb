@@ -151,7 +151,16 @@ namespace EdMoza.AvaloniaUI.ViewModels
         [property: JsonPropertyName("sampleHz")] int SampleHz,
         [property: JsonPropertyName("gameVersion")] string GameVersion,
         [property: JsonPropertyName("source")] string Source,
-        [property: JsonPropertyName("survivorBases")] string SurvivorBases
+        [property: JsonPropertyName("survivorBases")] string SurvivorBases,
+        // t_6bd03ec5 / W13-DEV (operator mandate): "whenever started check the ED
+        // ver and look for a matching offset" — autoUpdateOffsets defaults TRUE and
+        // offsetsSource defaults to the pinned Wagnard upstream. When the live
+        // version has no local matching table and autoUpdate is on, the harness
+        // fetches one (bounded, verified before adoption); when false, a mismatch
+        // only logs. Both defaulted so legacy JSON keeps loading unchanged.
+        [property: JsonPropertyName("autoUpdateOffsets")] bool AutoUpdateOffsets = true,
+        [property: JsonPropertyName("offsetsSource")] string OffsetsSource =
+            EdMoza.Harness.LiveConnect.WagnardOffsetsFetcher.PinnedSourceUrl
     );
 
     /// <summary>

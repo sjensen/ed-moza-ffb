@@ -75,7 +75,11 @@ public sealed class LiveBridge : IDisposable
         VehicleModeTracker? vehicle = null, TailPosition? resumeFrom = null,
         AtmosphereStateTracker? atmosphere = null,   // t_37863d97 planet-state feed
         GlideStateTracker? glide = null,             // t_a5017a23 glide-sway gate feed
-        double fallbackPollSec = FallbackPollSec, bool watcherEnabled = true)
+        double fallbackPollSec = FallbackPollSec, bool watcherEnabled = true,
+        // W13-DEV (t_6bd03ec5): surfaced on every drained Fileheader/LoadGame whose
+        // gameversion CHANGED (newest-observed tracked). The harness logs its one-line
+        // verdict and re-selects a version-matched offset table from it.
+        Action<string?>? onGameVersion = null)
     {
         _engine = engine;
         _log = log;
@@ -85,9 +89,13 @@ public sealed class LiveBridge : IDisposable
         _glide = glide;
         _fallbackPoll = fallbackPollSec > 0 ? fallbackPollSec : FallbackPollSec;
         _watcherEnabled = watcherEnabled;
+        _onGameVersion = onGameVersion;
     }
 
     private readonly bool _watcherEnabled;           // tests disable it to prove the fallback path
+    // W13-DEV (t_6bd03ec5): newest gameversion observed in drained journal events.
+    private string? _lastJournalGameVersion;
+    private readonly Action<string?>? _onGameVersion;
 
     /// <summary>The telemetry directory the bridge resolved and is tailing.</summary>
     public string? TelemetryDir { get; private set; }
@@ -244,6 +252,19 @@ public sealed class LiveBridge : IDisposable
             JournalEvent ev;
             try { ev = JournalEvent.FromLine(line, tailer.CurrentSource, 0); }
             catch (Exception) { continue; } // malformed line → skip (FR-14)
+            // W13-DEV (t_6bd03ec5): every Fileheader/LoadGame carries the game
+            // build; surface a CHANGED version so the harness can re-verify its
+            // version-matched offset table mid-session. Fires before the suppress
+            // gate because a Fileheader IS the session-start signal.
+            if (ev.EventName is "Fileheader" or "LoadGame")
+            {
+                var gv = ev.GameVersion();
+                if (gv is not null && gv != _lastJournalGameVersion)
+                {
+                    _lastJournalGameVersion = gv;
+                    _onGameVersion?.Invoke(gv);
+                }
+            }
 
             // t_db04bb99: absorb the exit-to-menu / game-close journal
             // burst. Once a "Shutdown" is seen the session is tearing

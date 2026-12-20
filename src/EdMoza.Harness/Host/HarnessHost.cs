@@ -67,12 +67,27 @@ public sealed class HarnessHost : IDisposable
     private readonly object _fieldLock = new();
 
     private ClockCompensation _clockComp;
+    // t_6bd03ec5 / W13-DEV: version-matched offsets at startup — the cache root and
+    // the injectable fetch seam (tests inject fakes; production builds the real
+    // WagnardOffsetsFetcher from the config's OffsetsSource). The picker is shared
+    // so its per-version bounded "one attempt per session" set survives restarts
+    // of the memory path within a host session.
+    private readonly string? _offsetsCacheRoot;
+    private readonly IOffsetFetcher? _offsetsFetcher;
+    private VersionedOffsetPicker? _offsetPicker;
+    private string? _liveGameVersion;       // journal Fileheader authority (null = unknown)
+    private string? _servedTableVersion;    // the table version actually served
+    private MemoryRuntimeConfig? _liveMemConfig;   // snapshot for the mid-session hook
 
     public HarnessHost(EffectEngine? engine = null, EventLog? log = null,
         MemorySampleSource? memorySourceOverride = null,
         MemoryViewProvider? viewProvider = null,
-        ClockCompensation? clockComp = null)
+        ClockCompensation? clockComp = null,
+        string? offsetsCacheRoot = null,
+        IOffsetFetcher? offsetsFetcher = null)
     {
+        _offsetsCacheRoot = offsetsCacheRoot;
+        _offsetsFetcher = offsetsFetcher;
         // t_6f00a5e7: the journal->effect gate consults the SAME VehicleModeTracker
         // the memory path samples with. We read the tracker reference field DIRECTLY
         // (never via CurrentMode(), which takes this host's _lock): HandleJournalEvent
@@ -223,6 +238,11 @@ public sealed class HarnessHost : IDisposable
 
         lock (_lock)
         {
+            // t_6bd03ec5 / W13-DEV: the LIVE ED version is read from the newest
+            // journal's Fileheader BEFORE the bridge starts draining, so the first
+            // drained Fileheader (same version) is a no-op and the verdict line is
+            // logged exactly once, by StartMemory's version-matched selection.
+            _liveGameVersion = GameVersionProbe.FromNewestJournal(dir);
             _vehicle = new VehicleModeTracker();
             _atmosphere = new AtmosphereStateTracker();
             _glide = new GlideStateTracker();
@@ -230,7 +250,10 @@ public sealed class HarnessHost : IDisposable
                 vehicle: _vehicle,
                 resumeFrom: _journalResume,
                 atmosphere: _atmosphere,   // t_37863d97 planet-state feed
-                glide: _glide);            // t_a5017a23 glide-sway gate feed
+                glide: _glide,            // t_a5017a23 glide-sway gate feed
+                // t_6bd03ec5: mid-session LoadGame/Fileheader with a CHANGED game
+                // version re-runs the version-matched selection + bounded fetch.
+                onGameVersion: OnJournalGameVersion);
             _bridge.Start(dir);
             _mode = "live";
             _telemetryDir = _bridge.TelemetryDir;
@@ -307,7 +330,7 @@ public sealed class HarnessHost : IDisposable
                         // flipping no-process → on/live the moment the process
                         // appears — no app restart required (scope-add: attach
                         // MUST RETRY while enabled).
-                        var table = PickOffsetTable();
+                        var table = PickOffsetTable(mem);
                         if (table is null)
                         {
                             status = new MemoryStatus(true, "no-process", "none", 0);
@@ -324,7 +347,11 @@ public sealed class HarnessHost : IDisposable
                                 validateOffsets: true,   // runtime per-field validation: catch a moved Surge in-flight
                                 diagnosticLog: LogFieldDiag,
                                 liveRegate: new LiveReGate(),   // R3: per-tick whole-struct liveness re-gate
-                                gameVersion: mem.GameVersion,  // t_b97cc78a Phase 6: authoritative cache key (journal Fileheader)
+                                // t_b97cc78a Phase 6 (authoritative cache key), W13-DEV
+                                // t_6bd03ec5: the LIVE version is the journal Fileheader
+                                // read, never the config text box — the union with the
+                                // version-matched picker selection.
+                                gameVersion: _liveGameVersion ?? mem.GameVersion,
                                 versionGated: true);           // t_b97cc78a Phase 6: gate the recovery re-scan behind VersionGatedCache
                             lock (_lock) _retrySource = retry;
                             // t_f8ea1ddd: the LIVE memory path nulls the motion output to 0 while the
@@ -360,16 +387,157 @@ public sealed class HarnessHost : IDisposable
         }
     }
 
-    private static OffsetTable? PickOffsetTable()
+    private OffsetTable? PickOffsetTable(MemoryRuntimeConfig mem)
     {
-        var tables = OffsetDataCatalog.LoadWagnard();
-        if (tables.Count == 0) return null;
-        // t_4538c22b: the engine's SINGLE source of the game-mode SECTION selection. The old
-        // code picked the first table carrying the config channel (always Horizons) and never
-        // anchored the module base — the production divergence that read the dead/frozen chain.
-        // Both the StartMemory route and the memscan CLI now flow through this one decision; the
-        // module-base anchor is applied at ATTACH inside RetryingMemorySource (single-sourced too).
-        return OffsetDataCatalog.SelectGameModeTable(tables);
+        // t_6bd03ec5 / W13-DEV: selection order (a) data-dir beside the exe →
+        // (b) local-app-data cache → (c) bundled fallback. The picker logs exactly
+        // ONE verdict line ("offsets live=… table=… verdict=…") into bridge.log.
+        var liveVersion = _liveGameVersion ?? mem.GameVersion;
+        var pick = OffsetPicker(mem).Select(liveVersion);
+        lock (_lock)
+        {
+            _servedTableVersion = pick.TableVersion;
+            _liveMemConfig = mem;   // mid-session re-selection authority
+        }
+        // t_4538c22b: the engine's SINGLE source of the game-mode SECTION selection stays
+        // intact — the picker supplies the candidate TABLES (by version), but this one
+        // decision picks the SECTION. The old code picked the first table carrying the
+        // config channel (always Horizons) and never anchored the module base — the
+        // production divergence that read the dead/frozen chain; the module-base anchor
+        // is applied at ATTACH inside RetryingMemorySource (single-sourced too).
+        var table = OffsetDataCatalog.SelectGameModeTable(pick.Tables);
+        if (table is null) return null;
+        // t_6bd03ec5: stale + autoUpdateOffsets → BOUNDED background fetch: one
+        // attempt per version per picker session, off the UI thread, never blocking
+        // startup, verified (sane live read) BEFORE adoption, never throws/hangs.
+        if (pick.Verdict == "stale" && mem.AutoUpdateOffsets)
+            ScheduleBoundedFetch(liveVersion, mem);
+        return table;
+    }
+
+    /// <summary>Lazy, shared (per host session) picker — the bounded fetch set lives on
+    /// it, so a version is attempted at most once even across memory-path restarts.</summary>
+    private VersionedOffsetPicker OffsetPicker(MemoryRuntimeConfig mem)
+    {
+        var picker = _offsetPicker;
+        if (picker is not null) return picker;
+        lock (_lock)
+        {
+            if (_offsetPicker is not null) return _offsetPicker;
+            // t_6bd03ec5: tests inject a fake fetcher through the host ctor; production
+            // builds the real Wagnard fetcher from the config's OffsetsSource (null/empty
+            // → the fetcher's own PinnedSourceUrl). A null fetcher simply never fetches
+            // (autoUpdateOffsets=false → the picker logs "disabled", bundled stays served).
+            var fetcher = _offsetsFetcher
+                ?? (mem.AutoUpdateOffsets ? new WagnardOffsetsFetcher(mem.OffsetsSource) : null);
+            var cacheRoot = _offsetsCacheRoot
+                ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "EDMozaBridge", "offsets");
+            picker = new VersionedOffsetPicker(
+                cacheRoot: cacheRoot,
+                fetcher: fetcher,
+                // One-line verdict + fetch outcomes into bridge.log; every alarming
+                // outcome surfaces as a WARNING so the operator sees drift immediately.
+                log: msg => Log.LogLine(msg, "offsets", "lifecycle",
+                    msg.Contains("verdict=stale") || msg.Contains("cannot verify")
+                    || msg.Contains("discard") || msg.Contains("failed") ? "warn" : "info"));
+            _offsetPicker = picker;
+            return picker;
+        }
+    }
+
+    /// <summary>
+    /// t_6bd03ec5: the verify-before-adopt delegate. When no live ED process is
+    /// visible it returns null — "cannot verify" — and the picker then refuses to
+    /// adopt the downloaded table (never replaces a working table with an
+    /// unverified one). With a live view it walks THE chain: anchor the module
+    /// base, read Speed, require a sane physical envelope value (not NaN).
+    /// </summary>
+    private Func<OffsetTable, bool?>? MakeVerifier(MemoryRuntimeConfig mem)
+    {
+        MemoryView? view;
+        try { view = _viewProvider.Attach(mem.ProcessName); }
+        catch (Exception) { view = null; }
+        if (view is null) return null;   // cannot verify now — do not adopt
+
+        long baseAddress = 0;
+        try
+        {
+            if (_viewProvider.ResolvePid(mem.ProcessName) is long pid)
+            {
+                var mod = ProcessModules.Find(pid, mem.ProcessName);
+                if (mod is ModuleImage m) baseAddress = m.BaseAddress;   // struct: pattern-match
+            }
+        }
+        catch (Exception) { baseAddress = 0; }
+
+        return table =>
+        {
+            try
+            {
+                var anchored = table.WithBase(baseAddress);
+                var speed = anchored.Find("Speed");
+                if (speed is null) return false;   // no Speed channel = dead table
+                var v = ChainWalker.Read(speed, view);
+                return SanityLimits.PlaceholderDefaults().Plausible("Speed", v);
+            }
+            catch (Exception)
+            {
+                return false;   // walk/read failure ⇒ dead/NaN ⇒ reject
+            }
+        };
+    }
+
+    /// <summary>
+    /// t_6bd03ec5: dispatch the bounded background fetch. Never blocks startup or
+    /// the UI thread; the picker bounds attempts (one per version per session) and
+    /// the fetcher carries a hard timeout; nothing here throws.
+    /// </summary>
+    private void ScheduleBoundedFetch(string liveVersion, MemoryRuntimeConfig mem)
+    {
+        var picker = OffsetPicker(mem);
+        var verify = MakeVerifier(mem);
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var adopted = picker.FetchAndAdopt(liveVersion, verify);
+                if (adopted is not null)
+                    Log.LogLine($"offsets adopted live={liveVersion} table={adopted.TableVersion} (cached, verified)",
+                        "offsets", "lifecycle", "info");
+            }
+            catch (Exception ex)
+            {
+                Log.LogLine("offsets fetch error: " + ex.Message, "offsets", "lifecycle", "warn");
+            }
+        });
+    }
+
+    /// <summary>
+    /// t_6bd03ec5: mid-session LoadGame/Fileheader carried a CHANGED game version —
+    /// re-run the version-matched selection and, when stale + autoUpdate, the bounded
+    /// fetch for the new version. Runs on the journal reactor thread; takes this
+    /// host's lock only for the version fields, never engine locks (t_6f00a5e7).
+    /// </summary>
+    private void OnJournalGameVersion(string? gv)
+    {
+        if (string.IsNullOrWhiteSpace(gv)) return;
+        MemoryRuntimeConfig? mem;
+        lock (_lock)
+        {
+            if (gv == _liveGameVersion) return;   // startup probe already won
+            _liveGameVersion = gv;
+            mem = _liveMemConfig;
+        }
+        if (mem is null || !mem.Enabled) return;
+        try
+        {
+            var pick = OffsetPicker(mem).Select(gv);   // logs the verdict line itself
+            lock (_lock) _servedTableVersion = pick.TableVersion;
+            if (pick.Verdict == "stale" && mem.AutoUpdateOffsets)
+                ScheduleBoundedFetch(gv, mem);
+        }
+        catch (Exception) { /* reactor thread must never die on a logging failure */ }
     }
 
     private EdMoza.Memory.Models.VehicleMode CurrentMode()
