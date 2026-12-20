@@ -259,13 +259,13 @@
     {
       "event_id": 2451328951,
       "family": "cannon",
-      "size": "huge",
+      "size": "small",
       "voice": "weapon_cannon_huge",
       "kind": "post",
       "magnitude": 0.55,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "second cannon id restored 2026-12-20: silencing it as a duplicate hid the other mount - on the operator log it fires on a different object from 3707292169, so it is a mount voice, and W14's hardpoint binder assigns the size"
+      "evidence": "operator 2026-12-20: the two cannon ids fire on different objects = different mounts. Hardpoint binding only resolves ~10% of shots (346 unmapped in replay), so the smaller mount is pinned here; remove this pin once W14's binder resolves reliably"
     }
   ],
   "ignored": [
