@@ -17,7 +17,7 @@ public static class OffsetDataCatalog
     // against. The community XML header carries only a date comment, no version — so
     // the tag lives here and is the authority for fix-imports. Bump this when a newer
     // XML is dropped in. (Tracks research §5/§8: version-tag the offset file.)
-    internal const string BundledVersion = "4.4.1.0";
+    internal const string BundledVersion = "4.5.0.2";
     internal const string BundledSource = "wagnard-mit";
 
     internal static string DataDir() => Path.Combine(AppContext.BaseDirectory, "Offsets", "Data");

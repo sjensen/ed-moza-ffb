@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- 2026 Sep 27 -->
+<!-- 2026 Dec 17 -->
 <!-- Pointers by Wagnard -->
 <!-- all values in hex -->
-<!-- t_96bd1749: offsets live-verified against ED Odyssey 4.4.1.1 (module-base anchored,
-     all axes respond through the base chain; see EliteDangerous64_Offsets.xml history). -->
+<!-- Vendored for ED Odyssey 4.5.0.2 (build r337764, 2026-12-20). Upstream: Wagnard
+     EliteDangerous-Motion-Pointer commit 2fec8a98 "4.5.0.2 pointer update" (2026-12-17),
+     MIT. Replaces the 4.4.1.0 set, which read dead (addr=0x0 raw=NaN) once ED moved to
+     4.5.0.2: root 0x05FADAB0 -> 0x06073E38 and every leaf delta shifted (8E8 -> 918 etc.). -->
 
 <pointers>
 
@@ -145,7 +147,7 @@ Offset_4 ="55C"
 
 <Speed
 Offsets="5"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="8"
 Offset_2 ="2A0"
 Offset_3 ="420"
@@ -154,70 +156,70 @@ Offset_4 ="650"
 		
 <Sway
 Offsets="5"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="8"
 Offset_2 ="2A0"
 Offset_3 ="420"
-Offset_4 ="8E8"
+Offset_4 ="918"
 />
 
 <Heave
 Offsets="5"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="8"
 Offset_2 ="2A0"
 Offset_3 ="420"
-Offset_4 ="8EC"
+Offset_4 ="91C"
 />
 <Surge
 Offsets="5"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="8"
 Offset_2 ="2A0"
 Offset_3 ="420"
-Offset_4 ="8F0"
+Offset_4 ="920"
 />
 	
 <Pitch
 Offsets="5"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="8"
 Offset_2 ="2A0"
 Offset_3 ="420"
-Offset_4 ="908"
+Offset_4 ="938"
 />
 
 <Roll
 Offsets="5"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="8"
 Offset_2 ="2A0"
 Offset_3 ="420"
-Offset_4 ="910"
+Offset_4 ="940"
 />
 
 <Yaw
 Offsets="5"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="8"
 Offset_2 ="2A0"
 Offset_3 ="420"
-Offset_4 ="90C"
+Offset_4 ="93C"
 />
 
 <SRV_Speed
 Offsets="6"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="10"
 Offset_2 ="10"
 Offset_3 ="20"
 Offset_4 ="418"
-Offset_5 ="920"
+Offset_5 ="910"
 />
 	
 <SRV_Roll
 Offsets="6"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="10"
 Offset_2 ="10"
 Offset_3 ="20"
@@ -227,7 +229,7 @@ Offset_5 ="3B0"
 
 <SRV_Pitch
 Offsets="6"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="10"
 Offset_2 ="10"
 Offset_3 ="20"
@@ -237,42 +239,42 @@ Offset_5 ="3AC"
 
 <SRV_Surge
 Offsets="6"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="10"
 Offset_2 ="10"
 Offset_3 ="20"
 Offset_4 ="418"
-Offset_5 ="960"
+Offset_5 ="950"
 />
 
 <SRV_Sway
 Offsets="6"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="10"
 Offset_2 ="10"
 Offset_3 ="20"
 Offset_4 ="418"
-Offset_5 ="918"
+Offset_5 ="908"
 />
 
 <SRV_Yaw
 Offsets="6"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="10"
 Offset_2 ="10"
 Offset_3 ="20"
 Offset_4 ="418"
-Offset_5 ="980"
+Offset_5 ="970"
 />
 
 <SRV_Heave
 Offsets="6"
-Offset_0="05FADAB0"
+Offset_0="06073E38"
 Offset_1="10"
 Offset_2 ="10"
 Offset_3 ="20"
 Offset_4 ="418"
-Offset_5 ="91C"
+Offset_5 ="90C"
 />
 </Odyssey>
 
