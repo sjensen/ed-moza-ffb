@@ -116,6 +116,9 @@ public sealed class MountBinder
     private readonly Dictionary<string, HashSet<ulong>> _unmappedReported = new(StringComparer.Ordinal);
     private readonly Action<string>? _log;
 
+    // TEMP-DIAG t_08804e04: env-gated trace of every Resolve decision (no behaviour change).
+    private readonly string? _tracePath = Environment.GetEnvironmentVariable("EDMOZA_BIND_TRACE");
+
     /// <summary>Fired shots whose object no hardpoint could be bound - counted, never silent.</summary>
     public int SizeUnmapped { get; private set; }
 
@@ -146,10 +149,18 @@ public sealed class MountBinder
     /// </summary>
     public WeaponHit Resolve(WeaponHit hit)
     {
-        if (_slots.Count == 0) return hit; // no fit: the cue map is trusted as-is
+        if (_slots.Count == 0)
+        {
+            Trace("no_fit", hit, "slots:0");
+            return hit; // no fit: the cue map is trusted as-is
+        }
 
         var baseFamily = JournalFit.BaseFamily(hit.Family);
-        if (!_slots.TryGetValue(baseFamily, out var slots)) return hit; // family not fitted (guard already handled fired hits)
+        if (!_slots.TryGetValue(baseFamily, out var slots))
+        {
+            Trace("family_unfitted", hit, $"base:{baseFamily}");
+            return hit; // family not fitted (guard already handled fired hits)
+        }
 
         var key = (hit.GameObject, baseFamily);
         if (!_bound.TryGetValue(key, out var size))
@@ -157,14 +168,20 @@ public sealed class MountBinder
             if (hit.Disposition == "fired" && slots.Count > 0)
             {
                 _bound[key] = size = slots.Dequeue();
+                Trace("mapped_bind", hit, $"base:{baseFamily} bound:{size} slotsLeft:{slots.Count}");
             }
             else
             {
-                if (hit.Disposition == "fired") SizeUnmapped++;
+                if (hit.Disposition == "fired") { SizeUnmapped++; Trace("unmapped_exhausted", hit, $"base:{baseFamily} slotsLeft:{slots.Count}"); }
+                else Trace("unbounded_nonfired", hit, $"base:{baseFamily} slotsLeft:{slots.Count}");
                 LogOnce(key, $"object {hit.GameObject} fires '{hit.Family}' but no free '{baseFamily}' hardpoint "
                              + "remains in the fit - using the cue's captured size (unmapped)");
                 return hit;
             }
+        }
+        else
+        {
+            Trace("mapped_reuse", hit, $"base:{baseFamily} bound:{size}");
         }
 
         // Bound: the voice must carry the mount size, and the gain must land in the matching band.
@@ -173,6 +190,17 @@ public sealed class MountBinder
                    * WeaponVoiceCatalog.SizeScaleOf(size)
                    / WeaponVoiceCatalog.SizeScaleOf(hit.Size);
         return hit with { Voice = voice, Size = size, Magnitude = gain };
+    }
+
+    private void Trace(string kind, WeaponHit hit, string extra)
+    {
+        if (_tracePath is null) return;
+        try
+        {
+            System.IO.File.AppendAllText(_tracePath,
+                $"{kind}\t{hit.AtMs}\t{hit.GameObject}\t{hit.EventId}\t{hit.Family}\t{hit.Size}\t{hit.Disposition}\t{extra}\n");
+        }
+        catch (Exception) { /* diagnostics must never break the pipeline */ }
     }
 
     private void LogOnce((ulong GameObject, string BaseFamily) key, string line)
