@@ -69,7 +69,36 @@ internal static class TestRepo
 
     /// <summary>Krait MkII carrying only plasma - the ship-change second hull.</summary>
     public const string KraitPlasmaLoadout =
-        """{"timestamp":"2026-12-19T13:00:00Z","event":"Loadout","Ship":"krait_mkii","ShipName":"NEMESIS","ShipIdent":"BBB-222","Modules":[{"Slot":"MediumHardpoint1","Item":"hpt_plasmaaccelerator_fixed_medium"}]}""";
+        """"{"timestamp":"2026-12-19T13:00:00Z","event":"Loadout","Ship":"krait_mkii","ShipName":"NEMESIS","ShipIdent":"BBB-222","Modules":[{"Slot":"MediumHardpoint1","Item":"hpt_plasmaaccelerator_fixed_medium"}]}"""";
+
+    /// <summary>
+    /// W14 (t_435679a9): a cannon cue map with a two-event shot LAYER PAIR - two ids, same family,
+    /// same object, same tick - plus a single extra cannon id for mount-binding tests.
+    /// </summary>
+    public const string CannonPairCueMap = """
+{
+  "game_version": "test-w14",
+  "source": "derived",
+  "captured_at": "2026-12-20T00:00:00Z",
+  "cues": [
+    { "event_id": 401, "family": "cannon", "size": "huge", "voice": "weapon_cannon_huge", "kind": "post", "magnitude": 0.9, "evidence": "w14-test: layer pair A" },
+    { "event_id": 402, "family": "cannon", "size": "huge", "voice": "weapon_cannon_huge", "kind": "post", "magnitude": 0.9, "evidence": "w14-test: layer pair B" },
+    { "event_id": 403, "family": "cannon", "size": "huge", "voice": "weapon_cannon_huge", "kind": "post", "magnitude": 0.9, "evidence": "w14-test: extra cannon" }
+  ],
+  "ignored": []
+}
+""";
+
+    /// <summary>Anaconda with a huge cannon and a small cannon - W14 mount binding.</summary>
+    public const string AnacondaCannonLoadout =
+        """"{"timestamp":"2026-12-19T12:00:00Z","event":"Loadout","Ship":"anaconda","ShipName":"DAUNTLESS","ShipIdent":"AAA-111","Modules":[{"Slot":"HugeHardpoint1","Item":"hpt_cannon_gimbal_huge"},{"Slot":"SmallHardpoint2","Item":"hpt_cannon_gimbal_small"}]}"""";
+
+    /// <summary>
+    /// The operator's real Anaconda (W14 live test 2026-12-20): every family his capture fires,
+    /// so the guard lets the whole session through and the collapse/binding numbers stay clean.
+    /// </summary>
+    public const string AnacondaOperatorLoadout =
+        """"{"timestamp":"2026-12-19T12:00:00Z","event":"Loadout","Ship":"anaconda","ShipName":"DAUNTLESS","ShipIdent":"AAA-111","Modules":[{"Slot":"HugeHardpoint1","Item":"hpt_cannon_gimbal_huge"},{"Slot":"LargeHardpoint1","Item":"hpt_beamlaser_fixed_large"},{"Slot":"LargeHardpoint2","Item":"hpt_slugshot_fixed_large"},{"Slot":"LargeHardpoint3","Item":"hpt_plasmaaccelerator_fixed_large"},{"Slot":"MediumHardpoint1","Item":"hpt_pulselaser_gimbal_medium"},{"Slot":"MediumHardpoint2","Item":"hpt_dumbfiremissilerack_fixed_medium"},{"Slot":"SmallHardpoint1","Item":"hpt_pulselaserburst_gimbal_small"},{"Slot":"SmallHardpoint2","Item":"hpt_cannon_gimbal_small"}]}"""";
 
     public static void WriteJournal(string dir, string name, string loadoutLine, DateTime writeTimeUtc)
     {

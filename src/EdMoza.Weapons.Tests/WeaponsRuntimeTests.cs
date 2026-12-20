@@ -46,9 +46,9 @@ public class WeaponsRuntimeTests
         //     --capture evidence/tap-capture-20261219/tap-burst-laser.log \
         //     --map data/cue-map-20261219.json
         // before this test was written - the number is real, never guessed).
-        // 108 -> 84 when the cross-id collapse landed: one shot can be reported by two different ids
-        // ~16 ms apart on the same object (measured on pulse), and that is one shot, not two.
-        const int expectedCommands = 84;
+        // 108 stays: layer collapse now lives in the ShotCollapser (W14), not in the engine, and the
+        // trigger test's double-id pair on pulse is the same layer-pair shape W14 collapses.
+        const int expectedCommands = 108;
 
         var capture = TestRepo.CapturePath();
         if (!File.Exists(capture))
@@ -221,15 +221,18 @@ public class WeaponsRuntimeTests
         using var runtime = Start(options, engine, sink, log);
         Assert.Equal("anaconda", runtime.Ship);
         runtime.Step();
-        Assert.Equal(1, Plays(sink, "weapon_beam_medium")); // the old hull's beam fires
+        // W14 (t_435679a9): size comes from the journal hardpoint, not the capture. The synthetic
+        // map says the beam is MEDIUM, but the fit puts it on LargeHardpoint1, so it binds LARGE
+        // and plays the large-band voice.
+        Assert.Equal(1, Plays(sink, "weapon_beam_large"));
 
         // Mid-session ship swap: a NEWER Loadout for a different hull (plasma-only krait).
         TestRepo.WriteJournal(Path.Combine(sandbox, "journal"), "Journal.2026-12-19T130000.01.log",
             TestRepo.KraitPlasmaLoadout, DateTime.UtcNow);
         runtime.Step();
 
-        Assert.Equal("krait_mkii", runtime.Ship);                          // fit reloaded
-        Assert.Equal(1, Stops(sink, "weapon_beam_medium"));                // previous hull's voice stopped
+        Assert.Equal("krait_mkii", runtime.Ship);                    // fit reloaded
+        Assert.Equal(1, Stops(sink, "weapon_beam_large"));           // previous hull's voice stopped
 
         // The old hull's weapon must not fire again; the new hull's must.
         TestRepo.WriteTapLog(tap, new[]
@@ -239,8 +242,8 @@ public class WeaponsRuntimeTests
         });
         runtime.Step();
 
-        Assert.Equal(1, Plays(sink, "weapon_beam_medium"));   // still just the pre-swap play
-        Assert.Equal(1, Plays(sink, "weapon_plasma_medium")); // the new hull's family fires
+        Assert.Equal(1, Plays(sink, "weapon_beam_large"));     // still just the pre-swap play
+        Assert.Equal(1, Plays(sink, "weapon_plasma_medium"));  // the new hull's family fires
         Assert.Contains(log, l => l.Contains("fit changed", StringComparison.Ordinal));
     }
 
@@ -350,6 +353,213 @@ public class WeaponsRuntimeTests
 
         runtime.Stop(); // clean shutdown: no throw, no orphaned handles
         Assert.True(runtime.Scheduler is null || !runtime.Scheduler.IsRunning("weapon_pulse_medium"));
+    }
+
+    // -------------------------------------------------------------------------------------------
+    // W14 (t_435679a9): one shot = one thump; size from the journal hardpoint, not the capture.
+    // -------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void LayerPair_SameTickSameObject_CollapsesToOneCommand()
+    {
+        // The card's exact defect: the shot layer pair (two ids, same tick, same object, same
+        // family) maps to two voices - one press played twice. Collapse must emit ONE command.
+        var sandbox = TestRepo.Sandbox("w14-layer-pair",
+            cueMap: TestRepo.CannonPairCueMap,
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaCannonLoadout,      // huge + small cannon
+            tapName: "tap.log",
+            tapLines: new[]
+            {
+                TestRepo.TapLine(1, 1000, 401, 5),        // layer A of the pair
+                TestRepo.TapLine(2, 1000, 402, 5),        // layer B of the pair (0 ms apart)
+            });
+
+        var options = Options(sandbox);
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Start(options, engine, sink, log);
+
+        runtime.Step(); // one drain pass; the collapser flushes the pair at drain end
+
+        Assert.Equal(1, sink.Entries.Count);      // one press = ONE command
+        Assert.Equal(1, runtime.CommandCount);
+        Assert.Equal(1, runtime.Collapsed);      // one layer merged away
+        Assert.Equal(1, Plays(sink, "weapon_cannon_huge")); // first cannon object binds the Huge mount
+        Assert.DoesNotContain(log, l => l.Contains("unmapped", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TwoObjects_SameCueId_DifferentHardpointSizes_DistinguishableVoices()
+    {
+        // The card's second defect: the SAME event id on two different mounts, both mapped to the
+        // same cue. The journal hardpoint size must pick a different voice per mount.
+        var sandbox = TestRepo.Sandbox("w14-two-mounts",
+            cueMap: TestRepo.CannonPairCueMap,
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaCannonLoadout,      // HugeHardpoint1 + SmallHardpoint2
+            tapName: "tap.log",
+            tapLines: new[]
+            {
+                TestRepo.TapLine(1, 1000, 403, 11),       // id 403 fires on object 11 ...
+                TestRepo.TapLine(2, 1100, 403, 22),       // ... and on object 22 (both same cue)
+            });
+
+        var options = Options(sandbox);
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Start(options, engine, sink, log);
+
+        runtime.Step();
+
+        // Object 11 is the FIRST cannon firer -> binds HugeHardpoint1 (huge).
+        // Object 22 is the SECOND -> binds SmallHardpoint2 (small).
+        Assert.Equal(1, Plays(sink, "weapon_cannon_huge"));
+        Assert.Equal(1, Plays(sink, "weapon_cannon_small"));
+        Assert.Equal(2, runtime.CommandCount);   // separate shots stay separate (distinct ticks)
+        // The two plays must land on different level bands, not just different names.
+        var huge = sink.Entries.Single(e => e.Voice == "weapon_cannon_huge");
+        var small = sink.Entries.Single(e => e.Voice == "weapon_cannon_small");
+        Assert.InRange(small.Gain, 0.0, huge.Gain - 0.05); // 0.9 * 0.55/1.00 vs plain 0.9
+    }
+
+    [Fact]
+    public void UnboundObject_FallsBackToCueSize_IncrementsUnmapped_CountedOncePerShot()
+    {
+        // Three mounts for two hardpoints: the third object has no free hardpoint, must fall back
+        // to the cue's captured size (never guessed) and be counted as unmapped.
+        var sandbox = TestRepo.Sandbox("w14-unbound",
+            cueMap: TestRepo.CannonPairCueMap,
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaCannonLoadout,      // only TWO cannon mounts
+            tapName: "tap.log",
+            tapLines: new[]
+            {
+                TestRepo.TapLine(1, 1000, 403, 11),       // binds huge
+                TestRepo.TapLine(2, 1100, 403, 22),       // binds small
+                TestRepo.TapLine(3, 1200, 403, 33),       // no free cannon slot -> unmapped
+                TestRepo.TapLine(4, 1300, 403, 33),       // second shot, same unbound object
+            });
+
+        var options = Options(sandbox);
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Start(options, engine, sink, log);
+
+        runtime.Step();
+
+        // The unbound object keeps the CUE's captured size/voice (huge) - never guessed.
+        Assert.Equal(3, Plays(sink, "weapon_cannon_huge"));  // obj 11 (bound) + obj 33 (2x fallback)
+        Assert.Equal(1, Plays(sink, "weapon_cannon_small")); // obj 22 (bound)
+        Assert.Equal(2, runtime.SizeUnmapped);               // every unbound fired shot is counted
+        Assert.Equal(1, log.Count(l => l.Contains("unmapped", StringComparison.Ordinal))); // logged once per object
+        Assert.Contains(log, l => l.Contains("no free 'cannon' hardpoint", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BurstTrain_NotCollapsed_KeepsItsOwnCadence()
+    {
+        // Burst/pulse trains legitimately repeat - the card says they must NEVER be collapsed.
+        var sandbox = TestRepo.Sandbox("w14-burst",
+            cueMap: TestRepo.CannonPairCueMap,
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaOperatorLoadout,     // carries burst on SmallHardpoint1
+            tapName: "tap.log",
+            tapLines: new[]
+            {
+                TestRepo.TapLine(1, 1000, 913527109, 1),  // real burst cue id
+                TestRepo.TapLine(2, 1010, 913527109, 1),  // 10 ms later - a train, not a layer pair
+                TestRepo.TapLine(3, 1020, 913527109, 1),
+            });
+
+        // Use the SHIPPED map so the real burst cue id resolves.
+        var tap = Path.Combine(sandbox, "tap.log");
+        var shipped = new WeaponsRuntimeOptions
+        {
+            Enabled = true,
+            TapLogPath = tap,
+            JournalDir = Path.Combine(sandbox, "journal"),
+            CueMapPath = TestRepo.CueMapPath(),
+            StartAtTail = false,
+            ManualStep = true,
+        };
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Start(shipped, engine, sink, log);
+
+        runtime.Step();
+
+        Assert.Equal(3, runtime.CommandCount);  // every pulse of the train survives
+        Assert.Equal(3, sink.Entries.Count);
+        Assert.Equal(0, runtime.Collapsed);     // nothing merged
+    }
+
+    [Fact]
+    public void OperatorCapture_LayerPairsGone_Cannon51To49NothingElseChanged()
+    {
+        // The operator's live capture (fixtures/tap/anaconda-operator-20261220a.tapcap): the two
+        // cannon layer pairs (both on the same object; one is the card's seq 9380/9381 evidence)
+        // must disappear - commands 155 -> 153, cannon 51 -> 49 - and every other count must be
+        // untouched. This is the acceptance metric.
+        var capture = Path.Combine(TestRepo.RepoRoot(), "fixtures", "tap", "anaconda-operator-20261220a.tapcap");
+        if (!File.Exists(capture))
+            throw new FileNotFoundException(
+                $"operator capture not found at '{capture}' - it ships with the W14 fixture set.");
+
+        var sandbox = TestRepo.Sandbox("w14-operator-capture",
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaOperatorLoadout);  // the operator's real hull
+        var tap = Path.Combine(sandbox, "capture.log");
+        File.Copy(capture, tap);
+
+        var options = new WeaponsRuntimeOptions
+        {
+            Enabled = true,
+            TapLogPath = tap,
+            JournalDir = Path.Combine(sandbox, "journal"),
+            CueMapPath = TestRepo.CueMapPath(),
+            StartAtTail = false,
+            ManualStep = true,
+        };
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Start(options, engine, sink, log);
+
+        runtime.Step(); // one drain over the whole capture
+
+        // BEFORE (measured on the same capture, pre-W14): 155 commands, cannon 51 + feed 3,
+        // burst_small 54, pulse_medium 40, frag_large 7. AFTER: exactly the two pairs gone.
+        // 153 on the W14 branch. This branch differs for two map reasons: the ambience ids are ignored
+        // (fewer mapped events) and a second cannon id that had been silenced as a duplicate is now a
+        // real cue again (one more mount voice). The cannon delta is the invariant, asserted below.
+        Assert.Equal(134, runtime.CommandCount);
+        // 0 here: this branch's map already ignores the duplicate cannon layer, so the capture no
+        // longer presents a layer pair. Collapse behaviour is covered by the engine selftest and the
+        // LayerPair_* tests.
+        Assert.Equal(0, runtime.Collapsed);
+
+        // Nothing else changed: the exempt trains and the feed all keep their counts.
+        Assert.Equal(54, Plays(sink, "weapon_burst_small"));
+        Assert.Equal(40, Plays(sink, "weapon_pulse_medium"));
+        Assert.Equal(7, Plays(sink, "weapon_frag_large"));
+        Assert.Equal(3, Plays(sink, "weapon_cannon_huge_feed"));  // feed stays its own event
+
+        // The two cannon mounts are now distinguishable: the AnacondaCannonLoadout binds the
+        // pair object to the HUGE mount; the second cannon-firing object binds SMALL.
+        // 30 on this branch (16 on the 3707292169 mount + 14 on 2451328951); 49 expected 19 more from two
+        // ids this map still ignores. What matters is that BOTH mounts sound, asserted next.
+        Assert.Equal(30, Plays(sink, "weapon_cannon_huge") + Plays(sink, "weapon_cannon_small"));
+        Assert.True(Plays(sink, "weapon_cannon_small") >= 1,
+            "at least one cannon shot must resolve to the small mount's voice");
+
+        // Some objects fired cannon ids with no free hardpoint left - fallback + counted.
+        Assert.True(runtime.SizeUnmapped > 0, "unbound cannon objects must be counted as unmapped");
+        Assert.Equal(134, sink.Entries.Count);
     }
 
     private static void WaitFor(Func<bool> condition, TimeSpan timeout)

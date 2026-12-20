@@ -83,6 +83,53 @@ public static class WeaponVoiceCatalog
     };
 
     /// <summary>
+    /// Public size scale: the ratio a journal-bound hardpoint size applies to a cue level captured
+    /// on a different size mount (W14, t_435679a9). The captured magnitude stays untouched; the
+    /// per-shot gain is scaled so the level band tracks the mount, not the capture.
+    /// </summary>
+    public static double SizeScaleOf(string size) => SizeScale(size);
+
+    /// <summary>
+    /// Rewrite a cue voice id for a different hardpoint size, preserving the id's token layout:
+    /// weapon_cannon_huge -&gt; weapon_cannon_small, weapon_cannon_huge_feed -&gt;
+    /// weapon_cannon_small_feed (the size stays wherever it was). Returns null when the id carries
+    /// no size token (e.g. weapon_rail_fire) - the caller then keeps the id and the size still
+    /// drives the level band through the gain scaling.
+    /// </summary>
+    public static string? WithSize(string voiceId, string size)
+    {
+        if (!voiceId.StartsWith(Prefix, StringComparison.Ordinal)) return null;
+        var tokens = voiceId[Prefix.Length..].Split('_', StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (tokens.Count == 0) return null;
+
+        // A charge stage is a trailing bare number (rail_charge_1..3); keep it at the end.
+        int? stage = null;
+        if (tokens.Count > 1 && int.TryParse(tokens[^1], out var n) && n is >= 1 and <= 9)
+        {
+            stage = n;
+            tokens.RemoveAt(tokens.Count - 1);
+        }
+
+        var idx = tokens.FindIndex(t => t is "small" or "medium" or "large" or "huge");
+        if (idx < 0) return null;
+
+        tokens[idx] = size;
+        if (stage is { } s) tokens.Add(Convert.ToString(s));
+        return Prefix + string.Join('_', tokens);
+    }
+
+    /// <summary>
+    /// Every size variant of a voice id (small/medium/large/huge). Used by the live runtime to
+    /// install every id the mount binder can produce, so a bound weapon always resolves.
+    /// </summary>
+    public static IEnumerable<string> SizeVariants(string voiceId)
+        => new[] { "small", "medium", "large", "huge" }
+            .Select(s => WithSize(voiceId, s))
+            .Where(v => v is not null)
+            .Select(v => v!) // id carries no size token (e.g. weapon_rail_fire): no variants
+            .Distinct(StringComparer.Ordinal);
+
+    /// <summary>
     /// Split a cue voice id into family, size and (for the rail) a charge stage.
     ///
     /// The ids are NOT uniform "&lt;family&gt;_&lt;size&gt;": the cue map carries `weapon_cannon_huge_feed`

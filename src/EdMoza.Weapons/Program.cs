@@ -325,20 +325,25 @@ many continuous voices refreshed, and which ids are still unmapped.
         var sink = new RecordingSink();
         var scheduler = new HapticScheduler(sink);
 
+        void Route(WeaponHit hit, long atMs)
+        {
+            if (hit.Disposition == "refreshed") { scheduler.Refresh(hit.Voice, atMs); return; }
+            var cmd = VoicePlan.Plan(hit);
+            if (cmd is null) return;
+            commands.Add(cmd.Value);
+            voices[cmd.Value.Voice] = voices.GetValueOrDefault(cmd.Value.Voice) + 1;
+            scheduler.Submit(cmd.Value);
+        }
+
         foreach (var e in Replay.Read(capturePath))
         {
             lastTick = e.TickMs;
             scheduler.Tick(e.TickMs);
-            foreach (var hit in runtime.Process(e))
-            {
-                if (hit.Disposition == "refreshed") { scheduler.Refresh(hit.Voice, e.TickMs); continue; }
-                var cmd = VoicePlan.Plan(hit);
-                if (cmd is null) continue;
-                commands.Add(cmd.Value);
-                voices[cmd.Value.Voice] = voices.GetValueOrDefault(cmd.Value.Voice) + 1;
-                scheduler.Submit(cmd.Value);
-            }
+            foreach (var hit in runtime.Process(e)) Route(hit, e.TickMs);
         }
+        // W14 (t_435679a9): emit shots that were waiting for a possible layer pair, exactly like
+        // the live runtime's end-of-drain flush - a lone cannon shot must not be lost.
+        foreach (var hit in runtime.FlushCollapsed()) Route(hit, lastTick);
         runtime.FlushAll(lastTick);
         scheduler.Flush(lastTick);
         foreach (var kv in runtime.Guard.SuppressedIds) refused[kv.Key] = kv.Value;
@@ -346,6 +351,8 @@ many continuous voices refreshed, and which ids are still unmapped.
         Console.WriteLine($"capture {Path.GetFileName(capturePath)}  fit {(fit is null ? "none" : $"{fit.Ship} \"{fit.ShipName}\"")}");
         Console.WriteLine($"commands {commands.Count}  voices {voices.Count}  " +
                           $"suppressed {runtime.Guard.Suppressed}  confirmed ids {runtime.Guard.Confirmed}");
+        Console.WriteLine($"shot collapse: {runtime.Collapsed} layer(s) merged - one press is one command");
+        Console.WriteLine($"mount binding: {runtime.SizeUnmapped} shot(s) with no hardpoint - cue size + counted (unmapped)");
         var distinctVoices = sink.Entries.Where(e => e.Action == "play").Select(e => e.Voice).Distinct().Count();
         Console.WriteLine($"engine: fired {runtime.Engine.Fired}  deduped {runtime.Engine.Deduped}  " +
                           $"rate-capped {runtime.Engine.RateCapped}  ignored {runtime.Engine.IgnoredCount}  " +
@@ -418,8 +425,8 @@ many continuous voices refreshed, and which ids are still unmapped.
         Check("paired post cancels the inferred release", r1b.All(h => h.Disposition != "released"));
 
         // Released trigger: the game posts a kind=2 alone, never a kind=3. That lone marker is the stop.
-        var lone = e.Process(new TapEvent(9, t + 1100, 0, 5, 2, TapEvent.KindStart, 1, 0, 0, true));
-        Check("lone kind=2 does not re-strike", lone.Last().Disposition == "refreshed");
+        var loneMarker = e.Process(new TapEvent(9, t + 1100, 0, 5, 2, TapEvent.KindStart, 1, 0, 0, true));
+        Check("lone kind=2 does not re-strike", loneMarker.Last().Disposition == "refreshed");
         var rel = e.ReleaseExpired(t + 1300);
         Check("lone kind=2 releases the beam with the trigger",
               rel.Any(h => h.Disposition == "released") && e.StopInferred >= 1);
@@ -569,6 +576,102 @@ many continuous voices refreshed, and which ids are still unmapped.
         // Frag is a thump, not a buzz (operator, live test).
         Check("frag is a constant thump", WeaponVoiceCatalog.BuildBanded("weapon_frag_large")
             .First().Value.Tracks[0].Seq[0].Type == "constant");
+
+        // W14 (t_435679a9): one shot is ONE thump - co-occurring layers of the same press collapse.
+        var layer1 = new WeaponHit(1000, 10, 7, "weapon_cannon_huge", "cannon", "huge", "post", 0.9, "fired");
+        var layer2 = new WeaponHit(1000, 11, 7, "weapon_cannon_huge", "cannon", "huge", "post", 0.9, "fired");
+        var layer3 = new WeaponHit(1050, 11, 7, "weapon_cannon_huge", "cannon", "huge", "post", 0.9, "fired");
+        var collapse = new ShotCollapser();
+        Check("layer pair is held for its window", collapse.Push(layer1).Count == 0 && collapse.Push(layer2).Count == 0);
+        // A same-key shot closes the window, but the completed shot must NOT jump the queue mid-drain
+        // (that would let it steal a hardpoint from an earlier object still pending at the flush).
+        Check("window close is deferred, never emitted mid-drain", collapse.Push(layer3).Count == 0);
+        var flushed = collapse.Flush();
+        Check("flush emits the collapsed pair at the earliest tick, then the next shot",
+            flushed.Count == 2 && flushed[0].AtMs == 1000 && flushed[0].Magnitude == 0.9
+            && flushed[1].AtMs == 1050 && collapse.Merged == 1);
+        var tailHit = new WeaponHit(5000, 12, 9, "weapon_cannon_huge_feed", "cannon_feed", "huge", "post", 0.35, "fired");
+        var feedTest = new ShotCollapser();
+        Check("layer pair is held for its window", feedTest.Push(layer1).Count == 0);
+        Check("feed clunk is never merged into the shot",
+            feedTest.Push(tailHit).Count == 0 && feedTest.Merged == 0);
+        var feedFlush = feedTest.Flush();
+        Check("feed and shot flush as separate events, shot first",
+            feedFlush.Count == 2 && feedFlush[0].AtMs == 1000 && feedFlush[1].AtMs == 5000);
+        var lone = new ShotCollapser();
+        Check("layer pair is held for its window", lone.Push(layer1).Count == 0);
+        var loneFlush = lone.Flush();
+        Check("lone shot flushes at drain end", loneFlush.Count == 1 && loneFlush[0].AtMs == 1000);
+
+        var burstTrain = new ShotCollapser();
+        var burst1 = new WeaponHit(1000, 20, 8, "weapon_burst_medium", "burst", "medium", "post", 0.55, "fired");
+        var burst2 = new WeaponHit(1005, 21, 8, "weapon_burst_medium", "burst", "medium", "post", 0.55, "fired");
+        Check("burst train keeps its own cadence",
+            burstTrain.Push(burst1).Count == 1 && burstTrain.Push(burst2).Count == 1 && burstTrain.Merged == 0);
+
+        // W14: the thump must know the mount - size from the journal hardpoint, not the capture.
+        Check("size rewrite renames the voice",
+            WeaponVoiceCatalog.WithSize("weapon_cannon_huge", "small") == "weapon_cannon_small"
+            && WeaponVoiceCatalog.WithSize("weapon_cannon_huge_feed", "small") == "weapon_cannon_small_feed");
+        Check("no size token means no rename, gain carries the size",
+            WeaponVoiceCatalog.WithSize("weapon_rail_fire", "small") is null);
+
+        var cannonFit = new JournalFit
+        {
+            Ship = "anaconda", ShipName = "DAUNTLESS", Weapons = new[]
+            {
+                new JournalFit.Weapon("HugeHardpoint1", "hpt_cannon_gimbal_huge", "cannon", "huge"),
+                new JournalFit.Weapon("SmallHardpoint2", "hpt_cannon_gimbal_small", "cannon", "small"),
+            },
+        };
+        var binder = new MountBinder(cannonFit);
+        var bigShot = binder.Resolve(layer1 with { GameObject = 100 });
+        Check("first object binds the huge mount", bigShot.Voice == "weapon_cannon_huge"
+            && Math.Abs(bigShot.Magnitude - 0.9) < 0.0001 && binder.FreeSlots["cannon"] == 1);
+        var smallShot = binder.Resolve(layer1 with { GameObject = 101 });
+        Check("second object binds the small mount and lands in a lower band",
+            smallShot.Voice == "weapon_cannon_small"
+            && WeaponVoiceCatalog.BandOf(smallShot.Magnitude) < WeaponVoiceCatalog.BandOf(bigShot.Magnitude)
+            && binder.FreeSlots["cannon"] == 0);
+        var orphanShot = binder.Resolve(layer1 with { GameObject = 102 });
+        Check("unbound object falls back to the cue size and is counted",
+            orphanShot.Voice == "weapon_cannon_huge" && orphanShot.Size == "huge" && binder.SizeUnmapped == 1);
+        var refreshReword = binder.Resolve(layer1 with { GameObject = 101, Magnitude = 0, Disposition = "refreshed" });
+        Check("refreshes keep the bound voice (scheduler keying)",
+            refreshReword.Voice == "weapon_cannon_small");
+
+        // End-to-end: same-tick layer pair on the same object becomes ONE command.
+        var w14Map = new CueMap
+        {
+            GameVersion = "selftest-w14",
+            Cues =
+            {
+                new Cue { EventId = 10, Family = "cannon", Size = "huge", Voice = "weapon_cannon_huge",
+                          Magnitude = 0.9, Evidence = "selftest" },
+                new Cue { EventId = 11, Family = "cannon", Size = "huge", Voice = "weapon_cannon_huge",
+                          Magnitude = 0.9, Evidence = "selftest" },
+            },
+            Ignored = { },
+        };
+        var w14Runtime = new WeaponRuntime(w14Map, cannonFit, log: _ => { });
+        var w14Rec = new RecordingSink();
+        var w14Sched = new HapticScheduler(w14Rec);
+        long w14Tick = 1000;
+        foreach (var hit in w14Runtime.Process(new TapEvent(1, w14Tick, 0, 300, 10, TapEvent.KindPost, 1, 0, 0, true)))
+            Handle(w14Sched, w14Rec, hit);
+        foreach (var hit in w14Runtime.Process(new TapEvent(2, w14Tick, 0, 300, 11, TapEvent.KindPost, 1, 0, 0, true)))
+            Handle(w14Sched, w14Rec, hit);
+        foreach (var hit in w14Runtime.FlushCollapsed()) Handle(w14Sched, w14Rec, hit);
+        Check("one press produces ONE command after collapse",
+            w14Rec.Entries.Count(e => e.Action == "play") == 1 && w14Runtime.Collapsed == 1);
+
+        static void Handle(HapticScheduler s, RecordingSink r, WeaponHit hit)
+        {
+            if (hit.Disposition == "refreshed") { s.Refresh(hit.Voice, hit.AtMs); return; }
+            var cmd = VoicePlan.Plan(hit);
+            if (cmd is null) return;
+            s.Submit(cmd.Value);
+        }
 
         foreach (var f in failures) Console.WriteLine($"FAIL {f}");
         Console.WriteLine(failures.Count == 0 ? "selftest OK" : $"{failures.Count} failure(s)");
