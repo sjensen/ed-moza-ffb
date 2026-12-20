@@ -41,17 +41,17 @@ public static class WeaponVoiceCatalog
     /// </summary>
     /// <summary>
     /// The beam's two emitters alternate inside the weapon and the tap only reports the mount, re-posting
-    /// every ~500 ms. The switch is therefore represented as a rhythm: four short pulses per refresh with
-    /// dead air between them, so the operator feels the emitters taking turns instead of one continuous
-    /// buzz. The sink's continuous path cannot express a gap, so the beam cue is a re-posted impulse.
+    /// every ~500 ms. The switch is therefore represented as a rhythm: six short pulses per refresh with
+    /// dead air between them (360 ms total, 16 transitions a second), so the operator feels the emitters
+    /// taking turns and the whole thing stops within a third of a second of release. The sink's continuous path cannot express a gap, so the beam cue is a re-posted impulse.
     /// </summary>
     private static List<VoiceStep> BeamPulses(double mag, int dirY)
     {
         var steps = new List<VoiceStep>();
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 6; i++)
         {
-            steps.Add(new VoiceStep("sine", mag, 60, 40, "y", DirY: dirY));
-            steps.Add(new VoiceStep("constant", 0.0, 65, 0, "y", DirY: dirY));
+            steps.Add(new VoiceStep("sine", mag, 30, 25, "y", DirY: dirY));
+            steps.Add(new VoiceStep("constant", 0.0, 30, 0, "y", DirY: dirY));
         }
         return steps;
     }
