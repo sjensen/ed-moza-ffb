@@ -451,6 +451,9 @@ internal static class Program
         // t_4538c22b fix (judge round-1 CS8602): tables.Count is verified nonzero above, and
         // SelectGameModeTable only returns null for a null/empty list, so table is non-null here.
         log.LogLine("memscan offset-table section=" + table!.Section + " (available: " + string.Join(",", tables.Select(t => t.Section)) + ") mode-override=" + (mode ?? "auto"), source: "memscan");
+        // W12 (t_ea1c11b8): same startup line as the GUI route — names the table
+        // version ACTUALLY loaded (info level, greppable "mem: offsets ...").
+        log.LogLine($"mem: offsets {table.GameVersion} ({table.Source})", source: "mem");
 
         // t_c58e1c60 / t_96bd1749 round-2 (judge FAIL): the bundled XML stores each chain's
         // FIRST offset relative to the game module base, but Base defaults to 0 — so the
