@@ -52,6 +52,16 @@ namespace EdMoza.AvaloniaUI
                 {
                     DataContext = vm
                 };
+                // W12 (t_ea1c11b8): a second launch may have raised while this window
+                // was still initialising — bring it forward now that it exists. The
+                // raise is consumed exactly once.
+                if (SingleInstanceGuard.ConsumePendingRaise())
+                {
+                    desktop.MainWindow.Show();
+                    desktop.MainWindow.Activate();
+                    desktop.MainWindow.Topmost = true;
+                    desktop.MainWindow.Topmost = false;
+                }
             }
 
             base.OnFrameworkInitializationCompleted();
