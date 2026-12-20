@@ -219,7 +219,7 @@ public static class WeaponVoiceCatalog
         if (!Families.TryGetValue(family, out var f)) return null;
 
         // A staged charge climbs: stage 1 half, stage 3 full, so the ramp is felt building.
-        var stageScale = stage is { } s ? 0.5 + 0.25 * (s - 1) : 1.0;
+        var stageScale = stage is { } s ? RailChargeWeight(s) : 1.0;
         var mag = Math.Round(Math.Clamp(f.Mag * SizeScale(size) * stageScale * VoicePlan.TrimFor(family), 0.0, 1.0), 2);
         var dirY = RecoilDirY(family);
         var steps = new List<VoiceStep>
@@ -233,6 +233,12 @@ public static class WeaponVoiceCatalog
             steps = BeamPulses(mag, dirY);
         if (family == "rail" && stage is null)
             steps = RailDischarge(mag, dirY);
+        // Stage 3 carries the discharge punch, not a louder buzz (operator: buzz on 1 and 2, punch on 3,
+        // nothing on the discharge event).
+        if (family == "rail_charge" && stage == 2)
+            steps = new List<VoiceStep> { new("constant", mag, 90, 0, "y", DirY: dirY) };
+        if (family == "rail_charge" && stage == 1)
+            steps = new List<VoiceStep> { new("sine", mag, 60, 20, "y", DirY: dirY) };
 
         // No tail on plasma: the 2.2 s sine was the bolt travelling away from the ship, which the
         // hull does not transmit, so it has no business on the stick (operator, live test).
@@ -242,13 +248,24 @@ public static class WeaponVoiceCatalog
     }
 
     /// <summary>
-    /// The rail discharge is not a bare thump: it is the coil's electric crack INTO the kick (operator,
-    /// live test: "the final discharge is not just the punch it is a buzz and a punch"). Two steps on
-    /// one track, so it plays as a single gesture on a single block instead of two competing voices.
+    /// The rail discharge is a PUNCH, not a crack (operator: 'remove the crack... replace the crack with a
+    /// punch'). Kept as a named recipe so the shape lives in one place.
     /// </summary>
+    /// <summary>
+    /// Per-stage weight for a rail charge. The old linear 0.5/0.75/1.0 curve halved stage 1, which is why
+    /// the opening buzz could never be felt no matter what the map asked for (operator, live test).
+    /// Stage 2 is the punch and carries full weight; stage 3 is only a soft tail.
+    /// </summary>
+    private static double RailChargeWeight(int stage) => stage switch
+    {
+        1 => 0.85,
+        2 => 1.00,
+        3 => 0.30,
+        _ => 1.00,
+    };
+
     private static List<VoiceStep> RailDischarge(double mag, int dirY) => new()
     {
-        new("sine", Math.Round(Math.Clamp(mag * 0.65, 0.0, 1.0), 2), 55, 25, "y", DirY: dirY),
         new("constant", mag, 90, 0, "y", DirY: dirY),
     };
 
@@ -262,7 +279,7 @@ public static class WeaponVoiceCatalog
 
         // The stage must survive banding, or rail stages 2 and 3 both land on band 2 at the same
         // magnitude and the "ramp builds" claim is only 1->2 (W9-QA nit 2).
-        var stageScale = stage is { } s ? 0.5 + 0.25 * (s - 1) : 1.0;
+        var stageScale = stage is { } s ? RailChargeWeight(s) : 1.0;
 
         for (var band = 1; band <= BandCount; band++)
         {
@@ -275,6 +292,12 @@ public static class WeaponVoiceCatalog
             // without it the crack+punch gesture never reached the engine.
             if (family == "rail" && stage is null)
                 steps = RailDischarge(mag, dirY);
+            if (family == "rail_charge" && stage == 2)
+                steps = new List<VoiceStep> { new("constant", mag, 90, 0, "y", DirY: dirY) };
+            // Stage 1 must END before the punch lands 62 ms later, or its tail masks the punch attack
+            // (operator: "slight delay on the punch").
+            if (family == "rail_charge" && stage == 1)
+                steps = new List<VoiceStep> { new("sine", mag, 60, 20, "y", DirY: dirY) };
             yield return new(BandedId(voiceId, band),
                 new Voice(BandedId(voiceId, band), VoiceLibrary.BlockAuto, new[] { new VoiceTrack(steps) }));
         }
