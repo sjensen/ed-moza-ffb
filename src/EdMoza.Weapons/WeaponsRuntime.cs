@@ -115,6 +115,12 @@ public sealed class WeaponsRuntime : IDisposable
     /// <summary>Number of haptic commands submitted — the offline `simulate` parity counter.</summary>
     public int CommandCount => _commandCount;
 
+    /// <summary>Layer events merged into shots this session (the duplicate commands removed).</summary>
+    public int Collapsed => _weaponRuntime?.Collapsed ?? 0;
+
+    /// <summary>Fired shots with no free hardpoint of their family — cue size + counted (unmapped).</summary>
+    public int SizeUnmapped => _weaponRuntime?.SizeUnmapped ?? 0;
+
     /// <summary>Current ship name from the fit, or null.</summary>
     public string? Ship => _fit?.Ship;
 
@@ -149,8 +155,13 @@ public sealed class WeaponsRuntime : IDisposable
             return; // inert: Step() and Stop() become no-ops
         }
 
-        // 2. Register the map's voices through the catalog (the only seam; EffectEngine is untouched).
-        _installedVoiceIds = _map.Cues.Select(c => c.Voice).Distinct().ToArray();
+        // 2. Register the map's voices through the catalog (the only seam; EffectEngine is
+        //    untouched). W14 (t_435679a9): the mount binder rewrites a cue voice to the journal
+        //    hardpoint's size (weapon_cannon_huge -> weapon_cannon_small), so every size variant
+        //    of every cue voice must be installed or a bound small cannon would play nothing.
+        _installedVoiceIds = _map.Cues.Select(c => c.Voice)
+            .SelectMany(v => WeaponVoiceCatalog.SizeVariants(v).Append(v))
+            .Distinct(StringComparer.Ordinal).ToArray();
         try
         {
             WeaponVoiceCatalog.Install(_engine, _installedVoiceIds);
@@ -204,6 +215,9 @@ public sealed class WeaponsRuntime : IDisposable
         var events = ReadNewEvents();
         if (events is null) return; // missing/unreadable tap log: logged once, keep waiting
         foreach (var e in events) ProcessEvent(e);
+        // W14 (t_435679a9): shots waiting for a possible layer pair are emitted at the end of the
+        // drain, so a lone cannon shot never lags behind its own feed clunk (+3.8 s later).
+        foreach (var hit in _weaponRuntime!.FlushCollapsed()) HandleHit(hit, _lastTickMs);
     }
 
     /// <summary>
@@ -277,20 +291,23 @@ public sealed class WeaponsRuntime : IDisposable
     private void ProcessEvent(TapEvent e)
     {
         _lastTickMs = e.TickMs;
+        _scheduler!.Tick(e.TickMs);
+        foreach (var hit in _weaponRuntime!.Process(e)) HandleHit(hit, e.TickMs);
+    }
+
+    /// <summary>The shared per-hit pipeline (live events and drain-end collapsed flushes).</summary>
+    private void HandleHit(WeaponHit hit, long atMs)
+    {
         var scheduler = _scheduler!;
-        scheduler.Tick(e.TickMs);
-        foreach (var hit in _weaponRuntime!.Process(e))
+        if (hit.Disposition == "refreshed")
         {
-            if (hit.Disposition == "refreshed")
-            {
-                scheduler.Refresh(hit.Voice, e.TickMs);
-                continue;
-            }
-            var cmd = VoicePlan.Plan(hit);
-            if (cmd is null) continue;
-            _commandCount++;
-            scheduler.Submit(cmd.Value);
+            scheduler.Refresh(hit.Voice, atMs);
+            return;
         }
+        var cmd = VoicePlan.Plan(hit);
+        if (cmd is null) return;
+        _commandCount++;
+        scheduler.Submit(cmd.Value);
     }
 
     /// <summary>
@@ -352,7 +369,7 @@ public sealed class WeaponsRuntime : IDisposable
 
     private void RebuildRuntime()
     {
-        _weaponRuntime = new WeaponRuntime(_map!, _fit);
+        _weaponRuntime = new WeaponRuntime(_map!, _fit, log: _log);
         _scheduler = new HapticScheduler(_sink);
         _lastTickMs = 0;
     }

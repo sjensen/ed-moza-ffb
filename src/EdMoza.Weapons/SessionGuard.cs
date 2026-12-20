@@ -56,18 +56,34 @@ public sealed class SessionGuard
     public IReadOnlyCollection<(uint id, string family)> ConfirmedForSession => _confirmed;
 }
 
-/// <summary>Engine + guard, so a caller cannot accidentally use the engine without the gate.</summary>
+/// <summary>
+/// Engine + guard, so a caller cannot accidentally use the engine without the gate. W14
+/// (t_435679a9): every allowed hit then passes through the shot collapser (a press is one
+/// command, not a layer pair) and the mount binder (the thump's size comes from the journal
+/// hardpoint the object was bound to, not from the capture).
+/// </summary>
 public sealed class WeaponRuntime
 {
     public WeaponEngine Engine { get; }
     public SessionGuard Guard { get; }
     public JournalFit? Fit { get; }
+    public ShotCollapser Collapser { get; }
+    public MountBinder Binder { get; }
 
-    public WeaponRuntime(CueMap map, JournalFit? fit, WeaponEngine.Options? options = null)
+    /// <summary>Layer events merged into shots this session (the duplicate commands removed).</summary>
+    public int Collapsed => Collapser.Merged;
+
+    /// <summary>Fired shots no hardpoint could be bound - fallback to the cue size, counted.</summary>
+    public int SizeUnmapped => Binder.SizeUnmapped;
+
+    public WeaponRuntime(CueMap map, JournalFit? fit, WeaponEngine.Options? options = null,
+        Action<string>? log = null)
     {
         Engine = new WeaponEngine(map, options);
         Guard = new SessionGuard(fit);
         Fit = fit;
+        Collapser = new ShotCollapser();
+        Binder = new MountBinder(fit, log);
     }
 
     /// <summary>Hits that should actually reach the base, in order.</summary>
@@ -75,15 +91,37 @@ public sealed class WeaponRuntime
     {
         var allowed = new List<WeaponHit>(2);
         foreach (var hit in Engine.Process(e))
-            if (Guard.Evaluate(hit).Allowed) allowed.Add(hit);
+        {
+            if (!Guard.Evaluate(hit).Allowed) continue;
+            if (hit.Disposition == "fired")
+            {
+                // One press is one shot: merge layer pairs, then resolve the mount size.
+                foreach (var merged in Collapser.Push(hit))
+                    allowed.Add(Binder.Resolve(merged));
+            }
+            else
+            {
+                // Refreshes and releases carry no force but their voice must still match the
+                // bound mount, or a held beam would refresh an unregistered id mid-hold.
+                allowed.Add(Binder.Resolve(hit));
+            }
+        }
         return allowed;
+    }
+
+    /// <summary>Emit any shot still waiting for its layer pair (end of the drain / capture).</summary>
+    public IReadOnlyList<WeaponHit> FlushCollapsed()
+    {
+        var hits = new List<WeaponHit>(2);
+        foreach (var hit in Collapser.Flush()) hits.Add(Binder.Resolve(hit));
+        return hits;
     }
 
     public IReadOnlyList<WeaponHit> FlushAll(long nowMs)
     {
         var allowed = new List<WeaponHit>();
         foreach (var hit in Engine.FlushAll(nowMs))
-            if (Guard.Evaluate(hit).Allowed) allowed.Add(hit);
+            if (Guard.Evaluate(hit).Allowed) allowed.Add(Binder.Resolve(hit));
         return allowed;
     }
 }
