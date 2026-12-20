@@ -84,6 +84,15 @@ public sealed class CueMap
     public List<IgnoredId> Ignored { get; set; } = new();
 
     /// <summary>
+    /// Per-family force trim, e.g. {"cannon": 0.75}. Separate from a global trim because the operator
+    /// approved the other families at their current levels and only the cannon needed cutting.
+    /// </summary>
+    public Dictionary<string, double> GainTrimByFamily { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>Global force trim applied to every family (1.0 = untrimmed).</summary>
+    public double GainTrim { get; set; } = 1.0;
+
+    /// <summary>
     /// Load a cue map with the project's JSON conventions (snake_case, comments allowed, trailing
     /// commas tolerated). The single loader both the CLI and the live runtime use, so the offline
     /// pipeline and the live one can never disagree about what a cue means.
@@ -100,6 +109,9 @@ public sealed class CueMap
         var map = System.Text.Json.JsonSerializer.Deserialize<CueMap>(System.IO.File.ReadAllText(path), opts)
                   ?? throw new System.IO.InvalidDataException($"{path}: empty cue map");
         if (map.Cues.Count == 0) throw new System.IO.InvalidDataException($"{path}: no cues");
+        // One place, so the CLI and the live runtime can never disagree about force levels.
+        VoicePlan.Trim = map.GainTrim;
+        VoicePlan.FamilyTrim = map.GainTrimByFamily;
         return map;
     }
 }

@@ -17,6 +17,16 @@ public readonly record struct HapticCommand(
 
 public static class VoicePlan
 {
+    /// <summary>Global weapon force trim from the cue map (1.0 = untrimmed).</summary>
+    public static double Trim { get; set; } = 1.0;
+
+    /// <summary>Per-family trim from the cue map; families not listed are untouched.</summary>
+    public static IReadOnlyDictionary<string, double> FamilyTrim { get; set; } =
+        new Dictionary<string, double>(StringComparer.Ordinal);
+
+    public static double TrimFor(string family) =>
+        Trim * (FamilyTrim.TryGetValue(family, out var t) ? t : 1.0);
+
     private sealed record Recipe(int AttackMs, int DecayMs, string Shape, int SustainMs, string Note);
 
     // Every number here traces to the capture document: the beam refreshes at 500 ms and must not

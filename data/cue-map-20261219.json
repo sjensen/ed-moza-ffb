@@ -393,5 +393,8 @@
       "reason": "same shot, second voice - the cannon fires several ids on one press and each one played",
       "evidence": "operator 2026-12-20: 'the cannon is still giving me 2 thumps and it is too strong'"
     }
-  ]
+  ],
+  "gain_trim_by_family": {
+    "cannon": 0.75
+  }
 }

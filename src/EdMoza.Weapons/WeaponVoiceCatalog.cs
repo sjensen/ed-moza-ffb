@@ -220,7 +220,7 @@ public static class WeaponVoiceCatalog
 
         // A staged charge climbs: stage 1 half, stage 3 full, so the ramp is felt building.
         var stageScale = stage is { } s ? 0.5 + 0.25 * (s - 1) : 1.0;
-        var mag = Math.Round(Math.Clamp(f.Mag * SizeScale(size) * stageScale, 0.0, 1.0), 2);
+        var mag = Math.Round(Math.Clamp(f.Mag * SizeScale(size) * stageScale * VoicePlan.TrimFor(family), 0.0, 1.0), 2);
         var dirY = RecoilDirY(family);
         var steps = new List<VoiceStep>
         {
