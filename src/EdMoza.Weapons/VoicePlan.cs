@@ -62,7 +62,11 @@ public static class VoicePlan
         // the moment the slug leaves - there is no charge event to ride. So the charge is synthesized:
         // the buzz runs from the event and the punch is pushed back by a rail-only delay, which is the
         // only way the operator hears charge-then-release instead of both at once.
-        var at = hit.AtMs + ReleaseDelayMs(hit.Family) + ChargeStageOffsetMs(hit.Voice);
+        // The charge stages are family=rail in the map, so the discharge's lead must NOT be added to
+        // them: doing that pushed all four voices to +270 ms and the ladder collapsed onto the punch.
+        var at = hit.AtMs
+               + ChargeStageOffsetMs(hit.Voice)
+               + (IsRailChargeStage(hit.Voice) ? 0 : ReleaseDelayMs(hit.Family));
         if (!Recipes.TryGetValue(hit.Family, out var r))
             return new HapticCommand(at, hit.Voice, hit.Magnitude, 15, 120, "impulse", 0,
                 $"no recipe for family '{hit.Family}' - default impulse used");
@@ -91,9 +95,12 @@ public static class VoicePlan
     /// evenly spaced instead of stacking on the same tick. Parses the trailing _1/_2/_3 of a voice id;
     /// anything else is 0 and unaffected.
     /// </summary>
+    public static bool IsRailChargeStage(string voice) =>
+        voice.StartsWith("weapon_rail_charge_", StringComparison.Ordinal);
+
     public static int ChargeStageOffsetMs(string voice)
     {
-        if (!voice.StartsWith("weapon_rail_charge_", StringComparison.Ordinal)) return 0;
+        if (!IsRailChargeStage(voice)) return 0;
         var tail = voice[^1];
         return tail is >= '1' and <= '9' ? (tail - '1') * ChargeStageMs : 0;
     }
