@@ -26,7 +26,7 @@ public static class WeaponVoiceCatalog
             ["multicannon"]    = ("sine",     0.70, 90,  25),
             ["cannon"]         = ("constant", 0.60, 95, 200),    // single sharp thump (operator: too strong at 0.95)
             ["cannon_feed"]    = ("sine",     0.35, 120, 40),
-            ["frag"]           = ("constant", 0.70, 200, 200),   // thump, not a buzz (operator, live test)
+            ["frag"]           = ("constant", 0.90, 65,  200),    // cannon punch, shorter: same force, less of it (operator)
             ["plasma"]         = ("constant", 0.80, 350, 200),
             ["rail"]           = ("constant", 0.85, 260, 200),
             ["rail_charge"]    = ("ramp",     0.50, 950, 200),
