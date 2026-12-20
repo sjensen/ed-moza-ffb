@@ -64,9 +64,10 @@ public static class VoicePlan
         // only way the operator hears charge-then-release instead of both at once.
         // The charge stages are family=rail in the map, so the discharge's lead must NOT be added to
         // them: doing that pushed all four voices to +270 ms and the ladder collapsed onto the punch.
-        var at = hit.AtMs
-               + ChargeStageOffsetMs(hit.Voice)
-               + (IsRailChargeStage(hit.Voice) ? 0 : ReleaseDelayMs(hit.Family));
+        // No synthesized ladder: the tap posts the real thing. Measured over 17 clean shots, charge 1
+        // lands at charge start, charge 2 +62 ms, charge 3 +469 ms and the discharge +969 ms, all with
+        // ~15 ms of variance. Fake spacing only ever made the punch late.
+        var at = hit.AtMs;
         if (!Recipes.TryGetValue(hit.Family, out var r))
             return new HapticCommand(at, hit.Voice, hit.Magnitude, 15, 120, "impulse", 0,
                 $"no recipe for family '{hit.Family}' - default impulse used");
@@ -74,34 +75,7 @@ public static class VoicePlan
         return new HapticCommand(at, hit.Voice, hit.Magnitude, r.AttackMs, r.DecayMs, r.Shape, r.SustainMs, r.Note);
     }
 
-    /// <summary>
-    /// Simulated charge lead, per family. Rails have no charge event in the tap, so the discharge is
-    /// delayed to sit after the synthesized buzz. Every other family is 0: their events already carry
-    /// the true timing and delaying them would put the haptic behind the gun.
-    /// </summary>
-    public static int ReleaseDelayMs(string family) => family switch
-    {
-        // Three charge stages at ChargeStageMs each, then the punch: the tap posts all of them inside
-        // ~100 ms at the moment the slug leaves, so the ladder is laid out here instead of trusted.
-        "rail" => 3 * ChargeStageMs,
-        _ => 0,
-    };
-
-    /// <summary>Length of one synthesized rail charge stage.</summary>
-    public const int ChargeStageMs = 75;
-
-    /// <summary>
-    /// Stage n of a rail charge lands (n-1)*ChargeStageMs after the event, so the three buzzes are
-    /// evenly spaced instead of stacking on the same tick. Parses the trailing _1/_2/_3 of a voice id;
-    /// anything else is 0 and unaffected.
-    /// </summary>
-    public static bool IsRailChargeStage(string voice) =>
-        voice.StartsWith("weapon_rail_charge_", StringComparison.Ordinal);
-
-    public static int ChargeStageOffsetMs(string voice)
-    {
-        if (!IsRailChargeStage(voice)) return 0;
-        var tail = voice[^1];
-        return tail is >= '1' and <= '9' ? (tail - '1') * ChargeStageMs : 0;
-    }
+    // Deliberately no delay and no synthesized ladder. Measured over 17 clean shots, the tap already
+    // posts the rail charge in real time: charge_1 at 0, charge_2 +62 ms, charge_3 +469 ms, discharge
+    // +969 ms, with ~15 ms of variance. Adding our own spacing only ever pushed the punch late.
 }
