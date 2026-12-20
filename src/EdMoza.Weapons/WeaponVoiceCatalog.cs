@@ -21,7 +21,7 @@ public static class WeaponVoiceCatalog
     private static readonly Dictionary<string, (string Type, double Mag, int DurMs, int PeriodMs)> Families =
         new(StringComparer.Ordinal)
         {
-            ["pulse"]          = ("sine",     0.55, 60,  12),
+            ["pulse"]          = ("sine",     0.55, 60,  18),   // slower waveform - operator wanted the voice a little lower
             ["burst"]          = ("sine",     0.55, 70,  12),
             ["multicannon"]    = ("sine",     0.70, 90,  25),
             ["cannon"]         = ("constant", 0.60, 95, 200),    // single sharp thump (operator: too strong at 0.95)
