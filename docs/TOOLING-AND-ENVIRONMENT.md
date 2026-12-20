@@ -128,6 +128,24 @@ spawned worker subprocess **cannot find `hermes_cli`** → every kanban worker c
 
 ---
 
+### Weapons packaging — REQUIRED for a build that can actually feel weapons
+
+A publish of the GUI or CLI alone is **not** a weapons-capable build. Two things must be shipped beside
+the bridge, and both were missing from the first 2026-12-20 package:
+
+1. **`EdMoza.Weapons.dll`** in BOTH `gui/` and `cli/`. The harness cannot reference the weapons assembly
+   (it would be a dependency cycle), so it probes for the DLL beside the bridge (or `EDMOZA_WEAPONS_DLL`).
+   Without it the startup line is `weapons: enabled but no EdMoza.Weapons.dll found ... weapon haptics
+   off` and nothing is felt. Publish with `dotnet publish src/EdMoza.Weapons -c Release -r win-x64
+   --self-contained false -o <dir>`.
+2. **`data/cue-map-20261219.json`** under the app directory (`gui/data/`, `cli/data/`). A relative
+   `cueMap` resolves against the working directory, which the launcher sets to the exe directory; absent
+   the file the line is `cue map '...' unreadable ... weapon haptics off`.
+
+Verify on the DEPLOYED copy, not the build output: run the CLI
+`EdMoza.Harness.exe live --config ../gui/config.json` and confirm
+`weapons: ACTIVE ship=<ship> cue=... tap=C:\Users\<user>\AppData\Local\EDMozaTap\tap.log`.
+
 ## 6. Deploy pipeline (how builds reach Windows)
 
 - **`dist/`** in the repo holds versioned live-deploy packages `edmoza-live-YYYYMMDD-HHMM/`
