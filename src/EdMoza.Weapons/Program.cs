@@ -455,7 +455,7 @@ many continuous voices refreshed, and which ids are still unmapped.
         Check("beam plan is continuous", beamPlan.Shape == "continuous");
 
         var plasmaHit = new WeaponHit(0, 3, 1, "weapon_plasma_large", "plasma", "large", "post", 0.8, "fired");
-        Check("plasma plan keeps the 2.2 s tail", VoicePlan.Plan(plasmaHit)!.Value.SustainMs == 2200);
+        Check("plasma plan has no flight-sound tail", VoicePlan.Plan(plasmaHit)!.Value.SustainMs == 0);
 
         var feedHit = new WeaponHit(0, 4, 1, "weapon_cannon_huge_feed", "cannon_feed", "huge", "post", 0.35, "fired");
         Check("cannon feed has its own voice", VoicePlan.Plan(feedHit)!.Value.Voice != "weapon_cannon_huge");
@@ -502,8 +502,8 @@ many continuous voices refreshed, and which ids are still unmapped.
         Check("size scales the voice level",
             WeaponVoiceCatalog.Build("weapon_pulse_huge")!.Tracks[0].Seq[0].Mag >
             WeaponVoiceCatalog.Build("weapon_pulse_small")!.Tracks[0].Seq[0].Mag);
-        Check("plasma voice carries its measured tail",
-            WeaponVoiceCatalog.Build("weapon_plasma_large")!.Tracks[0].Seq.Count == 2);
+        Check("plasma voice is a single step (no bolt-in-flight tail)",
+            WeaponVoiceCatalog.Build("weapon_plasma_large")!.Tracks[0].Seq.Count == 1);
 
         var sink = new MozaHapticSink(engine);
         sink.Play(new HapticCommand(0, "weapon_pulse_medium", 0.6, 12, 60, "impulse", 0, "test"));

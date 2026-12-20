@@ -20,7 +20,8 @@ public static class VoicePlan
     private sealed record Recipe(int AttackMs, int DecayMs, string Shape, int SustainMs, string Note);
 
     // Every number here traces to the capture document: the beam refreshes at 500 ms and must not
-    // re-strike; the plasma tail lives 2.2 s; the cannon's feed clunk is 3.85 s behind the shot.
+    // re-strike; the cannon's feed clunk is 3.85 s behind the shot. Plasma carries no tail: the sine
+    // that used to sit after it was the bolt travelling, not the ship.
     private static readonly Dictionary<string, Recipe> Recipes = new(StringComparer.Ordinal)
     {
         ["beam"] = new(80, 120, "continuous", 0,
@@ -31,7 +32,7 @@ public static class VoicePlan
         ["cannon"] = new(15, 220, "impulse", 0, "heavy single bang with a 1 s tail"),
         ["cannon_feed"] = new(10, 120, "impulse", 0, "magazine feed clunk, arrives 3.85 s after the shot"),
         ["frag"] = new(18, 180, "impulse", 0, "one event per shot, 3.25 s reload"),
-        ["plasma"] = new(20, 350, "impulse", 2200, "thump with a 2.2 s tail; tails must overlap, never cut"),
+        ["plasma"] = new(20, 350, "impulse", 0, "thump only - the old 2.2 s tail was the bolt in flight, not the ship (operator)"),
         ["rail"] = new(5, 260, "impulse", 0, "discharge after a 950 ms staged charge"),
         ["rail_charge"] = new(200, 200, "ramp", 0, "three ascending stages into the discharge"),
         ["missile"] = new(30, 250, "impulse", 0, "launch impulse only; flight and impact are out of scope"),

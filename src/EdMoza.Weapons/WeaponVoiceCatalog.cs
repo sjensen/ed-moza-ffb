@@ -141,9 +141,8 @@ public static class WeaponVoiceCatalog
             new(f.Type, mag, f.DurMs, f.PeriodMs, "y", DirY: dirY),
         };
 
-        // The plasma's measured tail: the bolt lingers ~2.2 s and must not cut the next shot.
-        if (family == "plasma")
-            steps.Add(new VoiceStep("sine", Math.Round(mag * 0.3, 2), 2200, 400, "y", DirY: dirY));
+        // No tail on plasma: the 2.2 s sine was the bolt travelling away from the ship, which the
+        // hull does not transmit, so it has no business on the stick (operator, live test).
 
         var track = new VoiceTrack(steps);
         return new Voice(voiceId, VoiceLibrary.BlockAuto, new[] { track });
@@ -166,8 +165,6 @@ public static class WeaponVoiceCatalog
             var mag = Math.Round(Math.Clamp(BandLevels[band - 1] * stageScale, 0.0, 1.0), 2);
             var dirY = RecoilDirY(family);
             var steps = new List<VoiceStep> { new(f.Type, mag, f.DurMs, f.PeriodMs, "y", DirY: dirY) };
-            if (family == "plasma")
-                steps.Add(new VoiceStep("sine", Math.Round(mag * 0.3, 2), 2200, 400, "y", DirY: dirY));
             yield return new(BandedId(voiceId, band),
                 new Voice(BandedId(voiceId, band), VoiceLibrary.BlockAuto, new[] { new VoiceTrack(steps) }));
         }
