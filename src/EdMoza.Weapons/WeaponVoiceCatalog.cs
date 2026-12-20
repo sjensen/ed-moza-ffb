@@ -31,7 +31,7 @@ public static class WeaponVoiceCatalog
             ["rail"]           = ("constant", 0.85, 260, 200),
             ["rail_charge"]    = ("ramp",     0.50, 950, 200),
             ["missile"]        = ("ramp",     0.60, 220, 200),    // push must finish before the missile is away (operator)
-            ["beam"]           = ("sine",     0.35, 440, 50),    // 440 of the 500 ms refresh, so each emitter switch leaves a ~60 ms gap (operator)
+            ["beam"]           = ("sine",     0.35, 410, 50),    // option B: deeper ~90 ms gap at each emitter switch (operator audition)
         };
 
     /// <summary>
@@ -145,6 +145,17 @@ public static class WeaponVoiceCatalog
         {
             new(f.Type, mag, f.DurMs, f.PeriodMs, "y", DirY: dirY),
         };
+        // A beam's two emitters alternate inside the weapon and the tap only reports the mount, so the
+        // switch is represented as a rhythm, not an invented second voice: two pulses per 500 ms refresh
+        // with a dead zone between them, which is the part the operator can actually feel.
+        if (family == "beam")
+            steps = new List<VoiceStep>
+            {
+                new("sine", mag, 140, 40, "y", DirY: dirY),
+                new("constant", 0.0, 110, 0, "y", DirY: dirY),
+                new("sine", mag, 140, 40, "y", DirY: dirY),
+                new("constant", 0.0, 110, 0, "y", DirY: dirY),
+            };
 
         // No tail on plasma: the 2.2 s sine was the bolt travelling away from the ship, which the
         // hull does not transmit, so it has no business on the stick (operator, live test).
@@ -170,6 +181,14 @@ public static class WeaponVoiceCatalog
             var mag = Math.Round(Math.Clamp(BandLevels[band - 1] * stageScale, 0.0, 1.0), 2);
             var dirY = RecoilDirY(family);
             var steps = new List<VoiceStep> { new(f.Type, mag, f.DurMs, f.PeriodMs, "y", DirY: dirY) };
+            if (family == "beam")
+                steps = new List<VoiceStep>
+                {
+                    new("sine", mag, 140, 40, "y", DirY: dirY),
+                    new("constant", 0.0, 110, 0, "y", DirY: dirY),
+                    new("sine", mag, 140, 40, "y", DirY: dirY),
+                    new("constant", 0.0, 110, 0, "y", DirY: dirY),
+                };
             yield return new(BandedId(voiceId, band),
                 new Voice(BandedId(voiceId, band), VoiceLibrary.BlockAuto, new[] { new VoiceTrack(steps) }));
         }
