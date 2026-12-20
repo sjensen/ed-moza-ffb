@@ -165,7 +165,10 @@ static void Publish(uint32_t kind, uint32_t eventId, uint64_t gameObject, uint16
     g_ring->header.write_index = next;
     g_ring->header.heartbeat_ms = NowUnixMs();
 
-    if (g_seq <= 40000)
+    /* Mirror cap. 40 000 was hit mid-sortie in a live 2-hour session and the tap went silent with the
+     * game still running - the weapons runtime then sees nothing at all, which reads as "no haptics".
+     * Sized for a full evening (250 000 events ~ 45 MB); the ring keeps its own bound. */
+    if (g_seq <= 250000)
         LogLine("ev seq=%llu tick=%llu id=%u obj=%llu kind=%u sem=%u d=%.1f az=%.1f fl=%u",
                 (unsigned long long)next, (unsigned long long)slot->tick_ms, eventId,
                 (unsigned long long)gameObject, (unsigned)kind, (unsigned)semantic,
