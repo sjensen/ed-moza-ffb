@@ -109,9 +109,21 @@ public sealed class MozaHapticSink : IHapticSink
 
     public void Stop(string voice, long atMs, string reason)
     {
+        // The scheduler names the logical voice, but an impulse is PLAYED on its banded id
+        // (weapon_multicannon_large_g2). Releasing only the bare voice therefore released a block that
+        // was never running, and the real one kept its last force - felt on the stick as a constant
+        // forward push that never ended. Release every band plus the base id.
+        Released++;
+        for (var band = 1; band <= WeaponVoiceCatalog.BandCount; band++)
+        {
+            var banded = WeaponVoiceCatalog.BandedId(voice, band);
+            var bandedSpec = new EffectSpec(banded, "sine", 0.0, 0, _axis, Continuous: true,
+                PeriodMs: WeaponVoiceCatalog.ContinuousPeriod(banded));
+            _engine.UpdateContinuous(bandedSpec, 0.0, "weapon", banded, atMs / 1000.0);
+        }
+
         var spec = new EffectSpec(voice, "sine", 0.0, 0, _axis, Continuous: true,
             PeriodMs: WeaponVoiceCatalog.ContinuousPeriod(voice));
         _engine.UpdateContinuous(spec, 0.0, "weapon", voice, atMs / 1000.0);
-        Released++;
     }
 }
