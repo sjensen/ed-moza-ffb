@@ -76,6 +76,24 @@ public sealed record JournalEvent(string EventName, Dictionary<string, JsonEleme
         return new JournalEvent(ev, dict, source, lineNum, timestamp);
     }
 
+    /// <summary>W13-DEV (t_6bd03ec5): the live ED game build this event was written
+    /// by. Fileheader carries the lower-case key <c>gameversion</c>; LoadGame carries
+    /// <c>GameVersion</c>. Null when the event carries neither.</summary>
+    public string? GameVersion()
+    {
+        if (Json.TryGetValue("gameversion", out var gv) && gv.ValueKind == JsonValueKind.String)
+        {
+            var s = gv.GetString();
+            if (!string.IsNullOrWhiteSpace(s)) return s;
+        }
+        if (Json.TryGetValue("GameVersion", out var gv2) && gv2.ValueKind == JsonValueKind.String)
+        {
+            var s = gv2.GetString();
+            if (!string.IsNullOrWhiteSpace(s)) return s;
+        }
+        return null;
+    }
+
     /// <summary>ED journal timestamp (seconds since epoch) or fallback to file mtime.</summary>
     public double SourceTimestampSeconds()
     {

@@ -161,7 +161,14 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 // t_360thrust: arm the SWAY FIGURE-8 TEXTURE by default — a gentle, slow
                 // "sideways-8" swell on the lateral (X) sway magnitude of the thrust voice
                 // (its own Enabled/Amplitude knobs still gate and are the calibrate surface).
-                EdMoza.Harness.Engine.SwayFigure8Config.Defaults());
+                EdMoza.Harness.Engine.SwayFigure8Config.Defaults(),
+                // t_6bd03ec5 / W13-DEV: version-matched offsets at startup — carry the
+                // operator's mandate (autoUpdateOffsets defaults TRUE; offsetsSource
+                // defaults to the pinned Wagnard URL) straight onto the runtime surface.
+                // The host fetches a version-matched table (bounded, verified-before-adopt)
+                // only when auto-update is on AND no local table matches.
+                tel.AutoUpdateOffsets,
+                string.IsNullOrWhiteSpace(tel.OffsetsSource) ? null : tel.OffsetsSource.Trim());
         }
 
         /// <summary>
