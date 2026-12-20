@@ -52,7 +52,7 @@ public class WagnardXmlOffsetTests
     {
         var odyssey = OffsetDataCatalog.LoadWagnard("4.4.1.0").Find(t => t.Section == "Odyssey")!;
         var speed = odyssey.Find("Speed")!;
-        Assert.Equal(0x05FADAB0, speed.Offsets[0]);
+        Assert.Equal(0x06073E38, speed.Offsets[0]);   // 4.5.0.2 root (was 0x05FADAB0 on 4.4.1.x)
         Assert.Equal(5, speed.Offsets.Length);
     }
 }

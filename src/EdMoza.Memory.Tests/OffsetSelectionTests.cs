@@ -66,17 +66,19 @@ public class OffsetChannelDeltaTests
     [Fact]
     public void Odyssey_Table_Derives_ModeAware_Motion_Deltas()
     {
-        var odyssey = OffsetDataCatalog.LoadWagnard("4.4.1.0").First(t => t.Section == "Odyssey");
+        var odyssey = OffsetDataCatalog.LoadWagnard("4.5.0.2").First(t => t.Section == "Odyssey");
         var deltas = odyssey.ChannelDeltasForMotion();
         Assert.NotNull(deltas);
         // Surge, Sway, Heave, Pitch, Roll, Yaw each = (channel final - Speed 0x650).
-        Assert.Equal(new long[] { 0x2A0, 0x298, 0x29C, 0x2B8, 0x2C0, 0x2BC }, deltas);
+        // 4.5.0.2 leaves move out (Sway 0x918, Heave 0x91C, Surge 0x920, Pitch 0x938,
+        // Roll 0x940, Yaw 0x93C), so the deltas grew by 0x30 from the 4.4.1.x set.
+        Assert.Equal(new long[] { 0x2D0, 0x2C8, 0x2CC, 0x2E8, 0x2F0, 0x2EC }, deltas);
     }
 
     [Fact]
     public void Horizons_Table_Derives_Horizons_Motion_Deltas()
     {
-        var horizons = OffsetDataCatalog.LoadWagnard("4.4.1.0").First(t => t.Section == "Horizons");
+        var horizons = OffsetDataCatalog.LoadWagnard("4.5.0.2").First(t => t.Section == "Horizons");
         var deltas = horizons.ChannelDeltasForMotion();
         Assert.NotNull(deltas);
         Assert.Equal(new long[] { 0x270, 0x268, 0x26C, 0x288, 0x290, 0x28C }, deltas);
