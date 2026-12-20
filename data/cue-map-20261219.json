@@ -20,7 +20,7 @@
       "size": "large",
       "voice": "weapon_plasma_large",
       "kind": "post",
-      "magnitude": 0.55,
+      "magnitude": 0.34,
       "continuous": false,
       "timeout_ms": 0,
       "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 3 shots, same-tick triplet, kind=2 tail at 2.2 s"
@@ -31,7 +31,7 @@
       "size": "large",
       "voice": "weapon_plasma_large",
       "kind": "post",
-      "magnitude": 0.55,
+      "magnitude": 0.34,
       "continuous": false,
       "timeout_ms": 0,
       "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): same-tick triplet part 2"
