@@ -30,7 +30,7 @@ public static class WeaponVoiceCatalog
             ["plasma"]         = ("constant", 0.80, 350, 200),
             ["rail"]           = ("constant", 0.85, 260, 200),
             ["rail_charge"]    = ("ramp",     0.50, 950, 200),
-            ["missile"]        = ("constant", 0.60, 250, 200),
+            ["missile"]        = ("ramp",     0.60, 400, 200),    // swells in and pushes - no sharp edge (operator)
             ["beam"]           = ("sine",     0.35, 500, 50),
         };
 
