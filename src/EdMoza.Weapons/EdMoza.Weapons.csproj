@@ -13,4 +13,8 @@
          rather than reimplementing FFB encoding. -->
     <ProjectReference Include="..\EdMoza.Harness\EdMoza.Harness.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- W10 (t_79621b29): the registration tests pin the section->options mapping. -->
+    <InternalsVisibleTo Include="EdMoza.Weapons.Tests" />
+  </ItemGroup>
 </Project>
