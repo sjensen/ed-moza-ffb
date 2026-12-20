@@ -81,17 +81,6 @@
       "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): shot layer 3"
     },
     {
-      "event_id": 3709041249,
-      "family": "cannon",
-      "size": "huge",
-      "voice": "weapon_cannon_huge",
-      "kind": "post",
-      "magnitude": 0.9,
-      "continuous": false,
-      "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): shot layer 4"
-    },
-    {
       "event_id": 3554266277,
       "family": "cannon_feed",
       "size": "huge",
@@ -360,6 +349,11 @@
       "event_id": 3737837460,
       "reason": "missile flight layer - out of scope (we feel the shot, not the flight)",
       "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): follows launch, closes with kind=2 2.6 s later"
+    },
+    {
+      "event_id": 3709041249,
+      "reason": "duplicate shot layer - fires on the SAME tick and object as 3975300138, so it doubled the thump",
+      "evidence": "operator tap log 2026-12-20: seq=9380/9381 tick=78903640 obj=1923872494528 ids 3975300138 + 3709041249"
     }
   ]
 }
