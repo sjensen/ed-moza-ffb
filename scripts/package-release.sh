@@ -95,17 +95,17 @@ mkdir -p "$OUT" "$OUT/gui" "$OUT/cli"
 echo "== Packaging weapons-complete release -> $OUT"
 
 # --- 4. publish GUI + CLI + Weapons (framework-dependent by default) -------
-publish_args=(--configuration Release --output)
+publish_args=(--configuration Release)
 if [[ -n "$RID" ]]; then publish_args+=(--runtime "$RID"); fi
 if [[ -n "$SELF_CONTAINED" ]]; then publish_args+=(--self-contained "$SELF_CONTAINED"); fi
 
 echo "  publish EdMoza.Harness (cli) ..."
-"$DOTNET" publish src/EdMoza.Harness "${publish_args[@]}" "$OUT/cli" >/dev/null
+"$DOTNET" publish src/EdMoza.Harness "${publish_args[@]}" --output "$OUT/cli" >/dev/null
 echo "  publish EdMoza.AvaloniaUI (gui) ..."
-"$DOTNET" publish src/EdMoza.AvaloniaUI "${publish_args[@]}" "$OUT/gui" >/dev/null
+"$DOTNET" publish src/EdMoza.AvaloniaUI "${publish_args[@]}" --output "$OUT/gui" >/dev/null
 echo "  publish EdMoza.Weapons ..."
 WEAPONS_TMP="$(mktemp -d "${TMPDIR:-/tmp}/edmoza-weapons-XXXXXX")"
-"$DOTNET" publish src/EdMoza.Weapons "${publish_args[@]}" "$WEAPONS_TMP" >/dev/null
+"$DOTNET" publish src/EdMoza.Weapons "${publish_args[@]}" --output "$WEAPONS_TMP" >/dev/null
 
 # --- 5. EdMoza.Weapons.dll must sit BESIDE the bridge in BOTH dirs ---------
 # gui already gains it via the AvaloniaUI project ref; cli does not (a ref would
@@ -117,6 +117,18 @@ cp "$WEAPONS_TMP/EdMoza.Weapons.dll" "$OUT/cli/EdMoza.Weapons.dll"
 mkdir -p "$OUT/gui/data" "$OUT/cli/data"
 cp "$CUE_MAP" "$OUT/gui/data/$CUE_NAME"
 cp "$CUE_MAP" "$OUT/cli/data/$CUE_NAME"
+
+# --- 6b. stage the W16 voice profile table beside the map -------------------
+# Without it the runtime logs "voices table ... not found - running compiled
+# defaults" and the operator cannot tune gains by editing a file (W16 hot
+# reload). Optional in the repo, so only stage it when it exists.
+if [[ -f data/weapons-voices.json ]]; then
+  cp data/weapons-voices.json "$OUT/gui/data/weapons-voices.json"
+  cp data/weapons-voices.json "$OUT/cli/data/weapons-voices.json"
+  echo "  staged data/weapons-voices.json (gui+cli)"
+else
+  echo "  WARNING: data/weapons-voices.json missing — build will run compiled voice defaults"
+fi
 
 # --- 7. ship MOZA_SDK.dll into gui (byte-identical to source) ---------------
 cp "$MOZA_SRC" "$OUT/gui/MOZA_SDK.dll"

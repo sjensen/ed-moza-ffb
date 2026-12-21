@@ -108,12 +108,29 @@ if [[ -z "$DOTNET" ]]; then
 fi
 export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1   # tolerate a host without libicu
 RUN_ARGS=()
-if [[ -f "$CLI/EdMoza.Harness.exe" ]]; then
-  RUN_ARGS=( "$CLI/EdMoza.Harness.exe" )
-else
-  RUN_ARGS=( "$DOTNET" "$CLI/EdMoza.Harness.dll" )
-fi
+SMOKE_SKIPPED=""
+case "$(uname -s)" in
+  Linux|Darwin)
+    if [[ -f "$CLI/EdMoza.Harness.exe" ]]; then
+      # A Windows apphost cannot be exercised from a Linux/WSL host. Say SKIP
+      # plainly — reporting this as a pass would claim a smoke that never ran.
+      SMOKE_SKIPPED="1"
+    else
+      RUN_ARGS=( "$DOTNET" "$CLI/EdMoza.Harness.dll" )
+    fi
+    ;;
+  *)
+    if [[ -f "$CLI/EdMoza.Harness.exe" ]]; then
+      RUN_ARGS=( "$CLI/EdMoza.Harness.exe" )
+    else
+      RUN_ARGS=( "$DOTNET" "$CLI/EdMoza.Harness.dll" )
+    fi
+    ;;
+esac
 
+if [[ -n "$SMOKE_SKIPPED" ]]; then
+  echo "  [SKIP] Windows package on a $(uname -s) host — run this gate on Windows (or call the packaged cli/EdMoza.Harness.exe there) to smoke the apphost"
+else
 telemetry="$(mktemp -d "${TMPDIR:-/tmp}/edmoza-gate-XXXXXX")"
 outfile="$(mktemp "${TMPDIR:-/tmp}/edmoza-gate-out-XXXXXX")"
 # CWD must be cli/ so the relative cueMap (data/cue-map-<date>.json) resolves
@@ -130,6 +147,11 @@ if grep -q "weapon haptics off" "$outfile"; then
   fail "packaged harness reported a degradation line ('weapon haptics off') — weapons are not ACTIVE"
 fi
 pass "no 'weapon haptics off' degradation line in the packaged output"
+fi
 
 echo ""
-echo "verify-package: ALL CHECKS PASSED — $PKG is weapons-complete"
+if [[ -n "$SMOKE_SKIPPED" ]]; then
+  echo "verify-package: CHECKS 1-3 PASSED, LIVE SMOKE SKIPPED (Windows-only artifact on $(uname -s)) — $PKG file layout is weapons-complete, the apphost smoke must be run on Windows"
+else
+  echo "verify-package: ALL CHECKS PASSED — $PKG is weapons-complete"
+fi
