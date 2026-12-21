@@ -46,6 +46,31 @@ the process, not an optional nicety:
    several workers are active.
 5. **Never force-push a shared branch.** `wip/autosave` is the only ref that may be rewritten.
 
+## Workflow steps are commands, not decisions
+
+An agent that has to work out *how* to move a card spends context and tokens on process
+archaeology and can cycle between readings of the rules. So every transition is one command with no
+alternatives:
+
+| Step | Command (the only correct one) |
+|---|---|
+| Finished, needs review | `bash scripts/card-review.sh <card-id> "<what changed + how verified>"` |
+| Review found defects | `hermes kanban request-changes <card-id> "<exact change required>"` |
+| Review passed | `hermes kanban complete <card-id> --result "PASS — <evidence>"` |
+| Cannot proceed | `hermes kanban block <card-id> --reason "<concrete blocker>"` |
+
+Rules that make this unambiguous:
+
+1. **Do not re-derive the workflow.** If a card's next step is not one of the four commands above,
+   stop and comment on the card asking the PM — do not read the process docs and improvise.
+2. **No role mixing.** An implementer never posts a review verdict, and a reviewer never edits code.
+   If you find a defect in someone else's card, comment it or create a card with a `--parent` link;
+   do not review it.
+3. **The card body carries the exact command** in its Constraints section, so the worker never has to
+   look it up.
+4. **One step per run.** Finish the card you hold; do not pick up a sibling's review because it looks
+   quick.
+
 ## Test integrity — the verifier is not the worker's to edit
 
 Reward hacking is measured, not hypothetical: METR found evaluator tampering in **30.4% of o3

@@ -47,6 +47,9 @@ tests while the panel rendered blank in the app for exactly this reason.
 - Branch `wt/<card-id>`; do not commit to `main` or the feature branch directly
 - Max scope as listed above; no opportunistic refactors
 - Do not modify shared config, packaging scripts or CI unless they are IN scope
+- **Finishing this card is one command — do not re-derive the workflow:**
+  `bash scripts/card-review.sh <card-id> "<what changed + how you verified it>"`
+- If you cannot finish, stop and comment on the card asking the PM. Do not review sibling cards.
 
 ## Evidence required
 
