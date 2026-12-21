@@ -225,6 +225,33 @@ def evaluate(
     return judge(task_id, paths, active), None
 
 
+def resolve_board_db(board: str, explicit: str | None = None) -> tuple[Path, str | None]:
+    """Resolve the DB holding *board*'s cards, preferring the board's own file.
+
+    ``$HERMES_KANBAN_DB`` cannot be trusted on its own: the dispatcher derives it
+    with ``kanban_db_path(board=...)``, which resolves any slug that is not the
+    *current* board to the current board's file.  Reading another board's cards
+    would silently allow every spawn (the candidate id never matches a row), so
+    the board directory convention wins whenever that file exists.
+    """
+    env_db = os.environ.get("HERMES_KANBAN_DB")
+    home = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
+    candidate = home / "kanban" / "boards" / board / "kanban.db"
+    warning = None
+    if board and candidate.exists():
+        if env_db and Path(env_db).expanduser().resolve() != candidate.resolve():
+            warning = (
+                f"WARNING: path_conflict_gate: $HERMES_KANBAN_DB={env_db} is not board "
+                f"'{board}' ({candidate}); reading the board's own file"
+            )
+        return candidate, warning
+    if explicit:
+        return Path(explicit).expanduser(), warning
+    if env_db:
+        return Path(env_db).expanduser(), warning
+    return default_db_path(board), warning
+
+
 def main(argv: Iterable[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Per-card pre-spawn single-writer gate (exit 0 allow, 10 deny)"
@@ -256,13 +283,9 @@ def main(argv: Iterable[str] | None = None) -> int:
         )
         return ALLOW_EXIT
 
-    db_env = os.environ.get("HERMES_KANBAN_DB")
-    if args.db:
-        db_path = Path(args.db)
-    elif db_env:
-        db_path = Path(db_env)
-    else:
-        db_path = default_db_path(args.board)
+    db_path, db_warning = resolve_board_db(args.board, args.db)
+    if db_warning:
+        print(db_warning, file=sys.stderr)
 
     decision, warning = evaluate(db_path, task_id, now=args.now)
     if warning:

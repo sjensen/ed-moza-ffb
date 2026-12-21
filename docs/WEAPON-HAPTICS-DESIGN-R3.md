@@ -244,18 +244,31 @@ The state machine is therefore **twelve** states, all of them operator-visible.
 | W8 | Land approved W7 into the feature branch | done |
 | W9 | Round-2 QA: catalog fix closes the feed/rail/staged rework | done |
 | W10 | Start the weapons runtime from the bridge app | done |
-| W11 | Release publishing must be weapons-complete + package verification gate | done (branch) |
-| W12 | Single-instance guard + offsets in the package | done (branch) |
-| W13 | Version-matched offsets at startup | done (branch) |
+| W11 | Release publishing must be weapons-complete + package verification gate | done — merged |
+| W12 | Single-instance guard + offsets in the package | done — merged |
+| W13 | Version-matched offsets at startup | done — merged |
 | W14 | One shot = one thump; size from the journal hardpoint | done |
-| W15 | Weapons panel: status, audition, counters | done (branch) |
-| W16 | Per-weapon voice settings: family × size table, hot-reloaded | done (branch) |
+| W15 | Weapons panel: status, audition, counters | done — merged |
+| W16 | Per-weapon voice settings: family × size table, hot-reloaded | done — merged |
 | W17 | Hardpoint binding resolves the shots it binds | done |
 
-"done (branch)" means the work is complete and reviewed on its branch but is **not yet merged**
-into the weapons mainline (`feature/weapon-haptics`). They must be integrated in dependency
-order — W12 → W13 → W16 → W11 → W15 — with the full suite green on each merge. A build cut
-before that integration does not contain them.
+Integration landed 2026-12-21: all five previously-stranded branches merged into
+`feature/weapon-haptics` in dependency order (W12 → W13 → W16 → W11 → W15), full suite
+green (1,504 tests across the five projects), and the package verified end-to-end on the
+Windows apphost (`weapons: ACTIVE ship=krait_mkii`).
+
+**Packaging defects found by running what had never been run.** Merging is not shipping —
+the W11 scripts had never executed:
+- `publish_args=(--configuration Release --output)` left `--output` last, so the publish
+  consumed `--runtime` as its output path and produced an EMPTY package with a silent
+  non-zero exit. Output is now passed explicitly as `--output <dir>`.
+- `data/weapons-voices.json` (the W16 table) was never staged, so every build silently ran
+  compiled defaults and logged `voices table ... not found`. Now staged into `gui/data/`
+  and `cli/data/`.
+- The verification gate preferred the Windows apphost and, on a Linux host, reported the
+  smoke as FAILED (it cannot execute a Windows exe). It now states `SKIP` plainly and
+  changes its final line to "CHECKS 1-3 PASSED, LIVE SMOKE SKIPPED" rather than claiming
+  ALL CHECKS PASSED for a smoke that never ran.
 
 ## R3.10 What is deliberately NOT in scope
 
