@@ -65,7 +65,7 @@ public static class TapStates
     private static readonly TapStateInfo[] Installed =
     {
         new(NotInstalled, DiagnosticsSeverity.Warn,
-            "InstalledNotPresent: the tap file is absent from the game directory.",
+            "The tap's ring file (tap.bin) is absent, so the tap is not installed for this game build.",
             "Install the tap."),
         new(InstalledNotLoaded, DiagnosticsSeverity.Warn,
             "The tap file is present but no heartbeat has ever been seen from the game.",
@@ -104,8 +104,8 @@ public static class TapStates
             "The tap could not resolve its hooks, so it installed nothing and the game runs unmodified.",
             "No haptics will be felt - follow the bypass reason in the tap status."),
         new(NotReported, DiagnosticsSeverity.Unknown,
-            "The runtime has not reported a tap install state (W4's state machine is not wired yet).",
-            "None - tap age and heartbeat are shown as observed evidence below."),
+            "The tap install state is not reported: the ring header could not be read (the reason is in the evidence).",
+            "Check that the tap is installed for this build - the evidence line says what the probe observed."),
     };
 
     /// <summary>The twelve W4 install states, in the design's order.</summary>
@@ -133,10 +133,11 @@ public static class TapStates
 /// runtime did not report it", which the readout renders as not-reported rather than a default.
 /// </summary>
 public sealed record TapStateFacts(
-    string? ReportedState = null,          // W4 state machine tag; null = not reported (today)
+    string? ReportedState = null,          // install-state tag the runtime established from the ring
     bool? TapLogPresent = null,            // did the runtime find the tap log it tails?
     DateTime? TapLogLastWriteUtc = null,   // tap age: the tap log's last write
-    DateTime? HeartbeatUtc = null);        // tap heartbeat, when the bridge can read it
+    DateTime? HeartbeatUtc = null,         // tap heartbeat from the ring header (null = never published)
+    string? RingEvidence = null);          // what the ring probe observed (t5_9f673a05)
 
 /// <summary>One rendered tap-state reading: the state (reported or NotReported) plus the observed
 /// evidence. Never both: an unreported state is never upgraded to a healthy one.</summary>
@@ -207,8 +208,8 @@ public static class TapStateReadout
         }
 
         var sentinel = new TapStateInfo(TapStates.NotReported, DiagnosticsSeverity.Unknown,
-            "The runtime has not reported a tap install state (W4's state machine is not wired yet).",
-            "None - tap age and heartbeat are shown as observed evidence below.");
+            "The tap install state is not reported: the ring header could not be read (the reason is in the evidence).",
+            "Check that the tap is installed for this build - the evidence line says what the probe observed.");
         return new TapStateReading(sentinel.Tag, sentinel.Severity, sentinel.Description, sentinel.Action,
             IsReported: false, Source: SourceNotReported, tapAge, beatAge, evidence);
     }
@@ -227,7 +228,12 @@ public static class TapStateReadout
         var beat = beatAge is null
             ? "heartbeat not reported"
             : $"heartbeat {TapStateReading.FormatAge(beatAge.Value)}";
-        return $"{tap}; {beat}";
+
+        // t_9f673a05: when the ring was probed, ITS observation leads — it is the primary evidence
+        // for the state. The heartbeat age is rendered in its own field, so it is not repeated.
+        return facts.RingEvidence is { Length: > 0 } ring
+            ? $"{ring}; {tap}"
+            : $"{tap}; {beat}";
     }
 }
 
