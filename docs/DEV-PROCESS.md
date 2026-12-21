@@ -29,7 +29,13 @@ Git mechanics: `docs/BRANCHING_AND_PR.md`. Story format: `docs/STORY-TEMPLATE.md
 8. **Two rework rounds maximum**, then escalate to the PM.
 9. **Workers may create cards** with guardrails: child-linked to the origin card, same story
    standard, duplicate check first, no reviews, no process/spend changes.
-10. **Stories need all seven sections** (`docs/STORY-TEMPLATE.md`) or they are not ready.
+10. **Stories need all seven sections** (`docs/STORY-TEMPLATE.md`) or they are not ready. This is
+    enforced, not aspirational: `scripts/story_lint.py` checks the headings (read-only on the board
+    DB) and `scripts/edmoza-dispatch.sh` is the dispatch pass — it logs
+    `SKIP <card-id>: story lint (<missing sections>)`, parks that card `needs_input` so no model
+    credit is spent on it, and dispatches the remaining eligible cards in the same pass. Cards
+    created before `--since` (default `2026-12-21T00:00:00Z`) are reported as debt, never gated.
+    Run `bash scripts/edmoza-dispatch.sh --dry-run` to see the plan without touching the board.
 
 ## Enabling the git hooks in a fresh clone
 

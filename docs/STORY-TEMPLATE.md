@@ -73,5 +73,6 @@ generic.
 - [ ] All seven sections present
 - [ ] Test gate names its frozen files and a command
 - [ ] Dependencies linked as board edges (`--parent`), not written in prose
-- [ ] Body is long enough to be unambiguous (~600+ characters)
-- [ ] Passes `scripts/story-lint.py` once that exists
+- [ ] Body is long enough to be unambiguous (~600+ characters) — **advisory**: length is never the
+      criterion, the seven headings are
+- [ ] `python3 scripts/story_lint.py --board ed-moza-ffb` reports `PASS` for this card
