@@ -23,6 +23,15 @@ public sealed class WeaponEngine
         public int MaxConcurrentContinuous { get; init; } = 3;
         public int HitRatingMs { get; init; } = 1000;   // token bucket window
         public int ContinuousTimeoutMs { get; init; } = 600;
+
+        /// <summary>
+        /// W16 (t_037b47fe): optional per-shot gain resolver (family, size) -> force. When it
+        /// returns a non-null value the fired command's gain is that literal force (0.35 stays
+        /// 0.35, never rounded to a band); a null result falls back to the measured magnitude x
+        /// mount size as today. The live runtime wires this over the current voice table so a hot
+        /// reload changes the next shot without rebuilding the engine.
+        /// </summary>
+        public Func<string, string, double?>? ProfileGain { get; init; }
     }
 
     private readonly CueMap _map;
@@ -207,11 +216,26 @@ public sealed class WeaponEngine
             _active[key] = (e.TickMs, cue.Voice);
 
         // Size scales the force: the mount that fired decides how hard the stick is hit, so the
-        // huge cannon and the small cannon on the same event id no longer feel identical.
-        var gain = Math.Round(Math.Clamp(cue.Magnitude * WeaponVoiceCatalog.SizeScale(cue.Size), 0.0, 1.0), 2);
+        // huge cannon and the small cannon on the same event id no longer feel identical. When a
+        // profile table names this (family, size) the profile gain is the literal force instead.
+        var gain = ResolveGain(cue);
         hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, cue.Voice,
             cue.Family, cue.Size, cue.Kind, gain, "fired"));
         return hits;
+    }
+
+    /// <summary>
+    /// W16: the fired force for a cue. A profile table's literal gain wins when it exists; the
+    /// measured magnitude x mount size is the fallback, unchanged from before the table arrived.
+    /// </summary>
+    private double ResolveGain(Cue cue)
+    {
+        if (_opt.ProfileGain is { } pg)
+        {
+            var literal = pg(cue.Family, cue.Size);
+            if (literal is not null) return Math.Round(Math.Clamp(literal.Value, 0.0, 1.0), 2);
+        }
+        return Math.Round(Math.Clamp(cue.Magnitude * WeaponVoiceCatalog.SizeScale(cue.Size), 0.0, 1.0), 2);
     }
 
     /// <summary>Release continuous voices that stopped being refreshed.</summary>

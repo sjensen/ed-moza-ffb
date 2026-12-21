@@ -62,18 +62,25 @@ public sealed class MozaHapticSink : IHapticSink
             return;
         }
 
-        // The engine plays a fixed level per voice, so the measured magnitude selects the band.
-        var voiceId = WeaponVoiceCatalog.BandedId(c.Voice, WeaponVoiceCatalog.BandOf(c.Gain));
-        var played = _engine.PlayVoice(voiceId, "weapon", c.Voice, at);
+        // W16 (t_037b47fe): a profile table registers each cue voice id LITERALLY at the operator's
+        // gain, so the sink plays the id itself — 0.35 stays 0.35. When the id wasn't installed
+        // literally (banded-only offline tools), fall back to the banded compat voice. Either path
+        // increments Played exactly once, so the counters are identical whichever id served the cue.
+        var played = _engine.PlayVoice(c.Voice, "weapon", c.Voice, at);
+        if (played is null)
+        {
+            var banded = WeaponVoiceCatalog.BandedId(c.Voice, WeaponVoiceCatalog.BandOf(c.Gain));
+            played = _engine.PlayVoice(banded, "weapon", c.Voice, at);
+        }
         if (played is null)
         {
             Refused++;
-            Trail($"{c.Voice} band={voiceId} REFUSED (not registered) at={c.AtMs}");
-            _log?.Invoke($"refused {voiceId}: not registered with the engine");
+            Trail($"{c.Voice} REFUSED (not registered) at={c.AtMs}");
+            _log?.Invoke($"refused {c.Voice}: not registered with the engine");
             return;
         }
         Played++;
-        Trail($"{c.Voice} band={voiceId} played gain={c.Gain:0.00} at={c.AtMs}");
+        Trail($"{c.Voice} played gain={c.Gain:0.00} at={c.AtMs}");
     }
 
     /// <summary>

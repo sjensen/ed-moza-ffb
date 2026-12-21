@@ -531,6 +531,45 @@ many continuous voices refreshed, and which ids are still unmapped.
         Check("sink plays registered voices and counts refusals",
             sink.Played == 2 && sink.Refused == 1 && sink.Released == 1);
 
+        // W16 (t_037b47fe): the family x size voice profile table. Gain is literal, not a band.
+        var voicesPath = new[] { "data/weapons-voices.json", "../../data/weapons-voices.json" }
+            .FirstOrDefault(File.Exists);
+        Check("shipped voice table found for the W16 checks", voicesPath is not null);
+        if (voicesPath is not null)
+        {
+            VoiceProfileTable shipped = VoiceProfileTable.FromConfig(File.ReadAllText(voicesPath));
+            Check("shipped voice table parses clean", shipped.IsValid);
+            Check("shipped default reproduces cannon huge (0.50, constant, 95 ms)",
+                shipped.Resolve("cannon", "huge") is { Gain: 0.50, Shape: "constant", DurationMs: 95 });
+            Check("shipped default reproduces plasma large (0.25, 350 ms, no tail)",
+                shipped.Resolve("plasma", "large") is { Gain: 0.25, Shape: "constant", DurationMs: 350, Tail: null });
+        }
+
+        // Resolution order: exact (family x size) -> family wildcard (size "*") -> compiled default.
+        var res = VoiceProfileTable.FromConfig(
+            """{"voices":[{"family":"cannon","size":"huge","gain":0.35,"shape":"constant","durationMs":95,"dirY":18000,"tail":null},{"family":"cannon","size":"*","gain":0.70,"shape":"constant","durationMs":95,"dirY":18000,"tail":null}]}""");
+        Check("resolution order: exact wins for its own size", res.Resolve("cannon", "huge")!.Gain == 0.35);
+        Check("resolution order: wildcard serves the other sizes", res.Resolve("cannon", "small")!.Gain == 0.70);
+        // Untabled family falls to the compiled default: plasma 0.80 x large 0.85 -> 0.68.
+        Check("resolution order: compiled default last", res.Resolve("plasma", "large")!.Gain == 0.68);
+
+        // A deliberately non-band gain must reach the physical voice verbatim, and the plain id
+        // must finally be registered (not just the banded compat ids).
+        var lit = res;
+        var literalCannon = WeaponVoiceCatalog.BuildLiteral("weapon_cannon_huge", lit)!;
+        Check("literal voice honours 0.35 (not banded to 0.25/0.50)",
+            Math.Abs(literalCannon.Tracks[0].Seq[0].Mag - 0.35) < 0.001);
+        Check("literal cannon pushes BACK and has no tail",
+            literalCannon.Tracks[0].Seq[0].DirY == 18000 && literalCannon.Tracks[0].Seq.Count == 1);
+        var litEngine = new EdMoza.Harness.Engine.EffectEngine(() => 0.0);
+        var litMerged = WeaponVoiceCatalog.InstallLiteral(litEngine,
+            new[] { "weapon_cannon_huge" }, lit);
+        Check("plain id and banded id both registered for one cue voice",
+            litMerged.ContainsKey("weapon_cannon_huge") && litMerged.ContainsKey("weapon_cannon_huge_g2"));
+        var litSink = new MozaHapticSink(litEngine);
+        litSink.Play(new HapticCommand(0, "weapon_cannon_huge", 0.35, 15, 120, "impulse", 0, "test"));
+        Check("sink plays the literal 0.35 voice once", litSink.Played == 1 && litSink.Refused == 0);
+
         // The class-killer: EVERY voice the cue map can emit must build a real engine voice.
         // This is the test whose absence let 5 of 15 cue voices resolve to nothing at the bridge.
         var cueMapPath = new[] { "data/cue-map-20261219.json", "../../data/cue-map-20261219.json" }
