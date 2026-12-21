@@ -5,6 +5,11 @@ Supersedes §5 (invariants), §7 (hook), §8 (IPC), §9 (cue map), §12.1 (state
 Driven by two inputs: the adversarial review (4 blockers, 13 high) and the NHOE study
 (`GUIDEPOST-NHOE-LESSONS.md`).
 
+> **Superseded in part by `WEAPON-HAPTICS-DESIGN-R3.md` (2026-12-21).** R3 replaces §R2.4
+> (install and state machine, re-scoped) and the §R2.6 milestone table, and records the
+> as-built corrections from the W1–W17 live work. Read R3 for anything install- or
+> status-related.
+
 ## R2.1 Attribution is a stage, not a filter
 
 The review's blocker was correct: a `PostEvent` tap proves a sound played. It does not prove
