@@ -168,17 +168,6 @@
       "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log): huge MC alone, paired layer"
     },
     {
-      "event_id": 2816368454,
-      "family": "rail",
-      "size": "medium",
-      "voice": "weapon_rail_charge_2",
-      "kind": "post",
-      "magnitude": 0.8,
-      "continuous": false,
-      "timeout_ms": 0,
-      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): charge stage 2 (t=297 ms)"
-    },
-    {
       "event_id": 913527109,
       "family": "burst",
       "size": "medium",
@@ -303,6 +292,17 @@
       "continuous": false,
       "timeout_ms": 0,
       "evidence": "rail stage 3 = punch (instant kick); stage 2 is the only event an abort posts, so it stays a buzz"
+    },
+    {
+      "event_id": 2816368454,
+      "family": "rail",
+      "size": "medium",
+      "voice": "weapon_rail_charge_2",
+      "kind": "post",
+      "magnitude": 0.8,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "rail stage 2 buzz - restored after the punch-only test"
     }
   ],
   "ignored": [
