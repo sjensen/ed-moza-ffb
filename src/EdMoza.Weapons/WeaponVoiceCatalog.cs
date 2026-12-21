@@ -235,10 +235,11 @@ public static class WeaponVoiceCatalog
             steps = RailDischarge(mag, dirY);
         // Stage 3 carries the discharge punch, not a louder buzz (operator: buzz on 1 and 2, punch on 3,
         // nothing on the discharge event).
-        if (family == "rail_charge" && stage == 2)
-            steps = new List<VoiceStep> { new("constant", mag, 90, 0, "y", DirY: dirY) };
+        if (family == "rail_charge" && stage == 3)
+            steps = new List<VoiceStep> { new("constant", mag, 80, 0, "y", DirY: dirY) };
         if (family == "rail_charge" && stage == 1)
             steps = new List<VoiceStep> { new("sine", mag, 60, 20, "y", DirY: dirY) };
+
 
         // No tail on plasma: the 2.2 s sine was the bolt travelling away from the ship, which the
         // hull does not transmit, so it has no business on the stick (operator, live test).
@@ -254,13 +255,14 @@ public static class WeaponVoiceCatalog
     /// <summary>
     /// Per-stage weight for a rail charge. The old linear 0.5/0.75/1.0 curve halved stage 1, which is why
     /// the opening buzz could never be felt no matter what the map asked for (operator, live test).
-    /// Stage 2 is the punch and carries full weight; stage 3 is only a soft tail.
+    /// Stage 2 is the only event an ABORTED charge posts, so it must be a buzz; stage 3 carries the punch.
+    /// Stage 3's voice is a CONSTANT with zero attack: the kick lands on the event, with no build-up.
     /// </summary>
     private static double RailChargeWeight(int stage) => stage switch
     {
         1 => 0.85,
-        2 => 1.00,
-        3 => 0.30,
+        2 => 0.85,
+        3 => 1.00,
         _ => 1.00,
     };
 
@@ -292,12 +294,15 @@ public static class WeaponVoiceCatalog
             // without it the crack+punch gesture never reached the engine.
             if (family == "rail" && stage is null)
                 steps = RailDischarge(mag, dirY);
-            if (family == "rail_charge" && stage == 2)
-                steps = new List<VoiceStep> { new("constant", mag, 90, 0, "y", DirY: dirY) };
+            if (family == "rail_charge" && stage == 3)
+                steps = new List<VoiceStep> { new("constant", mag, 80, 0, "y", DirY: dirY) };
             // Stage 1 must END before the punch lands 62 ms later, or its tail masks the punch attack
             // (operator: "slight delay on the punch").
             if (family == "rail_charge" && stage == 1)
                 steps = new List<VoiceStep> { new("sine", mag, 60, 20, "y", DirY: dirY) };
+            // Stage 2 holds until stage 3 lands (~407 ms later). Without it there is a quarter second of
+            // dead air after the buzz, which reads as the punch arriving late (operator, live test).
+
             yield return new(BandedId(voiceId, band),
                 new Voice(BandedId(voiceId, band), VoiceLibrary.BlockAuto, new[] { new VoiceTrack(steps) }));
         }

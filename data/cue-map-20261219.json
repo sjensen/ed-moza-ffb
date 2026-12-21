@@ -173,7 +173,7 @@
       "size": "medium",
       "voice": "weapon_rail_charge_2",
       "kind": "post",
-      "magnitude": 0.95,
+      "magnitude": 0.8,
       "continuous": false,
       "timeout_ms": 0,
       "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): charge stage 2 (t=297 ms)"
@@ -294,15 +294,15 @@
       "evidence": "AUDITION ONLY (99000000x): size ladder playback, operator request 2026-12-20"
     },
     {
-      "event_id": 1719607939,
+      "event_id": 2812560341,
       "family": "rail",
       "size": "medium",
-      "voice": "weapon_rail_charge_1",
+      "voice": "weapon_rail_charge_3",
       "kind": "post",
-      "magnitude": 0.92,
+      "magnitude": 0.95,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "live tap 2026-12-20: charge stage 1 at t=0 of the rail charge"
+      "evidence": "rail stage 3 = punch (instant kick); stage 2 is the only event an abort posts, so it stays a buzz"
     }
   ],
   "ignored": [
