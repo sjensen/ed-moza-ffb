@@ -149,6 +149,32 @@ public sealed class HapticScheduler
 
     public bool IsRunning(string voice) => _running.ContainsKey(voice);
 
+    /// <summary>How many voices are currently HELD (starter still live, awaiting release).</summary>
+    public int HeldVoices => _running.Count;
+
+    /// <summary>How many DISTINCT voices have an impulse still in flight.</summary>
+    public int PendingImpulses => _impulses.Select(e => e.Voice).Distinct(StringComparer.Ordinal).Count();
+
+    /// <summary>
+    /// W18 (t_4e2c3eaa): the STOP-ALL release. Unlike <see cref="Flush"/> (shutdown, which only
+    /// touches running voices), this cuts EVERYTHING the scheduler owns — running continuous voices
+    /// AND impulses still in flight — through the sink, and returns how many distinct voices it
+    /// released. That is what the operator's panic button must do: leave nothing holding force.
+    /// </summary>
+    public int FlushAll(long nowMs, string reason)
+    {
+        var voices = new HashSet<string>(_running.Keys, StringComparer.Ordinal);
+        foreach (var impulse in _impulses) voices.Add(impulse.Voice);
+        _running.Clear();
+        _impulses.Clear();
+        foreach (var voice in voices)
+        {
+            Stopped++;
+            _sink.Stop(voice, nowMs, reason);
+        }
+        return voices.Count;
+    }
+
     /// <summary>Shortest lifetime an impulse is allowed before the scheduler releases it.</summary>
     private const int MinImpulseMs = 40;
 

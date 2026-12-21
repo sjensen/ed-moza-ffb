@@ -39,6 +39,17 @@ namespace EdMoza.AvaloniaUI.Views
             StopEngine();
         }
 
+        /// <summary>
+        /// W18 (t_4e2c3eaa / R2 §R2.5): the always-visible STOP ALL FORCES panic control. Hands the
+        /// press to the view-model, which releases every held weapon voice through the live runtime
+        /// and asks the base for FfbControl(StopAll) — never a silent no-op: the outcome lands on
+        /// the status bar and in the Diagnostics readout.
+        /// </summary>
+        private void StopAllForcesButton_Click(object? sender, RoutedEventArgs e)
+        {
+            Vm?.StopAllForces();
+        }
+
         private void RefreshTick()
         {
             if (Vm is null) return;

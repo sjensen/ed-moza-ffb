@@ -40,6 +40,19 @@ namespace EdMoza.AvaloniaUI.Views
             }
         }
 
+        /// <summary>
+        /// W18 (t_4e2c3eaa / R2 §R2.5): STOP ALL FORCES. Releases every held weapon voice through the
+        /// live weapons runtime and emits FfbControl(StopAll); the runtime's own record of the press
+        /// is rendered next to the button.
+        /// </summary>
+        private void StopAllForces_Click(object? sender, RoutedEventArgs e)
+        {
+            if (DataContext is MainViewModel vm)
+            {
+                vm.StopAllForces();
+            }
+        }
+
         private void SaveDiagnostics_Click(object? sender, RoutedEventArgs e)
         {
             if (DataContext is MainViewModel vm)

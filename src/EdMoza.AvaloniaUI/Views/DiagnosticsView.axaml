@@ -213,6 +213,19 @@
             </Grid>
             <TextBlock Name="WeaponsJournalFitDetail" Text="{Binding JournalFitDetail}" FontSize="11"
                        Foreground="#8A8A8A" TextWrapping="Wrap" Margin="0,0,0,0"/>
+
+            <!-- W18 (t_4e2c3eaa / R2 §R2.5): STOP ALL FORCES — release every held weapon voice and
+                 emit FfbControl(StopAll). Enabled only while a weapons runtime is live, and the
+                 readout is the runtime's own record of the last press (or "never pressed"). -->
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Name="StopAllForcesButton" Content="STOP ALL FORCES"
+                      Click="StopAllForces_Click"
+                      IsEnabled="{Binding StopAllForcesEnabled}"
+                      FontWeight="Bold"/>
+              <TextBlock Name="WeaponsStopAllText" Text="{Binding StopAllReadoutText}"
+                         FontSize="11" Foreground="#8A8A8A" VerticalAlignment="Center"
+                         TextWrapping="Wrap"/>
+            </StackPanel>
           </StackPanel>
         </Border>
 

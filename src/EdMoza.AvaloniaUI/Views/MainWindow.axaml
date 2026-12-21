@@ -21,6 +21,14 @@
       <Button Name="SaveButton" Content="Save" Click="SaveButton_Click"/>
       <Button Name="LoadButton" Content="Load" Click="LoadButton_Click"/>
       <Button Name="ResetButton" Content="Reset" Click="ResetButton_Click"/>
+      <!-- W18 (t_4e2c3eaa / R2 §R2.5): ALWAYS-VISIBLE STOP ALL FORCES panic control. Visible on
+           every tab, enabled only while a weapons runtime is live so it can never look like it
+           acted when it did not. Releases every held weapon voice + emits FfbControl(StopAll). -->
+      <Button Name="StopAllForcesButtonGlobal" Content="Stop All Forces"
+              Click="StopAllForcesButton_Click"
+              IsEnabled="{Binding StopAllForcesEnabled}"
+              FontWeight="Bold"
+              ToolTip.Tip="Release every held weapon voice and reset the base (FfbControl StopAll)"/>
       <Button Name="ExportButton" Content="Export" Click="ExportButton_Click"/>
       <Button Name="ImportButton" Content="Import" Click="ImportButton_Click"/>
 

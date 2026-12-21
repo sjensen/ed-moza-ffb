@@ -362,6 +362,36 @@ public sealed record JournalFitVerdict(
 }
 
 /// <summary>
+/// W18 (t_4e2c3eaa): what the runtime observed about its own STOP-ALL control (R2 §R2.5).
+/// The diagnostics tab renders this verbatim — it never assumes a press happened or that the
+/// base control op reached the hardware. <see cref="LastControlSent"/> is the runtime's own
+/// report of whether the host's FfbControl(StopAll) send actually succeeded.
+/// </summary>
+public sealed record StopAllReadout(
+    int PressCount,
+    DateTime? LastUtc,
+    int LastVoicesReleased,
+    bool LastControlSent)
+{
+    public bool EverPressed => PressCount > 0;
+
+    public string Text
+    {
+        get
+        {
+            if (!EverPressed)
+                return "never pressed - no stop-all requested this session";
+            var at = LastUtc is { } t ? t.ToString("HH:mm:ss") + " UTC" : "time not reported";
+            return LastControlSent
+                ? $"pressed {PressCount}x - last {at} released {LastVoicesReleased} voice(s); " +
+                  "FfbControl(StopAll) sent"
+                : $"pressed {PressCount}x - last {at} released {LastVoicesReleased} voice(s); " +
+                  "FfbControl(StopAll) NOT sent (no base control path)";
+        }
+    }
+}
+
+/// <summary>
 /// The whole Diagnostics weapons block as the runtime reports it. <see cref="RuntimeReported"/> is
 /// false when no runtime was running, which is itself a reported fact (not a silent empty block).
 /// </summary>
@@ -372,6 +402,12 @@ public sealed record WeaponsDiagnosticsReport(
     CueMapBuildCheck CueMap,
     JournalFitVerdict Fit)
 {
+    /// <summary>
+    /// W18: the runtime's report of its own stop-all control. Null only for a report built before
+    /// the runtime existed (<see cref="NotStarted"/>), which the UI renders as "not reported".
+    /// </summary>
+    public StopAllReadout? StopAll { get; init; }
+
     /// <summary>The report for "no weapons runtime is running" — every value not reported.</summary>
     public static WeaponsDiagnosticsReport NotStarted(string reason)
         => new(false, reason,

@@ -65,8 +65,10 @@ namespace EdMoza.AvaloniaUI.ViewModels
         // before HarnessHost.Stop, re-registered after every ApplyConfig.
         private WeaponsRuntime? _weaponsRuntime;
 
-        /// <summary>The live weapons runtime, or null when it is not started (W15 UI reads this).</summary>
-        internal WeaponsRuntime? LiveWeaponsRuntime => _weaponsRuntime;
+        /// <summary>The live weapons runtime, or null when it is not started (W15 UI reads this).
+        /// W18: the internal setter is the headless-test seam for the stop-all path; production only
+        /// ever assigns it through StartWeaponsRuntime.</summary>
+        internal WeaponsRuntime? LiveWeaponsRuntime { get => _weaponsRuntime; set => _weaponsRuntime = value; }
 
         // ONE-PROCESS FFB write path (operator-preferred architecture): the GUI
         // reads, maps, WRITES, and displays in a single process. Instead of a
@@ -397,6 +399,10 @@ namespace EdMoza.AvaloniaUI.ViewModels
         // UX pass (t_26013d57): headline live data surfaced prominently on Diagnostics.
         public int EngineSignals { get => DiagnosticsViewModel.EngineSignals; }
         public string LatencyReadout { get => DiagnosticsViewModel.LatencyReadout; }
+        // W18 (t_4e2c3eaa): the STOP ALL FORCES control's state + the runtime's own press record.
+        // The control is enabled only while a weapons runtime is live; the text is never a guess.
+        public bool StopAllForcesEnabled => LiveWeaponsRuntime is { Inert: false };
+        public string StopAllReadoutText => DiagnosticsViewModel.StopAllReadoutText;
 
         // ---- Live-log visibility (DIAG): filter toggle + line tracking ---------
         public enum LogFilterMode
@@ -1373,12 +1379,12 @@ namespace EdMoza.AvaloniaUI.ViewModels
         /// clear log line and the rest of the bridge keeps running. Idempotent: any
         /// prior runtime is stopped first (also re-arms after a toggle).
         /// </summary>
-        private void StartWeaponsRuntime()
+        internal void StartWeaponsRuntime()
         {
             StopWeaponsRuntime();
             var w = Config.Weapons;
             if (w is null || !w.Enabled) return;
-            _weaponsRuntime = WeaponsRuntime.TryStart(new WeaponsRuntimeOptions
+            var runtime = WeaponsRuntime.TryStart(new WeaponsRuntimeOptions
             {
                 Enabled = true,
                 TapLogPath = w.TapLog ?? "",
@@ -1386,6 +1392,59 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 CueMapPath = string.IsNullOrWhiteSpace(w.CueMap) ? "data/cue-map-20261219.json" : w.CueMap,
                 TablePath = string.IsNullOrWhiteSpace(w.VoicesFile) ? "data/weapons-voices.json" : w.VoicesFile,
             }, _harness.Engine, null, EmitLogLine);
+            // W18 (t_4e2c3eaa): give the runtime the base's StopAll control path so the
+            // always-visible "Stop All Forces" control releases voices AND resets the base.
+            if (runtime is not null) runtime.StopAllControl = SendStopAllControl;
+            _weaponsRuntime = runtime;
+        }
+
+        /// <summary>
+        /// W18: emit FfbControl(StopAll) on the bridge's own write path. Returns TRUE only when the
+        /// op was actually handed to the base — no adapter means the runtime reports "NOT sent"
+        /// rather than claiming a reset it never performed. Never throws.
+        /// </summary>
+        private bool SendStopAllControl()
+        {
+            lock (_writePathLock)
+            {
+                var adapter = _writeAdapter;
+                if (adapter is null) return false;
+                try
+                {
+                    adapter.Control(EdMoza.Sdk.Models.FfbControlCode.StopAll);
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    EmitLogLine($"[{DateTime.Now:HH:mm:ss}] Stop all forces: FfbControl(StopAll) failed: {ex.Message}");
+                    return false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// W18 (t_4e2c3eaa / R2 §R2.5): the always-visible STOP ALL FORCES control. Releases every
+        /// voice the weapons runtime is holding and asks the base for FfbControl(StopAll). Safe with
+        /// no runtime (reports the honest no-op) and safe to press repeatedly.
+        /// </summary>
+        public void StopAllForces()
+        {
+            var runtime = _weaponsRuntime;
+            if (runtime is null)
+            {
+                const string off = "Stop all forces: weapons runtime not running - nothing held by the weapons path";
+                StatusBarText = off;
+                EmitLogLine($"[{DateTime.Now:HH:mm:ss}] {off}");
+                return;
+            }
+
+            var result = runtime.StopAllForces();
+            StatusBarText = result.ControlSent
+                ? $"Stop all forces: released {result.VoicesReleased} weapon voice(s), FfbControl(StopAll) sent"
+                : $"Stop all forces: released {result.VoicesReleased} weapon voice(s), FfbControl(StopAll) NOT sent";
+            EmitLogLine($"[{DateTime.Now:HH:mm:ss}] {StatusBarText}");
+            // The readout comes from the runtime's own record; refresh so the block shows THIS press.
+            RefreshDiagnostics();
         }
 
         /// <summary>W7 (t_e313bf76): tear the weapon runtime down (idempotent, no throw).</summary>
@@ -1844,6 +1903,9 @@ namespace EdMoza.AvaloniaUI.ViewModels
             // and the indicator is frozen at its initial "SHIP" default even while the
             // reader is provably on the SRV chain (single-source value, orphaned binding).
             OnPropertyChanged(nameof(VehicleModeReadout));
+            // W18 (t_4e2c3eaa): the stop-all control's enable state + the runtime's press record.
+            OnPropertyChanged(nameof(StopAllForcesEnabled));
+            OnPropertyChanged(nameof(StopAllReadoutText));
             // t_19d96e04: build-identity readouts (loaded once at ctor; re-raise so a
             // late-binding Diagnostics view picks up the resolved values after LoadStartup).
             OnPropertyChanged(nameof(HasBuildIdentity));

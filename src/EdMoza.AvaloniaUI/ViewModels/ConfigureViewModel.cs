@@ -2381,6 +2381,17 @@ namespace EdMoza.AvaloniaUI.ViewModels
         private bool _journalFitHealthy;
         public bool JournalFitHealthy { get => _journalFitHealthy; set { _journalFitHealthy = value; OnPropertyChanged(); } }
 
+        // --- W18 (t_4e2c3eaa): STOP ALL FORCES (R2 §R2.5). The runtime reports what its own
+        // panic control did (never pressed / voices released / whether FfbControl(StopAll)
+        // actually reached the base). Nothing here is assumed: before any press the readout says
+        // so, and without a running weapons runtime the control is disabled and the text says
+        // "not reported".
+        private string _stopAllReadoutText = "not reported (no weapons runtime)";
+        public string StopAllReadoutText { get => _stopAllReadoutText; set { _stopAllReadoutText = value; OnPropertyChanged(); } }
+
+        private bool _stopAllForcesEnabled;
+        public bool StopAllForcesEnabled { get => _stopAllForcesEnabled; set { _stopAllForcesEnabled = value; OnPropertyChanged(); } }
+
         /// <summary>
         /// Render the weapons block from the runtime's own report. A null report (no runtime) is
         /// itself reported as "not started" with every value explicitly not-reported — the panel
@@ -2425,6 +2436,13 @@ namespace EdMoza.AvaloniaUI.ViewModels
             JournalFitVerdictText = fit.VerdictText;
             JournalFitDetail = fit.Detail;
             JournalFitHealthy = fit.IsHealthy;
+
+            // W18: the stop-all control is usable only when a weapons runtime is actually running
+            // (report.StopAll is present), and its readout is the runtime's own record.
+            StopAllForcesEnabled = report.StopAll is not null && report.RuntimeReported;
+            StopAllReadoutText = report.StopAll is { } stopAll
+                ? stopAll.Text
+                : "not reported (no weapons runtime)";
         }
 
         // --- t_19d96e04: BUILD IDENTITY. Surfaces the running build's identity in the

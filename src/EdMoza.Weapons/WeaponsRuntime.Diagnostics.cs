@@ -87,7 +87,12 @@ public sealed partial class WeaponsRuntime
             RuntimeNote: note,
             Tap: TapStateReadout.Read(CollectTapStateFacts(), now),
             CueMap: CueMapBuildCheck.Compare(CueMapVersion, GameBuild),
-            Fit: CurrentFitVerdict());
+            Fit: CurrentFitVerdict())
+        {
+            // W18 (t_4e2c3eaa): the stop-all control's own record (never pressed / which voices the
+            // last press released / whether FfbControl(StopAll) actually reached the base).
+            StopAll = StopAllReport(),
+        };
     }
 
     /// <summary>
