@@ -225,6 +225,13 @@ deployed a fresh DLL over a stale XML and kept reading the dead table. Rules:
 - ED data: `/mnt/c/Users/<user>/Saved Games/Frontier Developments/Elite Dangerous/`.
 - Hermes gateway units: `~/.config/systemd/user/hermes-gateway-*.service`.
 - Board (`ed-moza-ffb` kanban) is dispatched by the **chief** gateway; judge owns review+merge.
+- Dispatcher wrapper: `~/.hermes/profiles/chief/scripts/edmoza-dispatch.sh` (cron tick, WIP cap
+  `EDMOZA_DISPATCH_MAX`, default 2). Before `hermes kanban dispatch` the S3 single-writer path check
+  runs `scripts/path_conflict.py --db ~/.hermes/kanban/boards/ed-moza-ffb/kanban.db` (read-only).
+  Overlapping declared paths log `SKIP <card-id>: path conflict with <running-card>` to
+  `~/.hermes/profiles/chief/logs/edmoza-dispatch.log`; a no-path card is unknown scope and waits while
+  anything runs; an unreadable board DB degrades to allow + `WARNING: path_conflict: ...`. Paths are
+  declared one per line under `Scope` → `IN:`; the ownership map is `docs/FILE-OWNERSHIP.md`.
 
 ---
 
