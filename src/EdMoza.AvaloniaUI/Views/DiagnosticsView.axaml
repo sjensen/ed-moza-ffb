@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:EdMoza.AvaloniaUI.Views"
              x:Class="EdMoza.AvaloniaUI.Views.DiagnosticsView">
   <UserControl.Styles>
     <!-- t_43f966d9: tap-state / verdict severity. Colour AND text differ per state so a failing
@@ -214,6 +215,11 @@
                        Foreground="#8A8A8A" TextWrapping="Wrap" Margin="0,0,0,0"/>
           </StackPanel>
         </Border>
+
+        <!-- W18 (t_db9ab802): attribution refusal reasons — last N refused events with reason
+             code/counts and a Clear action. DataContext is the live WeaponsViewModel so every
+             row comes from the WeaponsRuntime snapshot. -->
+        <views:RefusalReasonsView Name="AttributionReasonsView" DataContext="{Binding Weapons}"/>
 
         <!-- Status Overview -->
         <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8">

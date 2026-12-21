@@ -97,6 +97,7 @@ public sealed partial class WeaponsRuntime : IDisposable
     private long _tapOffset;              // byte watermark into the tap log (complete lines only)
     private DateTime _tapStampUtc;        // last-write stamp at the watermark (replacement detection)
     private readonly Dictionary<uint, UnmappedReportEntry> _unmapped = new(); // deduped by event id
+    private readonly RefusalLog _refusals = new();   // t_db9ab802: last N refused events + counts
     private long _lastTickMs;
     private string? _journalSig;          // (newest journal file, length, mtime) change detector
     private int _commandCount;
@@ -226,7 +227,9 @@ public sealed partial class WeaponsRuntime : IDisposable
         int Confirmed,          // SessionGuard.Confirmed
         int Started,            // HapticScheduler.Started
         int Stopped,            // HapticScheduler.Stopped
-        IReadOnlyList<UnmappedReportEntry> UnmappedEvents); // distinct unmapped ids + first-seen + raw line
+        IReadOnlyList<UnmappedReportEntry> UnmappedEvents, // distinct unmapped ids + first-seen + raw line
+        IReadOnlyList<RefusalEntry> Refusals,              // last N refused events (t_db9ab802)
+        IReadOnlyDictionary<RefusalCode, int> RefusalCounts); // counts by reason code, same buffer
 
     /// <summary>Build today's status snapshot. Never throws from an inert/stopped runtime.</summary>
     public StatusSnapshot SnapshotStatus()
@@ -254,8 +257,13 @@ public sealed partial class WeaponsRuntime : IDisposable
             guard?.Confirmed ?? 0,
             _scheduler?.Started ?? 0,
             _scheduler?.Stopped ?? 0,
-            UnmappedReport);
+            UnmappedReport,
+            _refusals.Snapshot(),
+            _refusals.Counts());
     }
+
+    /// <summary>Empty the refusal-reason buffer (W18 "Clear" action). Engine state is untouched.</summary>
+    public void ClearRefusals() => _refusals.Clear();
 
     /// <summary>Zero the engine, guard, scheduler and runtime command counters (W15 Reset button).</summary>
     public void ResetCounters()
@@ -694,7 +702,7 @@ public sealed partial class WeaponsRuntime : IDisposable
         // changes the next fired command's gain without rebuilding the engine.
         _weaponRuntime = new WeaponRuntime(_map!, _fit,
             new WeaponEngine.Options { ProfileGain = (family, size) => _table.Resolve(family, size)?.Gain },
-            _log);
+            _log, _refusals);
         _scheduler = new HapticScheduler(_sink);
         _lastTickMs = 0;
     }

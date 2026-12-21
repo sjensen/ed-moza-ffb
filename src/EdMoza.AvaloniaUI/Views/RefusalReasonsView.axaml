@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="EdMoza.AvaloniaUI.Views.RefusalReasonsView">
+  <!-- W18 (t_db9ab802): attribution refusal reasons. Every value is read from the live
+       WeaponsRuntime snapshot (via WeaponsViewModel): the last N refused events with their
+       reason code, plus counts by reason code derived from the same buffer. Every RefusalCode
+       enum value always renders a count row, so a new reason cannot silently disappear. -->
+  <Border Name="AttributionReasonsPanel" BorderBrush="#D9B462" BorderThickness="1"
+          CornerRadius="4" Padding="14,10" Margin="0,0,0,4">
+    <StackPanel Spacing="8">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <TextBlock Text="Attribution Refusals" FontWeight="Bold" FontSize="15"
+                   VerticalAlignment="Center"/>
+        <TextBlock Name="AttributionReasonSummary" Text="{Binding RefusalSummaryText}"
+                   FontSize="12" Foreground="#B0B0B0" VerticalAlignment="Center"/>
+        <Button Name="AttributionClearButton" Content="Clear" Click="Clear_Click"
+                IsEnabled="{Binding HasRefusals}"/>
+      </StackPanel>
+
+      <ItemsControl Name="AttributionReasonCounts" ItemsSource="{Binding RefusalCounts}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel/>
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Background="#141930" CornerRadius="3" Padding="6,2" Margin="0,0,6,4">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="{Binding Code}" FontFamily="Consolas" FontSize="12"
+                           FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding Count}" FontFamily="Consolas" FontSize="12"/>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Grid ColumnDefinitions="110,120,180,110,110,110" Margin="0,4,0,0">
+        <TextBlock Grid.Column="0" Text="EVENT ID" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+        <TextBlock Grid.Column="1" Text="FAMILY" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+        <TextBlock Grid.Column="2" Text="REASON CODE" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+        <TextBlock Grid.Column="3" Text="DISTANCE" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+        <TextBlock Grid.Column="4" Text="TIMESTAMP" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+        <TextBlock Grid.Column="5" Text="LOCAL VERIFIED" FontSize="11" FontWeight="SemiBold" Foreground="#B0B0B0"/>
+      </Grid>
+
+      <ItemsControl Name="AttributionReasonList" ItemsSource="{Binding RefusalRows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Grid ColumnDefinitions="110,120,180,110,110,110">
+              <TextBlock Grid.Column="0" Text="{Binding EventId}" FontFamily="Consolas" FontSize="12"/>
+              <TextBlock Grid.Column="1" Text="{Binding Family}" FontFamily="Consolas" FontSize="12"/>
+              <TextBlock Grid.Column="2" Text="{Binding Code}" FontFamily="Consolas" FontSize="12"/>
+              <TextBlock Grid.Column="3" Text="{Binding Distance}" FontFamily="Consolas" FontSize="12"/>
+              <TextBlock Grid.Column="4" Text="{Binding Timestamp}" FontFamily="Consolas" FontSize="12"/>
+              <TextBlock Grid.Column="5" Text="{Binding LocalVerified}" FontFamily="Consolas" FontSize="12"/>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <TextBlock Name="AttributionReasonsEmpty" Text="no refusals recorded"
+                 FontSize="12" Foreground="#B0B0B0"
+                 IsVisible="{Binding !HasRefusals}"/>
+    </StackPanel>
+  </Border>
+</UserControl>
