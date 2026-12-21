@@ -279,6 +279,25 @@ public class TapInstallerTests
     }
 
     [Fact]
+    public void Install_Refuses_A_Game_Directory_That_Does_Not_Exist()
+    {
+        // The installer writes into the directory the locator resolved; it never creates one the
+        // game would not read. A missing directory is a resolution bug to report, not to paper over.
+        var root = Fixtures.TempDir("install-no-dir");
+        var installer = new TapInstaller(new FaultFs(), null, () => T0);
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("install-no-dir-src"), Fixtures.TapBytes());
+        var missing = Path.Combine(root, "not-a-game");
+
+        var outcome = installer.Install(new TapInstallRequest(source, missing,
+            ManifestPath: Path.Combine(root, "state", "install-manifest.json")));
+
+        Assert.Equal(TapStates.InstallFailed, outcome.State);
+        Assert.Equal(TapInstallDisposition.Failed, outcome.Disposition);
+        Assert.False(Directory.Exists(missing));
+        Assert.Contains("does not exist", outcome.Detail);
+    }
+
+    [Fact]
     public void Uninstall_Restores_An_Adopted_Backup_Byte_Identical()
     {
         var (installer, _, _, game, manifestPath) = Rig("uninstall-restore");

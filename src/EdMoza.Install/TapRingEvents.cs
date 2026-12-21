@@ -91,8 +91,8 @@ public static class TapRingEvents
             return Absent($"ring '{path}' is not this tap's protocol (magic 0x{magic:X8}, version {version})");
 
         var capacity = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(CapacityOffset));
-        if (capacity == 0 || capacity > 4096)
-            return Absent($"ring '{path}' declares an implausible capacity {capacity}");
+        if (capacity == 0 || capacity > 4096 || (capacity & (capacity - 1)) != 0)
+            return Absent($"ring '{path}' declares an implausible capacity {capacity} (must be a power of two)");
 
         var writeIndex = BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(WriteIndexOffset));
         var evidence = new List<string> { $"ring '{path}' published {writeIndex} event(s)" };

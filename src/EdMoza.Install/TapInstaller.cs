@@ -157,6 +157,17 @@ public sealed class TapInstaller
         var manifest = TapInstallManifest.Load(manifestPath, out var manifestError);
         if (manifestError is not null) evidence.Add(manifestError!);
 
+        // Never invent the target directory: the locator resolves the game's own folder and the
+        // installer writes into it. A missing directory means the resolution was wrong, not that we
+        // should create a folder the game will never read.
+        if (!_fs.DirectoryExists(gameDir))
+        {
+            return Publish(request.StatusPath, new TapInstallOutcome(TapStates.InstallFailed,
+                TapInstallDisposition.Failed, false,
+                $"the game directory '{gameDir}' does not exist - resolve the game install location first",
+                manifest, evidence), now);
+        }
+
         byte[]? existingBytes = null;
         try
         {

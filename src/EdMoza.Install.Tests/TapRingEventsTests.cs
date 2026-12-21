@@ -16,7 +16,7 @@ public class TapRingEventsTests
     private const int Capacity = 256;
 
     private static string WriteRing(string dir, (uint EventId, uint Flags, ulong Seq)[] events,
-        ulong writeIndex = 0, uint magic = 0x454D5450u, ushort version = 2)
+        ulong writeIndex = 0, uint magic = 0x454D5450u, ushort version = 2, ushort capacity = Capacity)
     {
         var path = Path.Combine(dir, "tap.bin");
         var bytes = new byte[64 + Capacity * 64];
@@ -24,14 +24,14 @@ public class TapRingEventsTests
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), version);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(6), 64);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), 64);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(10), Capacity);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(10), capacity);
         BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(24), writeIndex);
         BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(32), 1_790_000_000_000UL);
 
         foreach (var (eventId, flags, seq) in events)
         {
             var at = 64 + (int)((seq - 1) & (Capacity - 1)) * 64;
-            BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(at), seq % 2 == 0 ? 2UL : 2UL);
+            BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(at), 2UL);
             BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(at + 8), seq);
             BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(at + 32), 1000UL + seq);
             BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(at + 40), eventId);
@@ -159,6 +159,21 @@ public class TapRingEventsTests
         Assert.Empty(probe.Events);
         Assert.Contains(probe.Evidence, e => e.Contains("short", StringComparison.OrdinalIgnoreCase)
                                           || e.Contains("truncated", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void A_Ring_Whose_Capacity_Is_Not_A_Power_Of_Two_Is_Not_Decoded()
+    {
+        // The tap indexes slots with (seq-1) & (capacity-1); a capacity that is not a power of two
+        // would make that mask alias slots, so the reader refuses rather than decoding garbage.
+        var path = WriteRing(Fixtures.TempDir("ring-capacity"),
+            new[] { (601u, 1u, 1UL) }, writeIndex: 1, capacity: 100);
+
+        var probe = TapRingEvents.Probe(path);
+
+        Assert.False(probe.Present);
+        Assert.Null(probe.ListenerObserved);
+        Assert.Contains("capacity", probe.Reason!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
