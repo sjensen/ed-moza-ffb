@@ -303,6 +303,17 @@
       "continuous": false,
       "timeout_ms": 0,
       "evidence": "rail stage 2 buzz - restored after the punch-only test"
+    },
+    {
+      "event_id": 4004765271,
+      "family": "repeater",
+      "size": "medium",
+      "voice": "weapon_repeater",
+      "kind": "post",
+      "magnitude": 0.75,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "SRV capture 2026-12-20: plasma repeater bursts of 11-12 rounds at 55-59 ms cadence, obj 2206584435328"
     }
   ],
   "ignored": [

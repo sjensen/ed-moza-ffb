@@ -2953,7 +2953,7 @@ public sealed class EffectEngine
 
     private void Emit(Signal signal)
     {
-        if (signal.EffectName?.StartsWith("weapon_rail", StringComparison.OrdinalIgnoreCase) == true)
+        if (signal.EffectName?.StartsWith("weapon_", StringComparison.OrdinalIgnoreCase) == true)
             RailTrail(signal);
         foreach (var cb in _callbacks)
         {
@@ -2977,7 +2977,7 @@ public sealed class EffectEngine
             var dir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EDMozaTap");
             Directory.CreateDirectory(dir);
-            File.AppendAllText(Path.Combine(dir, "engine-rail.log"),
+            File.AppendAllText(Path.Combine(dir, "engine-trace.log"),
                 $"{DateTime.Now:HH:mm:ss.fff} clock={s.EmittedAtSec:0.000} op={s.Operation} name={s.EffectName} dur={s.DurationMs} mag={s.Magnitude:0.00} block={s.EffectBlock} lat={s.LatencyMs:0.0}\n");
         }
         catch (Exception) { }

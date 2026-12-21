@@ -31,7 +31,8 @@ public static class WeaponVoiceCatalog
             ["rail"]           = ("constant", 0.60, 95,  200),  // release punches like the cannon (operator), not a 260 ms shove
             ["rail_charge"]    = ("sine",     0.50, 150, 20),  // one pulse per charge event; 60 ms at low level was below the felt floor (aborts buzzed nothing)   // one 90 ms stage of the three-step charge ladder (operator: 3 buzzes, rising, then the punch)
             ["missile"]        = ("ramp",     0.60, 220, 200),    // push must finish before the missile is away (operator)
-            ["beam"]           = ("sine",     0.35, 410, 50),    // option B: deeper ~90 ms gap at each emitter switch (operator audition)
+            ["beam"]           = ("sine",     0.35, 410, 50),
+            ["repeater"]       = ("constant", 0.60, 12, 200),    // SRV plasma repeater: 12 ms crack per round - the 22 ms square pulse's hard cut read as a second thump; impulse is not felt on this path at all
         };
 
     /// <summary>
