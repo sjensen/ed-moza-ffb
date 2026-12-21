@@ -228,7 +228,7 @@ def evaluate(
         return None, f"WARNING: path_conflict_gate: board read failed ({exc}); allowing spawn"
     finally:
         conn.close()
-    return judge(task_id, paths, active, card), None
+    return judge(task_id, paths, active, candidate), None
 
 
 def resolve_board_db(board: str, explicit: str | None = None) -> tuple[Path, str | None]:
