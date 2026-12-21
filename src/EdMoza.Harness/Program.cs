@@ -61,6 +61,8 @@ internal static class Program
             case "memscan": return RunMemScan(rest);
             case "pointerscan": return RunPointerScan(rest);
             case "memlive": return RunMemLive(rest);
+            // W2 / FR-W24: record raw event streams with operator markers into a replayable fixture.
+            case "tapcapture": return EdMoza.Harness.Weapons.TapCaptureCommand.Run(rest, Console.Out, Console.Error);
             case "list": return ListScenarios();
             case "help" or "-h" or "--help": PrintUsage(); return 0;
             default:
@@ -81,6 +83,10 @@ internal static class Program
 + "                                 [--verbose] [--log-level debug|info|warn|error]\n"
 + "  edmoza-harness pointerscan --target <hex-addr> [--process <name>] [--module <name>]\n"
 + "                                 [--pid <pid>] [--dir <out>] [--out <file>] [--count N]\n"
++ "  edmoza-harness tapcapture --out <file.tapcap> [--source <tap.log> | --tap-dir <dir>]\n"
++ "                                 [--journal <dir|file>] [--game-build <v>] [--ship <s>]\n"
++ "                                 [--seconds N] [--mark <from-to[:label]>]... [--no-beep]\n"
++ "                                 [--inspect <file.tapcap>]\n"
 + "  edmoza-harness list\n"
 + "\nMODES:\n"
 + "  replay   Feed fixture causes through the engine. ZERO hardware needed —\n"
@@ -92,6 +98,9 @@ internal static class Program
 + "           write per-field diagnostics + R3 live-gate trace to bridge.log.\n"
 + "  pointerscan  READ-ONLY reverse pointer-chain scan: find restart-persistent\n"
 + "           calling chains (module base + offsets) resolving to --target.\n"
++ "  tapcapture  Record raw event streams with operator marks into a .tapcap\n"
++ "           (PRD FR-W24). Live: F9/F10 mark burst windows, F12 finishes. Import:\n"
++ "           --source <tap.log> --mark from-to[:label] converts a recorded session.\n"
 + "  list     List scenarios bundled under fixtures/scenarios/.\n"
 + "\nFLAGS:\n"
 + "  --json   emit newline-delimited JSON of signals + causes (scripts/tests).\n"

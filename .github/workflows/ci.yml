@@ -4,14 +4,19 @@ name: CI
 #   - Every pull_request to develop must stay green (block merge-on-red).
 #   - Every push to develop/main is also verified (integration branch stays green).
 # The src/EdMozaHarness.sln delegates ALL test projects (Harness.Tests,
-# Memory.Tests, AvaloniaUI.Tests), so a single `dotnet test` on the solution
-# enumerates every test project; any build or test failure fails the job and
-# blocks the merge.
+# Memory.Tests, AvaloniaUI.Tests, Weapons.Tests), so a single `dotnet test` on
+# the solution enumerates every test project; any build or test failure fails
+# the job and blocks the merge.
+#
+# feature/weapon-haptics is in the trigger list on purpose: EdMoza.Weapons and
+# EdMoza.Weapons.Tests were in NO solution, so the weapons suite (150 tests,
+# including the cue-map evidence lint and the paranoia-window engine limits)
+# never ran in CI and could not gate anything (audit t_8dd1cec9 item 6).
 on:
   pull_request:
-    branches: [ develop ]
+    branches: [ develop, feature/weapon-haptics ]
   push:
-    branches: [ develop, main ]
+    branches: [ develop, main, feature/weapon-haptics ]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -29,8 +34,8 @@ jobs:
       matrix:
         # Windows is the primary SDK/Harness target (P/Invoke onto MOZA_SDK.dll).
         # Per the repo convention "Linux build MUST pass", ubuntu-latest is kept
-        # in the matrix and verified: build is 0-warn/0-err and all 120 tests
-        # pass on Linux as well as Windows. Both must stay green.
+        # in the matrix and verified: build is 0-warn/0-err and every test
+        # passes on Linux as well as Windows. Both must stay green.
         os: [ ubuntu-latest, windows-latest ]
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: true

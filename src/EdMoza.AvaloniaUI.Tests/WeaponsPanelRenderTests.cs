@@ -105,6 +105,7 @@ public class WeaponsPanelRenderTests
         Assert.False(vm.IsActive);
         Assert.True(vm.IsOff);
         Assert.Contains("disabled in config", vm.OffReason);
+        Assert.NotNull(reason);              // CI builds with -warnaserror: null-check before the deref
         Assert.True(reason.IsVisible);
         window.Close();
     }
@@ -133,8 +134,10 @@ public class WeaponsPanelRenderTests
             Assert.Equal("ACTIVE", status.Text);
             Assert.True(vm.IsActive);
             Assert.True(vm.AuditionEnabled);
-            Assert.True(cueMap.Text.Contains("voices"),
-                $"cue map text missing 'voices': '{cueMap.Text}'"); // cue map path + voice count
+            Assert.NotNull(cueMap);
+            var cueMapText = cueMap.Text ?? "";   // TextBlock.Text is nullable; CI builds with -warnaserror
+            Assert.True(cueMapText.Contains("voices"),
+                $"cue map text missing 'voices': '{cueMapText}'");
             Assert.Contains("pulse", vm.Families);            // live family button set
             Assert.Equal(3, vm.Families.Count);
 
@@ -196,7 +199,9 @@ public class WeaponsPanelRenderTests
 
             vm.Refresh();
 
-            Assert.Equal("OFF", HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText").Text);
+            var offStatus = HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText");
+            Assert.NotNull(offStatus);
+            Assert.Equal("OFF", offStatus.Text);
             Assert.False(vm.IsActive);
             Assert.Contains("cue map unreadable", vm.OffReason);
             window.Close();
@@ -225,7 +230,9 @@ public class WeaponsPanelRenderTests
             vm.Refresh();
             await HeadlessUiHarness.SettleAsync();   // let the family buttons realize after Families fills
 
-            Assert.Equal("OFF", HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText").Text);
+            var stoppedStatus = HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText");
+            Assert.NotNull(stoppedStatus);
+            Assert.Equal("OFF", stoppedStatus.Text);
             Assert.False(vm.IsActive);
             Assert.False(vm.AuditionEnabled);
             Assert.Equal(3, vm.Families.Count);   // family set is still known after a stop

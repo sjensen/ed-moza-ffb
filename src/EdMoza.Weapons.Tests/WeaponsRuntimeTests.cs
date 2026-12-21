@@ -43,19 +43,18 @@ public class WeaponsRuntimeTests
         // The CLI reports `commands 108` / `sink traffic: 108 entries` for the burst-laser capture
         // with the shipped map and a burst-carrying fit (verified by running
         //   dotnet run --project src/EdMoza.Weapons -- simulate \
-        //     --capture evidence/tap-capture-20261219/tap-burst-laser.log \
+        //     --capture fixtures/tap/tap-burst-laser-20261219.tapcap \
         //     --map data/cue-map-20261219.json
         // before this test was written - the number is real, never guessed).
         // 108 stays: layer collapse now lives in the ShotCollapser (W14), not in the engine, and the
         // trigger test's double-id pair on pulse is the same layer-pair shape W14 collapses.
         const int expectedCommands = 108;
 
+        // The oracle is the SHIPPED .tapcap fixture, so this test runs in a clean clone. It used to
+        // copy a gitignored evidence/*.log and threw FileNotFoundException instead (t_8dd1cec9 #6).
         var capture = TestRepo.CapturePath();
-        if (!File.Exists(capture))
-            throw new FileNotFoundException(
-                $"tap capture not found at '{capture}'. Copy evidence/tap-capture-20261219/tap-burst-laser.log " +
-                "from the main repo (or set EDMOZA_TAP_CAPTURE) so the runtime can be checked against the same " +
-                "recorded session the CLI parity number was measured on.");
+        Assert.True(File.Exists(capture),
+            $"capture not found at '{capture}' - the shipped fixture is missing from the repo");
 
         var sandbox = TestRepo.Sandbox(
             "parity",
@@ -384,7 +383,7 @@ public class WeaponsRuntimeTests
 
         runtime.Step(); // one drain pass; the collapser flushes the pair at drain end
 
-        Assert.Equal(1, sink.Entries.Count);      // one press = ONE command
+        Assert.Single(sink.Entries);              // one press = ONE command
         Assert.Equal(1, runtime.CommandCount);
         Assert.Equal(1, runtime.Collapsed);      // one layer merged away
         Assert.Equal(1, Plays(sink, "weapon_cannon_huge")); // first cannon object binds the Huge mount

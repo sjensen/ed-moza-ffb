@@ -43,6 +43,9 @@ Thumbs.db
 logs/
 # but DO commit sanitized ED journal fixtures (never real personal journals)
 !fixtures/**/Journal*.log
+# W2 (t_6da02fdb): the cue-map evidence strings cite these raw captures, so they must be
+# readable from a clean checkout - a map row citing a gitignored log is unverifiable.
+!evidence/tap-capture-20261219/*.log
 
 # Hermes / kanban
 .hermes/

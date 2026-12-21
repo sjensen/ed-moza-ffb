@@ -72,6 +72,9 @@ public sealed class UnmappedReportLog
                 {
                     Occurrences = existing.Occurrences + 1,
                     LastSeenUtc = seenUtc,
+                    // A later sighting may be the one that can name the family (an id whose family
+                    // has no measured envelope is reported here); never blank a known one.
+                    Family = existing.Family.Length > 0 ? existing.Family : family,
                 };
                 return;
             }

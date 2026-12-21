@@ -1,3 +1,8 @@
+#tapcap v1
+#session id=anaconda-operator-20261220a started=2026-12-20T00:00:00.0000000+00:00 game_build="Elite Dangerous Odyssey 4.33" ship="anaconda" source="operator session 2026-12-20 (raw tap.log not retained; this .tapcap is the shipped copy)"
+#fit "huge cannon + large beam (thermal vent) + large slugshot/frag + large plasma + medium pulse + small burst laser + small cannon (DAUNTLESS) - docs/WEAPON-HAPTICS-CAPTURE-2026-12-19.md"
+#note "Marks are derived burst windows (source=derived): each runs from the first to the last shot of the labelled family in this session. They are NOT operator hotkey boundaries. Ship ambience and other ignored ids occur between shots and are filtered by the cue map. The header start is the capture date; a tap log carries game ticks, not wall time."
+#hotkeys mark=F9 end=F10 finish=F12
 ev seq=1 tick=78234421 id=584727657 obj=1917453074560 kind=1 sem=0 d=-1.0 az=0.0 fl=2
 ev seq=2 tick=78259062 id=523344294 obj=1917453078208 kind=1 sem=0 d=0.0 az=0.0 fl=1
 ev seq=3 tick=78259062 id=4127216071 obj=1917453078208 kind=1 sem=0 d=0.0 az=0.0 fl=1
@@ -433,6 +438,7 @@ ev seq=432 tick=78342796 id=1571344765 obj=1917453089152 kind=1 sem=0 d=1.5 az=-
 ev seq=433 tick=78342953 id=1571344765 obj=1917453086720 kind=1 sem=0 d=1.4 az=106.5 fl=1
 ev seq=434 tick=78342953 id=1571344762 obj=1917453147520 kind=1 sem=0 d=1.4 az=116.1 fl=1
 ev seq=435 tick=78342968 id=1571344765 obj=1917453147520 kind=1 sem=0 d=1.4 az=116.1 fl=1
+#mark tick=108563 wall=00:01:48.563 kind=burst-start label=burst source=derived
 ev seq=436 tick=78342984 id=2990777456 obj=1923872499392 kind=1 sem=0 d=0.0 az=-79.3 fl=1
 ev seq=437 tick=78343062 id=2990777456 obj=1923872499392 kind=2 sem=0 d=0.0 az=-79.7 fl=1
 ev seq=438 tick=78343062 id=2990777456 obj=1923872499392 kind=1 sem=0 d=0.0 az=-79.7 fl=1
@@ -551,6 +557,7 @@ ev seq=550 tick=78345687 id=1571344765 obj=1917453104960 kind=1 sem=0 d=1.4 az=-
 ev seq=551 tick=78345687 id=2990777456 obj=1923872499392 kind=2 sem=0 d=0.0 az=-83.2 fl=1
 ev seq=552 tick=78345687 id=2990777456 obj=1923872499392 kind=1 sem=0 d=0.0 az=-83.2 fl=1
 ev seq=553 tick=78345750 id=1571344762 obj=1917453146304 kind=1 sem=0 d=1.3 az=60.6 fl=1
+#mark tick=111344 wall=00:01:51.344 kind=burst-end label=burst source=derived
 ev seq=554 tick=78345765 id=1571344765 obj=1917453146304 kind=1 sem=0 d=1.3 az=60.6 fl=1
 ev seq=555 tick=78345765 id=2990777456 obj=1923872499392 kind=2 sem=0 d=0.0 az=-83.3 fl=1
 ev seq=556 tick=78345765 id=2990777456 obj=1923872499392 kind=1 sem=0 d=0.0 az=-83.3 fl=1
@@ -726,6 +733,7 @@ ev seq=725 tick=78351781 id=1571344765 obj=1917453102528 kind=1 sem=0 d=1.3 az=-
 ev seq=726 tick=78351781 id=1571344762 obj=1917453143872 kind=1 sem=0 d=1.4 az=130.8 fl=1
 ev seq=727 tick=78351796 id=1571344765 obj=1917453143872 kind=1 sem=0 d=1.4 az=130.8 fl=1
 ev seq=728 tick=78351953 id=1571344762 obj=1917453098880 kind=1 sem=0 d=1.4 az=-129.9 fl=1
+#mark tick=117641 wall=00:01:57.641 kind=burst-start label=burst source=derived
 ev seq=729 tick=78352062 id=2990777456 obj=1923872499392 kind=1 sem=0 d=0.0 az=-92.0 fl=1
 ev seq=730 tick=78352140 id=2990777456 obj=1923872499392 kind=2 sem=0 d=0.0 az=-92.1 fl=1
 ev seq=731 tick=78352140 id=2990777456 obj=1923872499392 kind=1 sem=0 d=0.0 az=-92.1 fl=1
@@ -931,6 +939,7 @@ ev seq=930 tick=78360359 id=1571344765 obj=1917453100096 kind=1 sem=0 d=1.4 az=-
 ev seq=931 tick=78360390 id=1571344762 obj=1917453090368 kind=1 sem=0 d=1.4 az=-106.5 fl=1
 ev seq=932 tick=78360406 id=1571344762 obj=1917453102528 kind=1 sem=0 d=1.3 az=-54.7 fl=1
 ev seq=933 tick=78360406 id=1571344762 obj=1917453145088 kind=1 sem=0 d=1.3 az=-60.8 fl=1
+#mark tick=126000 wall=00:02:06.000 kind=burst-end label=burst source=derived
 ev seq=934 tick=78360421 id=1571344762 obj=1917453086720 kind=1 sem=0 d=1.4 az=106.7 fl=1
 ev seq=935 tick=78360421 id=2990777456 obj=1923872499392 kind=2 sem=0 d=0.0 az=-94.7 fl=1
 ev seq=936 tick=78360421 id=2990777456 obj=1923872499392 kind=1 sem=0 d=0.0 az=-94.7 fl=1
@@ -1216,6 +1225,7 @@ ev seq=1215 tick=78370125 id=1571344765 obj=1917453143872 kind=1 sem=0 d=1.3 az=
 ev seq=1216 tick=78370140 id=1571344762 obj=1917453098880 kind=1 sem=0 d=1.4 az=-128.8 fl=1
 ev seq=1217 tick=78370218 id=3380712348 obj=1917453108608 kind=1 sem=0 d=0.2 az=-12.3 fl=1
 ev seq=1218 tick=78370281 id=3380712348 obj=1917453108608 kind=1 sem=0 d=0.2 az=-9.9 fl=1
+#mark tick=135891 wall=00:02:15.891 kind=burst-start label=pulse source=derived
 ev seq=1219 tick=78370312 id=4054162962 obj=1923872500608 kind=1 sem=0 d=0.0 az=-88.6 fl=1
 ev seq=1220 tick=78370328 id=4082689140 obj=1923872500608 kind=1 sem=0 d=0.0 az=-88.7 fl=1
 ev seq=1221 tick=78370328 id=4082689140 obj=1923872500608 kind=2 sem=0 d=0.0 az=-88.7 fl=1
@@ -1435,6 +1445,7 @@ ev seq=1434 tick=78375968 id=4082689140 obj=1923872500608 kind=2 sem=0 d=0.0 az=
 ev seq=1435 tick=78375968 id=4082689140 obj=1923872500608 kind=1 sem=0 d=0.0 az=-91.3 fl=1
 ev seq=1436 tick=78375968 id=4082689140 obj=1923872500608 kind=2 sem=0 d=0.0 az=-91.3 fl=1
 ev seq=1437 tick=78375968 id=4082689140 obj=1923872500608 kind=1 sem=0 d=0.0 az=-91.3 fl=1
+#mark tick=141829 wall=00:02:21.829 kind=burst-end label=pulse source=derived
 ev seq=1438 tick=78376250 id=4054162962 obj=1923872500608 kind=2 sem=0 d=0.0 az=-91.5 fl=1
 ev seq=1439 tick=78376250 id=4054162962 obj=1923872500608 kind=1 sem=0 d=0.0 az=-91.5 fl=1
 ev seq=1440 tick=78376250 id=4082689140 obj=1923872500608 kind=1 sem=0 d=0.0 az=-91.5 fl=1
@@ -2162,6 +2173,7 @@ ev seq=2161 tick=78397140 id=1571344765 obj=1917453143872 kind=1 sem=0 d=1.3 az=
 ev seq=2162 tick=78397140 id=1571344765 obj=1917453089152 kind=1 sem=0 d=1.5 az=-58.5 fl=1
 ev seq=2163 tick=78397265 id=1571344762 obj=1917453090368 kind=1 sem=0 d=1.4 az=-106.2 fl=1
 ev seq=2164 tick=78397296 id=1571344765 obj=1917453090368 kind=1 sem=0 d=1.4 az=-106.3 fl=1
+#mark tick=163125 wall=00:02:43.125 kind=burst-start label=cannon source=derived
 ev seq=2165 tick=78397546 id=2451328951 obj=1923872501824 kind=1 sem=0 d=0.0 az=-88.5 fl=1
 ev seq=2166 tick=78397562 id=3707292169 obj=1923872518848 kind=1 sem=0 d=-1.0 az=0.0 fl=0
 ev seq=2167 tick=78397562 id=1571344762 obj=1917453097664 kind=1 sem=0 d=1.5 az=56.6 fl=1
@@ -2211,6 +2223,7 @@ ev seq=2210 tick=78398546 id=3380712348 obj=1917453108608 kind=1 sem=0 d=0.2 az=
 ev seq=2211 tick=78398781 id=1571344762 obj=1917453102528 kind=1 sem=0 d=1.3 az=-54.9 fl=1
 ev seq=2212 tick=78398781 id=1571344762 obj=1917453087936 kind=1 sem=0 d=1.4 az=61.3 fl=1
 ev seq=2213 tick=78398781 id=1571344762 obj=1917453100096 kind=1 sem=0 d=1.4 az=-116.3 fl=1
+#mark tick=164391 wall=00:02:44.391 kind=burst-end label=cannon source=derived
 ev seq=2214 tick=78398812 id=3707292169 obj=1923872518848 kind=2 sem=0 d=0.0 az=-76.4 fl=1
 ev seq=2215 tick=78398812 id=1571344765 obj=1917453087936 kind=1 sem=0 d=1.4 az=61.3 fl=1
 ev seq=2216 tick=78398812 id=1571344765 obj=1917453100096 kind=1 sem=0 d=1.4 az=-116.3 fl=1
@@ -2587,6 +2600,7 @@ ev seq=2586 tick=78419593 id=3819871112 obj=1923872471424 kind=1 sem=0 d=0.0 az=
 ev seq=2587 tick=78419750 id=1457413240 obj=1917795836352 kind=1 sem=0 d=0.9 az=93.1 fl=1
 ev seq=2588 tick=78419765 id=3380712348 obj=1917453108608 kind=1 sem=0 d=0.2 az=-4.3 fl=1
 ev seq=2589 tick=78419828 id=3380712348 obj=1917453108608 kind=1 sem=0 d=0.2 az=-4.4 fl=1
+#mark tick=186016 wall=00:03:06.016 kind=burst-start label=frag source=derived
 ev seq=2590 tick=78420437 id=908382807 obj=1923872495744 kind=1 sem=0 d=0.0 az=-103.2 fl=1
 ev seq=2591 tick=78420609 id=2435478487 obj=1923872471424 kind=1 sem=0 d=0.0 az=-94.5 fl=1
 ev seq=2592 tick=78421265 id=1571344762 obj=1917453145088 kind=1 sem=0 d=1.3 az=-60.5 fl=1
@@ -2671,6 +2685,7 @@ ev seq=2670 tick=78423421 id=1571344762 obj=1917453098880 kind=1 sem=0 d=1.4 az=
 ev seq=2671 tick=78423421 id=1571344762 obj=1917453087936 kind=1 sem=0 d=1.4 az=61.4 fl=1
 ev seq=2672 tick=78423421 id=1571344762 obj=1917453100096 kind=1 sem=0 d=1.4 az=-116.9 fl=1
 ev seq=2673 tick=78423421 id=1571344765 obj=1917453086720 kind=1 sem=0 d=1.4 az=106.5 fl=1
+#mark tick=189016 wall=00:03:09.016 kind=burst-end label=frag source=derived
 ev seq=2674 tick=78423437 id=908382807 obj=1923872495744 kind=1 sem=0 d=0.0 az=-101.7 fl=1
 ev seq=2675 tick=78423484 id=1571344765 obj=1917453097664 kind=1 sem=0 d=1.5 az=56.9 fl=1
 ev seq=2676 tick=78423484 id=1571344765 obj=1917453087936 kind=1 sem=0 d=1.4 az=61.4 fl=1
@@ -8261,6 +8276,7 @@ ev seq=8260 tick=78799406 id=1571344765 obj=1917453097664 kind=1 sem=0 d=1.4 az=
 ev seq=8261 tick=78799406 id=1571344765 obj=1917453098880 kind=1 sem=0 d=1.4 az=-90.4 fl=1
 ev seq=8262 tick=78799453 id=3975300138 obj=1923872494528 kind=1 sem=0 d=1.0 az=-89.5 fl=1
 ev seq=8263 tick=78799453 id=3709041249 obj=1923872494528 kind=1 sem=0 d=1.0 az=-89.5 fl=1
+#mark tick=565047 wall=00:09:25.047 kind=burst-start label=cannon source=derived
 ev seq=8264 tick=78799468 id=3707292169 obj=1923872517632 kind=1 sem=0 d=1.4 az=-89.8 fl=1
 ev seq=8265 tick=78799562 id=1571344762 obj=1917453146304 kind=1 sem=0 d=1.3 az=-89.6 fl=1
 ev seq=8266 tick=78799562 id=1571344762 obj=1917453090368 kind=1 sem=0 d=1.7 az=-90.3 fl=1
@@ -8436,6 +8452,7 @@ ev seq=8435 tick=78802890 id=1571344762 obj=1917453100096 kind=1 sem=0 d=1.5 az=
 ev seq=8436 tick=78802906 id=1571344765 obj=1917453097664 kind=1 sem=0 d=1.4 az=-89.7 fl=1
 ev seq=8437 tick=78802906 id=1571344765 obj=1917453087936 kind=1 sem=0 d=1.3 az=-89.6 fl=1
 ev seq=8438 tick=78802906 id=1571344765 obj=1917453100096 kind=1 sem=0 d=1.5 az=-90.3 fl=1
+#mark tick=568704 wall=00:09:28.704 kind=burst-end label=cannon source=derived
 ev seq=8439 tick=78803125 id=3707292169 obj=1923872517632 kind=2 sem=0 d=1.0 az=-89.0 fl=1
 ev seq=8440 tick=78803203 id=1571344762 obj=1917453102528 kind=1 sem=0 d=1.7 az=-89.8 fl=1
 ev seq=8441 tick=78803234 id=1571344765 obj=1917453102528 kind=1 sem=0 d=1.7 az=-89.8 fl=1
@@ -9341,6 +9358,7 @@ ev seq=9340 tick=78901687 id=1571344765 obj=1917453086720 kind=1 sem=0 d=0.7 az=
 ev seq=9341 tick=78901718 id=1571344765 obj=1917453146304 kind=1 sem=0 d=1.3 az=88.9 fl=1
 ev seq=9342 tick=78901718 id=1571344765 obj=1917453090368 kind=1 sem=0 d=1.7 az=90.2 fl=1
 ev seq=9343 tick=78901796 id=2995873594 obj=1917453112256 kind=1 sem=0 d=1.4 az=90.0 fl=1
+#mark tick=667750 wall=00:11:07.750 kind=burst-start label=cannon source=derived
 ev seq=9344 tick=78902171 id=2451328951 obj=1923872501824 kind=1 sem=0 d=1.0 az=90.0 fl=1
 ev seq=9345 tick=78902187 id=3707292169 obj=1923872517632 kind=1 sem=0 d=1.8 az=90.0 fl=1
 ev seq=9346 tick=78902500 id=1571344762 obj=1917453143872 kind=1 sem=0 d=1.0 az=91.6 fl=1
@@ -9425,6 +9443,7 @@ ev seq=9424 tick=78904359 id=1571344765 obj=1917453098880 kind=1 sem=0 d=1.4 az=
 ev seq=9425 tick=78904578 id=3744774910 obj=1917453108608 kind=1 sem=0 d=1.1 az=89.9 fl=1
 ev seq=9426 tick=78904656 id=1571344762 obj=1917453143872 kind=1 sem=0 d=1.0 az=91.6 fl=1
 ev seq=9427 tick=78904656 id=1571344762 obj=1917453089152 kind=1 sem=0 d=1.8 az=89.7 fl=1
+#mark tick=670250 wall=00:11:10.250 kind=burst-end label=cannon source=derived
 ev seq=9428 tick=78904671 id=3707292169 obj=1923872516416 kind=2 sem=0 d=1.0 az=90.0 fl=1
 ev seq=9429 tick=78904734 id=1571344765 obj=1917453143872 kind=1 sem=0 d=1.0 az=91.6 fl=1
 ev seq=9430 tick=78904734 id=1571344765 obj=1917453089152 kind=1 sem=0 d=1.8 az=89.7 fl=1
@@ -9794,3 +9813,4 @@ ev seq=9793 tick=79007484 id=2662443082 obj=1917795899584 kind=2 sem=0 d=1.7 az=
 ev seq=9794 tick=79007484 id=2525585389 obj=1917795902016 kind=2 sem=0 d=1.7 az=180.0 fl=1
 ev seq=9795 tick=79008062 id=3101116685 obj=1917453075776 kind=1 sem=0 d=0.0 az=0.0 fl=1
 ev seq=9796 tick=79008109 id=1665403229 obj=1917453075776 kind=1 sem=0 d=0.0 az=0.0 fl=1
+#end events=9796 marks=14 ended=2026-12-20T00:12:53.6880000+00:00
