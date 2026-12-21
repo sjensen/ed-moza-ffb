@@ -16,6 +16,16 @@ namespace EdMoza.AvaloniaUI.ViewModels
     public sealed record UnmappedReportRow(string Summary, string RawTapLine);
 
     /// <summary>
+    /// One row of the W18 attribution-refusal view (t_db9ab802): the columns the diagnostics
+    /// reasons list shows. Formatted only from the runtime's RefusalEntry — never a guess.
+    /// </summary>
+    public sealed record RefusalRow(
+        string EventId, string Family, string Code, string Distance, string Timestamp, string LocalVerified);
+
+    /// <summary>One reason-code count row. Every enum value gets a row, even at zero.</summary>
+    public sealed record RefusalCountRow(string Code, int Count);
+
+    /// <summary>
     /// W15 (t_e07ce1c5): the Weapons panel. Reads EVERY displayed value from the LIVE
     /// <see cref="WeaponsRuntime"/> (via <see cref="SnapshotStatus"/>) and the shared Config —
     /// never from hardcoded guesses. The panel is read-only w.r.t. the engine: audition ships
@@ -47,6 +57,8 @@ namespace EdMoza.AvaloniaUI.ViewModels
         private int _duplicates;
         private int _unmapped;
         private IReadOnlyList<UnmappedReportRow> _unmappedReport = Array.Empty<UnmappedReportRow>();
+        private IReadOnlyList<RefusalRow> _refusalRows = Array.Empty<RefusalRow>();
+        private IReadOnlyList<RefusalCountRow> _refusalCounts = EmptyCounts();
         private int _rateCapped;
         private int _suppressed;
         private int _confirmed;
@@ -114,6 +126,42 @@ namespace EdMoza.AvaloniaUI.ViewModels
         }
 
         public bool HasUnmappedReport => _unmappedReport.Count > 0;
+
+        /// <summary>
+        /// W18 (t_db9ab802): the last N refused events (id, family, reason code, distance,
+        /// event timestamp, LocalVerified flag), or empty. Only the live runtime snapshot's
+        /// Refusals feed this — the diagnostics view can never show a refusal the runtime did
+        /// not report.
+        /// </summary>
+        public IReadOnlyList<RefusalRow> RefusalRows
+        {
+            get => _refusalRows;
+            private set
+            {
+                if (ReferenceEquals(_refusalRows, value)) return;
+                _refusalRows = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasRefusals));
+                OnPropertyChanged(nameof(RefusalSummaryText));
+            }
+        }
+
+        /// <summary>
+        /// Counts by reason code, aggregated from the same live buffer. Every RefusalCode enum
+        /// value has a row (zero when it has not occurred) so a new reason cannot silently
+        /// disappear from the view.
+        /// </summary>
+        public IReadOnlyList<RefusalCountRow> RefusalCounts
+        {
+            get => _refusalCounts;
+            private set { if (ReferenceEquals(_refusalCounts, value)) return; _refusalCounts = value; OnPropertyChanged(); }
+        }
+
+        public bool HasRefusals => _refusalRows.Count > 0;
+
+        public string RefusalSummaryText => _refusalRows.Count == 0
+            ? "no refusals recorded"
+            : $"{_refusalRows.Count} of last {RefusalLog.Capacity} refused events";
         public int RateCapped { get => _rateCapped; private set { if (_rateCapped != value) { _rateCapped = value; OnPropertyChanged(); } } }
         public int Suppressed { get => _suppressed; private set { if (_suppressed != value) { _suppressed = value; OnPropertyChanged(); } } }
         public int Confirmed { get => _confirmed; private set { if (_confirmed != value) { _confirmed = value; OnPropertyChanged(); } } }
@@ -161,6 +209,13 @@ namespace EdMoza.AvaloniaUI.ViewModels
         public void ResetCounters()
         {
             _runtime()?.ResetCounters();
+            Refresh();
+        }
+
+        /// <summary>Empty the attribution-refusal reason buffer; engine state is untouched.</summary>
+        public void ClearRefusals()
+        {
+            _runtime()?.ClearRefusals();
             Refresh();
         }
 
@@ -217,6 +272,8 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 TapLogText = config.Weapons.TapLog;
                 TapAgeText = "";
                 UnmappedReport = Array.Empty<UnmappedReportRow>();
+                RefusalRows = Array.Empty<RefusalRow>();
+                RefusalCounts = EmptyCounts();
                 SetCounters(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
                 return;
             }
@@ -238,11 +295,30 @@ namespace EdMoza.AvaloniaUI.ViewModels
             TapLogText = snap.TapLog;
             TapAgeText = FormatTapAge(snap.LastEventUtc);
             UnmappedReport = snap.UnmappedEvents.Select(FormatUnmappedRow).ToArray();
+            RefusalRows = snap.Refusals.Select(FormatRefusalRow).ToArray();
+            RefusalCounts = BuildCountRows(snap.RefusalCounts);
 
             SetCounters(snap.ShotsSeen, snap.CommandsEmitted, snap.Auditions,
                 snap.DuplicatesCollapsed, snap.Unmapped, snap.RateCapped, snap.Suppressed,
                 snap.Confirmed, snap.Started, snap.Stopped);
         }
+
+        private static RefusalRow FormatRefusalRow(RefusalEntry e) => new(
+            EventId: e.EventId.ToString(),
+            Family: string.IsNullOrWhiteSpace(e.Family) ? "(unknown)" : e.Family,
+            Code: RefusalCodes.Code(e.Code),
+            Distance: e.DistanceM < 0 ? "no sample" : $"{e.DistanceM:0.0} m",
+            Timestamp: $"{e.TickMs} ms",
+            LocalVerified: e.LocalVerified ? "yes" : "no");
+
+        private static IReadOnlyList<RefusalCountRow> BuildCountRows(
+            IReadOnlyDictionary<RefusalCode, int> counts)
+            => Enum.GetValues<RefusalCode>()
+                .Select(c => new RefusalCountRow(RefusalCodes.Code(c), counts.GetValueOrDefault(c)))
+                .ToArray();
+
+        private static IReadOnlyList<RefusalCountRow> EmptyCounts() => BuildCountRows(
+            new Dictionary<RefusalCode, int>());
 
         private static UnmappedReportRow FormatUnmappedRow(UnmappedReportEntry e)
         {

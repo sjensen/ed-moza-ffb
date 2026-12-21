@@ -94,22 +94,56 @@ public sealed class WeaponRuntime
     public int ExhaustedUnmapped => Binder.ExhaustedUnmapped;
 
     public WeaponRuntime(CueMap map, JournalFit? fit, WeaponEngine.Options? options = null,
-        Action<string>? log = null)
+        Action<string>? log = null, RefusalLog? refusals = null)
     {
         Engine = new WeaponEngine(map, options);
         Guard = new SessionGuard(fit);
         Fit = fit;
         Collapser = new ShotCollapser();
         Binder = new MountBinder(fit, log, map);
+        _refusals = refusals;
     }
+
+    private readonly RefusalLog? _refusals;
+
+    private static RefusalCode? RefusalForDisposition(string disposition) => disposition switch
+    {
+        "unmapped" => RefusalCode.NotInMap,
+        "deduped" => RefusalCode.Duplicate,
+        "ignored" => RefusalCode.Ignored,
+        "kind_ignored" => RefusalCode.KindIgnored,
+        "burst_skipped" => RefusalCode.BurstSkipped,
+        "stride_skipped" => RefusalCode.StrideSkipped,
+        "rate_capped" => RefusalCode.RateCapped,
+        _ => null,
+    };
 
     /// <summary>Hits that should actually reach the base, in order.</summary>
     public IReadOnlyList<WeaponHit> Process(TapEvent e)
     {
+        // R2.1 attribution gate: a non-local-verified event is refused with its reason code and
+        // fires nothing at all (fallback is silence, never assumption).
+        if (AttributionGate.ReasonFor(e) is { } gateCode)
+        {
+            var family = Engine.TryGetCue(e.EventId, out var cue) ? cue.Family : "";
+            _refusals?.Record(new RefusalEntry(
+                e.EventId, family, gateCode, e.DistanceM, e.TickMs, e.LocalVerified));
+            return Array.Empty<WeaponHit>();
+        }
+
         var allowed = new List<WeaponHit>(2);
         foreach (var hit in Engine.Process(e))
         {
-            if (!Guard.Evaluate(hit).Allowed) continue;
+            // Every engine disposition that refused the shot is explained, not discarded.
+            if (RefusalForDisposition(hit.Disposition) is { } dispCode)
+                _refusals?.Record(new RefusalEntry(
+                    e.EventId, hit.Family, dispCode, e.DistanceM, e.TickMs, e.LocalVerified));
+            if (!Guard.Evaluate(hit).Allowed)
+            {
+                _refusals?.Record(new RefusalEntry(
+                    e.EventId, hit.Family, RefusalCode.FamilyNotCarried, e.DistanceM, e.TickMs, e.LocalVerified));
+                continue;
+            }
             if (hit.Disposition == "fired")
             {
                 // One press is one shot: merge layer pairs, then resolve the mount size.

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:EdMoza.AvaloniaUI.Views"
              x:Class="EdMoza.AvaloniaUI.Views.DiagnosticsView">
   <!-- DIAG live-log visibility: the log pane gets its own resizable lower row
        (drag the splitter) so many more event lines are visible at once. The
@@ -112,6 +113,11 @@
                        Margin="16,0,0,0" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
+
+        <!-- W18 (t_db9ab802): attribution refusal reasons — last N refused events with reason
+             code/counts and a Clear action. DataContext is the live WeaponsViewModel so every
+             row comes from the WeaponsRuntime snapshot. -->
+        <views:RefusalReasonsView Name="AttributionReasonsView" DataContext="{Binding Weapons}"/>
 
         <!-- Status Overview -->
         <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8">

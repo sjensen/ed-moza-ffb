@@ -89,6 +89,9 @@ public sealed class WeaponEngine
         _ignored = map.Ignored.ToDictionary(i => i.EventId);
     }
 
+    /// <summary>Look up a cue by tap event id (used to name the family on an attribution refusal).</summary>
+    public bool TryGetCue(uint eventId, out Cue cue) => _byId.TryGetValue(eventId, out cue!);
+
     public IReadOnlyList<WeaponHit> Process(TapEvent e)
     {
         var hits = new List<WeaponHit>(2);
