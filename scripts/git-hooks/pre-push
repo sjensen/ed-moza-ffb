@@ -36,4 +36,16 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
 done
 
+# Ownership-map drift guard: the table in docs/FILE-OWNERSHIP.md must match the
+# git history it claims to summarise. Cheap (stdlib-only, ~1s) and runs before
+# every push so a silently stale map cannot land on the remote.
+if [ -f scripts/ownership_map.py ] && [ -f docs/FILE-OWNERSHIP.md ]; then
+  if ! python3 scripts/ownership_map.py --check docs/FILE-OWNERSHIP.md >/dev/null 2>&1; then
+    echo "pre-push: docs/FILE-OWNERSHIP.md is out of sync with git history." >&2
+    python3 scripts/ownership_map.py --check docs/FILE-OWNERSHIP.md >&2 || true
+    echo "run: python3 scripts/ownership_map.py --check docs/FILE-OWNERSHIP.md (fix the table or header)" >&2
+    exit 1
+  fi
+fi
+
 exit 0

@@ -1,6 +1,6 @@
 # File ownership (single-writer map)
 
-> Generated from real git history, not from memory. Window: last 30 days (136 non-merge commits, 53 files touched by more than one card). Re-derive with `python3 scripts/ownership_map.py --check docs/FILE-OWNERSHIP.md`.
+> Generated from real git history, not from memory. Window: last 30 days. The exact commit count and multi-card file count are reported by `python3 scripts/ownership_map.py --check docs/FILE-OWNERSHIP.md`, which fails (exit 1) whenever this table no longer matches history — do not hard-code counts here, they drift on the next commit.
 
 Two cards whose declared `Scope` paths overlap are never allowed to run at the same time. This file records the files that **really** had multiple card writers in the last 30 days and who owns each single-writer area going forward.
 
