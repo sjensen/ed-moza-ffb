@@ -406,14 +406,15 @@ public class TapInstallerTests
         Assert.Equal(TapInstallDisposition.Uninstalled, outcome.Disposition);
         Assert.Equal(original, File.ReadAllBytes(Path.Combine(newGame, "dinput8.dll")));
         Assert.False(File.Exists(manifestPath));
-        Assert.Contains(newGame, outcome.Evidence.Any(e => e.Contains(newGame, StringComparison.Ordinal))
-            ? newGame : newGame); // the moved location is reported, not silently guessed
         Assert.Contains(outcome.Evidence, e => e.Contains(newGame, StringComparison.Ordinal));
     }
 
     [Fact]
-    public void Uninstall_When_The_Game_Is_Gone_Entirely_Does_Not_Throw_And_Clears_Its_Manifest()
+    public void Uninstall_When_The_Game_Directory_Cannot_Be_Found_Keeps_The_Manifest_And_Does_Not_Claim_Removal()
     {
+        // A moved/uninstalled game that re-resolution cannot see is NOT proof the tap is gone: the tap
+        // may still be on disk somewhere this process cannot observe. Deleting the manifest would
+        // destroy the only record that could find it again, so the honest outcome is "not removed".
         var root = Fixtures.TempDir("uninstall-gone");
         var game = Fixtures.FakeGameDir(root, "will-vanish");
         var manifestPath = Path.Combine(root, "state", "manifest.json");
@@ -425,10 +426,126 @@ public class TapInstallerTests
 
         var outcome = installer.Uninstall(new TapUninstallRequest(null, manifestPath, CandidateRoots: Array.Empty<string>()));
 
+        Assert.Equal(TapStates.InstallFailed, outcome.State);
+        Assert.Equal(TapInstallDisposition.Failed, outcome.Disposition);
+        Assert.False(outcome.Changed);
+        Assert.True(File.Exists(manifestPath), "an unobserved absence must not destroy the install record");
+        Assert.Contains(outcome.Evidence, e => e.Contains(game, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Uninstall_With_A_Moved_Game_It_Cannot_Resolve_Keeps_The_Manifest_And_The_Tap()
+    {
+        // Regression: the game was moved somewhere outside every candidate root. The manifest must
+        // survive and the tap must not be claimed removed — reporting Uninstalled here destroyed the
+        // only record that could ever locate it.
+        var root = Fixtures.TempDir("uninstall-unresolved");
+        var oldGame = Fixtures.FakeGameDir(root, "before-move/Products");
+        var manifestPath = Path.Combine(root, "state", "manifest.json");
+        var installer = new TapInstaller(new FaultFs(), null, () => T0);
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("unresolved-src"), Fixtures.TapBytes());
+        installer.Install(new TapInstallRequest(source, oldGame, ManifestPath: manifestPath));
+
+        var newRoot = Fixtures.TempDir("uninstall-unresolved-to");
+        var newGame = Path.Combine(newRoot, "after-move");
+        Directory.Move(oldGame, newGame);
+        Assert.False(Directory.Exists(oldGame));
+
+        var outcome = installer.Uninstall(new TapUninstallRequest(
+            GameDirectory: null, ManifestPath: manifestPath, CandidateRoots: Array.Empty<string>()));
+
+        Assert.Equal(TapStates.InstallFailed, outcome.State);
+        Assert.Equal(TapInstallDisposition.Failed, outcome.Disposition);
+        Assert.False(outcome.Changed);
+        Assert.True(File.Exists(manifestPath), "the manifest must survive an unresolved move");
+        Assert.True(File.Exists(Path.Combine(newGame, "dinput8.dll")), "the tap must not be claimed removed");
+        Assert.DoesNotContain("nothing else was left behind", outcome.Detail, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(outcome.Evidence, e => e.Contains(oldGame, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Uninstall_With_No_Record_And_A_Missing_Directory_Reports_Nothing_To_Remove()
+    {
+        var root = Fixtures.TempDir("uninstall-norecord");
+        var installer = new TapInstaller(new FaultFs(), null, () => T0);
+
+        var outcome = installer.Uninstall(new TapUninstallRequest(
+            GameDirectory: Path.Combine(root, "not-a-game"),
+            ManifestPath: Path.Combine(root, "state", "manifest.json"),
+            CandidateRoots: Array.Empty<string>()));
+
         Assert.Equal(TapStates.NotInstalled, outcome.State);
         Assert.Equal(TapInstallDisposition.Uninstalled, outcome.Disposition);
+        Assert.False(outcome.Changed);
+        Assert.Contains("no install is recorded", outcome.Detail, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // ---- upgrade lifecycle: replacing our own tap must stay residue-free ----------------------
+
+    [Fact]
+    public void Upgrading_The_Tracked_Tap_And_Then_Uninstalling_Leaves_No_File_Behind()
+    {
+        // Regression: install v1 -> install v2 must NOT treat v1 as a "backup", or uninstall restores
+        // our own old tap and the game keeps a dinput8.dll (§5: no residue).
+        var (installer, _, _, game, manifestPath) = Rig("upgrade-uninstall");
+        var tap = Path.Combine(game, "dinput8.dll");
+        var v1 = Fixtures.WriteSourceTap(Fixtures.TempDir("upgrade-v1-src"), Fixtures.TapBytes("v1"));
+        var v2 = Fixtures.WriteSourceTap(Fixtures.TempDir("upgrade-v2-src"), Fixtures.TapBytes("v2"));
+
+        var first = installer.Install(new TapInstallRequest(v1, game, ManifestPath: manifestPath));
+        var upgraded = installer.Install(new TapInstallRequest(v2, game, ManifestPath: manifestPath));
+
+        Assert.Equal(TapInstallDisposition.Installed, first.Disposition);
+        Assert.Equal(TapInstallDisposition.Upgraded, upgraded.Disposition);
+        Assert.Equal(Fixtures.Sha256(File.ReadAllBytes(v2)), Fixtures.Sha256(File.ReadAllBytes(tap)));
+        Assert.Null(upgraded.Manifest!.BackupPath);
+        Assert.Null(upgraded.Manifest.BackupSha256);
+        Assert.Empty(Directory.GetFiles(game).Select(Path.GetFileName)
+            .Where(f => f!.Contains("edmoza", StringComparison.OrdinalIgnoreCase)));
+
+        var outcome = installer.Uninstall(new TapUninstallRequest(game, manifestPath));
+
+        Assert.Equal(TapStates.NotInstalled, outcome.State);
+        Assert.Equal(TapInstallDisposition.Uninstalled, outcome.Disposition);
+        Assert.False(File.Exists(tap), "an upgrade-then-uninstall must leave no dinput8.dll behind");
         Assert.False(File.Exists(manifestPath));
-        Assert.Contains(outcome.Evidence, e => e.Contains(game, StringComparison.Ordinal));
+        Assert.Empty(Directory.GetFiles(game).Select(Path.GetFileName)
+            .Where(f => f!.Contains("edmoza", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void Upgrading_An_Adopted_Slot_Carries_The_Original_Backup_And_Restores_It_On_Uninstall()
+    {
+        // Adopt a foreign dll, then upgrade our own tap twice: the original foreign dll stays the one
+        // restorable backup, and uninstall restores it byte-identical (never our intermediate tap).
+        var (installer, _, _, game, manifestPath) = Rig("upgrade-adopted");
+        var foreign = Fixtures.WriteTap(game, tag: "theOtherProxy");
+        var original = File.ReadAllBytes(foreign);
+        var tap = Path.Combine(game, "dinput8.dll");
+        var v1 = Fixtures.WriteSourceTap(Fixtures.TempDir("upgrade-adopted-v1"), Fixtures.TapBytes("v1"));
+        var v2 = Fixtures.WriteSourceTap(Fixtures.TempDir("upgrade-adopted-v2"), Fixtures.TapBytes("v2"));
+
+        var adopted = installer.Install(new TapInstallRequest(v1, game, ManifestPath: manifestPath),
+            new TapInstallOptions(Proxy: ProxyPolicy.Adopt));
+        var adoptedBackup = adopted.Manifest!.BackupPath!;
+        var adoptedBackupHash = adopted.Manifest.BackupSha256;
+
+        var upgraded = installer.Install(new TapInstallRequest(v2, game, ManifestPath: manifestPath));
+
+        Assert.Equal(TapInstallDisposition.Upgraded, upgraded.Disposition);
+        Assert.Equal(adoptedBackup, upgraded.Manifest!.BackupPath);
+        Assert.Equal(adoptedBackupHash, upgraded.Manifest.BackupSha256);
+        Assert.Equal(original, File.ReadAllBytes(adoptedBackup));
+        Assert.Single(Directory.GetFiles(game).Select(Path.GetFileName)
+            .Where(f => f!.Contains("edmoza-backup", StringComparison.Ordinal)));
+
+        var outcome = installer.Uninstall(new TapUninstallRequest(game, manifestPath));
+
+        Assert.Equal(TapInstallDisposition.Uninstalled, outcome.Disposition);
+        Assert.Equal(original, File.ReadAllBytes(tap));
+        Assert.False(File.Exists(manifestPath));
+        Assert.Empty(Directory.GetFiles(game).Select(Path.GetFileName)
+            .Where(f => f!.Contains("edmoza", StringComparison.OrdinalIgnoreCase)));
     }
 
     // ---- status: observed, never assumed --------------------------------------------------
