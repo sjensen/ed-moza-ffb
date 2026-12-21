@@ -146,6 +146,26 @@ Verify on the DEPLOYED copy, not the build output: run the CLI
 `EdMoza.Harness.exe live --config ../gui/config.json` and confirm
 `weapons: ACTIVE ship=<ship> cue=... tap=C:\Users\<user>\AppData\Local\EDMozaTap\tap.log`.
 
+#### ONE command that produces a weapon-capable package (W11-DEV, t_91b7005a)
+
+There is now a single release entry point that publishes GUI + CLI + `EdMoza.Weapons`,
+stages the cue map into `gui/data/` + `cli/data/`, ships `MOZA_SDK.dll` into `gui/`
+(byte-identical to the on-disk SDK source), writes a weapons-enabled `gui/config.json`,
+and **runs a verification gate on the packaged output** — failing the release if
+`EdMoza.Weapons.dll` is missing, the cue map is unreadable, `MOZA_SDK.dll` is not
+byte-identical to source, or the packaged CLI ever fails to report `weapons: ACTIVE ship=`.
+
+```sh
+./scripts/package-release.sh                         # portable (runs on Linux via the dotnet host)
+# ...or for the Windows self-contained package with the real .exe:
+./scripts/package-release.sh --runtime win-x64 --self-contained true
+```
+
+`MOZA_SDK.dll` is auto-discovered on-disk (through `scripts/provision_moza_sdk.py`), or pin it
+explicitly with `--moza-sdk <path>` / `$MOZA_SDK_LIB`. The gate alone is
+`./scripts/verify-package.sh dist/edmoza-live-*` and can be re-run on any unpacked package;
+it deliberately mutates nothing and reports a clear failure line per check.
+
 ## 6. Deploy pipeline (how builds reach Windows)
 
 - **`dist/`** in the repo holds versioned live-deploy packages `edmoza-live-YYYYMMDD-HHMM/`
