@@ -5,8 +5,15 @@ projects (civic-engagement): `main` + `develop` + short-lived feature branches, 
 
 ## Branch model
 
+> **Current state (2026-12-21, operator decision):** `develop` does not exist and is **deferred**.
+> `feature/weapon-haptics` is the working feature branch for all weapons work. The main/develop
+> diagram below is the intended end state once this work integrates, not what exists today.
+> Each card works on its own `wt/<task-id>` branch and merges into `feature/weapon-haptics`
+> **only after the judge PASS** on that card's review. Nothing commits straight to the feature
+> branch from a worker.
+
 - **`main`** — protected. Only receives merges from `develop` or hotfix/backport PRs. Always runnable/releasable.
-- **`develop`** — integration branch. Feature branches merge here via PR. This is where work convenes.
+- **`develop`** — integration branch. Feature branches merge here via PR. This is where work convenes. *(Not yet created — see note above.)*
 - **`feature/<name>`** — the work. Branch off `develop`. One per card/task. Short-lived.
 
 ```
