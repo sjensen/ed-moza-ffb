@@ -110,27 +110,63 @@ Rules enforced by `scripts/path_conflict.py`:
 
 `~/.hermes/profiles/chief/scripts/edmoza-dispatch.sh` calls `scripts/path_conflict.py` before `hermes kanban dispatch`, logs every `SKIP` line to the dispatcher log, caps the spawn count to the allowed cards, and (when a skipped card would sort ahead of an allowed one) demotes it for the duration of the pass. If the board DB is unreadable (or the check script fails), the dispatcher logs a `WARNING: path_conflict: ... allowing dispatch` line and dispatches normally — degradation is allow, never block-all.
 
-### Known enforcement gap (observed live, 2026-12-21 11:13:29)
+### Enforcement: the gate lives in the spawn path (closed 2026-12-21)
 
-The wrapper is **not the only spawner**. The Hermes gateway runs its own embedded dispatcher
-(`gateway.run: kanban dispatcher [<board>]: spawned=N`, gated by `kanban.dispatch_in_gateway`,
-default **on**) which sweeps every board each tick and calls `kanban_db.dispatch_once` directly. It
-never runs `scripts/path_conflict.py`, so a wrapper-side SKIP is advisory only.
+The wrapper is not the only spawner: the gateway's embedded dispatcher
+(`kanban.dispatch_in_gateway`, default on) sweeps every board each tick and calls
+`dispatch_once` directly. A wrapper-side SKIP is therefore advisory. The invariant is
+enforced **inside `dispatch_once`**, before the claim, so every spawner — the embedded
+dispatcher, `hermes kanban dispatch`, and the cron wrapper — consults the same gate.
 
-Evidence: an isolated test board holding exactly this card's overlap fixture
-(`src/EdMoza.Weapons/WeaponsRuntime.cs` vs `./src/EdMoza.Weapons/WeaponsRuntime.cs`) was ticked by the
-embedded dispatcher and it spawned **both** cards in the same pass:
+Mechanism: `kanban.pre_spawn_gates.<board>.command` in `config.yaml`. The command runs
+per candidate card with `HERMES_KANBAN_TASK_ID`, `HERMES_KANBAN_BOARD` and
+`HERMES_KANBAN_DB` in its environment.
 
-```
-2026-12-21 11:13:29,356 INFO gateway.run: kanban dispatcher [s3-overlap-demo]: spawned=2 ...
-```
+| exit | meaning |
+|---|---|
+| `0` | allow the card to be claimed and spawned |
+| `10` | deny; the last stdout line is the reason (logged and written as a `skipped_gate` task event, e.g. `SKIP t_abc: path conflict with t_def`) |
+| anything else / timeout | fail open with a `WARNING … allowing spawn` log line |
 
-The same hole applies to the S1 story gate (`scripts/gate-ready-cards.sh`), which is also invoked only
-from the wrapper. Until the gate moves into the spawn path itself — a pre-spawn hook in
-`hermes_cli`/`gateway`, or a durable "parked, waiting for the writer" card state that the wrapper
-maintains — treat this map as the declaration standard plus a wrapper-side guard, not as an
-enforced invariant. `kanban.dispatch_in_gateway: false` closes the hole for this board but is
-machine-global: it would starve every other board the gateway dispatches.
+The configured guard for this board is
+`~/.hermes/profiles/chief/scripts/kanban-pre-spawn-gate.py`, a read-only per-card adapter
+that runs both gates in one place:
+
+- **S3 single-writer path ownership** — the same normalisation and conflict rules as
+  `scripts/path_conflict.py` (whose 27 tests stay frozen), evaluated against the cards
+  that are *currently running* with the dispatcher's own stale-claim expiry;
+- **S1 story gate** — `scripts/story_lint.py` (`lint_any`, so review cards keep their own
+  shape) for cards created on/after `KANBAN_STORY_GATE_SINCE` (default
+  `2026-12-21T00:00:00Z`); older cards are debt, not a spawn blocker.
+
+A denied card stays `ready` and is re-gated on the next tick, so it resumes by itself as
+soon as the blocking writer finishes. `DispatchResult.skipped_gate` carries the denials
+(the tick summary gains `pre_spawn_gate=N`), and the reason is appended to the card's
+event log as `skipped_gate`.
+
+The wrapper keeps its own pre-check as a belt-and-braces fast path, but its stale
+`scripts/gate-ready-cards.sh` call is removed: that script was retired in favour of
+`scripts/story_lint.py`, so the call had been silently no-oping.
+
+The core hook is a local patch to `hermes_cli/kanban_db_dispatch.py` (marker
+`hermes-local:pre-spawn-gate`). `~/.hermes/profiles/chief/scripts/kanban-prespawn-gate.sh
+--check` verifies it is present and re-applies it from the saved diff after an upgrade;
+if re-application fails it exits non-zero so the wrapper logs a `DISPATCH PROBLEM` line.
+`kanban.pre_spawn_gates` is set in both the active profile config and the machine config,
+so `hermes kanban dispatch` under any profile consults the same guard.
+
+A running gateway imports the dispatcher module at boot, so the hook reaches that process
+only after `hermes gateway restart`. Until then its embedded dispatcher keeps the
+pre-patch behaviour; the cron wrapper and any CLI `dispatch` use the patched code at once.
+
+Verified 2026-12-21 on an isolated board holding two `ready` cards whose Scope declared
+`src/EdMoza.Weapons/WeaponsRuntime.cs` and `./src/EdMoza.Weapons/WeaponsRuntime.cs`.
+`dispatch_once` (the shared spawn path) and `_KanbanDispatcher.tick_once_for_board` (the
+gateway path) each spawned exactly one card and logged
+`SKIP t_d3a00001: path conflict with t_d3a00002`, appending a `skipped_gate` event. A card
+created after the story gate cut-off with none of the seven headings was denied with
+`SKIP t_d3a00003: story gate: missing Objective, Scope, …` by the same guard, so S1 and S3
+share one enforcement point.
 
 ## Spot-check against real history
 
