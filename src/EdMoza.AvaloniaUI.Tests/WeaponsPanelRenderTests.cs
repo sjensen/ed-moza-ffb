@@ -101,6 +101,7 @@ public class WeaponsPanelRenderTests
         var status = HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText");
         var reason = HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsOffReason");
         Assert.NotNull(status);
+        Assert.NotNull(reason);
         Assert.Equal("OFF", status.Text);
         Assert.False(vm.IsActive);
         Assert.True(vm.IsOff);
@@ -130,11 +131,14 @@ public class WeaponsPanelRenderTests
             var status = HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText");
             var cueMap = HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsCueMap");
             Assert.NotNull(status);
+            Assert.NotNull(cueMap);
             Assert.Equal("ACTIVE", status.Text);
             Assert.True(vm.IsActive);
             Assert.True(vm.AuditionEnabled);
-            Assert.True(cueMap.Text.Contains("voices"),
-                $"cue map text missing 'voices': '{cueMap.Text}'"); // cue map path + voice count
+            var cueMapText = cueMap.Text;
+            Assert.NotNull(cueMapText);
+            Assert.True(cueMapText.Contains("voices"),
+                $"cue map text missing 'voices': '{cueMapText}'"); // cue map path + voice count
             Assert.Contains("pulse", vm.Families);            // live family button set
             Assert.Equal(3, vm.Families.Count);
 
@@ -196,7 +200,9 @@ public class WeaponsPanelRenderTests
 
             vm.Refresh();
 
-            Assert.Equal("OFF", HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText").Text);
+            var status = HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText");
+            Assert.NotNull(status);
+            Assert.Equal("OFF", status.Text);
             Assert.False(vm.IsActive);
             Assert.Contains("cue map unreadable", vm.OffReason);
             window.Close();
@@ -225,7 +231,9 @@ public class WeaponsPanelRenderTests
             vm.Refresh();
             await HeadlessUiHarness.SettleAsync();   // let the family buttons realize after Families fills
 
-            Assert.Equal("OFF", HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText").Text);
+            var status = HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText");
+            Assert.NotNull(status);
+            Assert.Equal("OFF", status.Text);
             Assert.False(vm.IsActive);
             Assert.False(vm.AuditionEnabled);
             Assert.Equal(3, vm.Families.Count);   // family set is still known after a stop
