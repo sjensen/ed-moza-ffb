@@ -23,6 +23,14 @@ public sealed class SessionGuard
     public int Suppressed { get; private set; }
     public int Confirmed => _confirmed.Count;
 
+    /// <summary>Zero the suppression counter and clear per-session id/confirmation state.</summary>
+    public void ResetCounters()
+    {
+        Suppressed = 0;
+        _confirmed.Clear();
+        _suppressed.Clear();
+    }
+
     public SessionGuard(JournalFit? fit) => _fit = fit;
 
     /// <summary>Ids suppressed this session, with the family they were claimed to be.</summary>

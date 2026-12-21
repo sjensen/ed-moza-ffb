@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="EdMoza.AvaloniaUI.Views.WeaponsView">
+    <!-- W15 (t_e07ce1c5): the Weapons panel. Every value shown is read LIVE from the
+         WeaponsRuntime snapshot + the shared Config on each refresh tick — never a
+         hardcoded guess. Voice audition ships the family's voice through the runtime's
+         real scheduler/sink (the same force path a shot takes). Master gain and the
+         weapons enable toggle apply hot through ApplyLiveConfig, so no restart is needed.
+
+         The root is a ScrollViewer inside the bounded ContentControl the tab hosts, so a
+         tall page overflows+scrolls instead of stretching the layout (t_aca9621f rule). -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16,8,16,8">
+
+            <!-- ===== Status block ===== -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Weapons Pipeline — Status" FontWeight="Bold" FontSize="18"/>
+
+                    <!-- ACTIVE / OFF / waiting for engine, pulled from the live runtime.
+                         The badge color + reason/hint visibility are driven in code-behind
+                         from the live snapshot state each refresh tick. -->
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Border x:Name="StatusBadge" CornerRadius="3" Padding="10,4"
+                                HorizontalAlignment="Left" Background="#555555">
+                            <TextBlock x:Name="WeaponsStatusText" FontWeight="Bold" FontSize="15" Foreground="White"/>
+                        </Border>
+                        <TextBlock x:Name="WeaponsWaitHint" Text="The runtime engine has not loaded yet — retrying shortly."
+                                   Foreground="#D8B46A" IsVisible="False" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="WeaponsOffReason" Foreground="#E08A8A" IsVisible="False"
+                                   VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <TextBlock x:Name="WeaponsCueMap" Text="{Binding CueMapText}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="WeaponsFit" Text="{Binding FitText}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="WeaponsTapLog" Text="{Binding TapLogText}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="WeaponsTapAge" Text="{Binding TapAgeText}" FontSize="12"/>
+                </StackPanel>
+            </Border>
+
+            <!-- ===== Voice audition ===== -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Voice Audition" FontWeight="Bold"/>
+                    <TextBlock Text="One button per cue family. Pressing one plays that voice through the REAL EffectEngine + MozaHapticSink — the same force path a live shot takes. If the pipeline is off, the buttons are disabled."
+                               TextWrapping="Wrap" FontSize="12" Foreground="#B8B8B8"/>
+                    <ItemsControl ItemsSource="{Binding Families}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Content="{Binding}" Tag="{Binding}" Click="AuditionFamily"
+                                        IsEnabled="{Binding $parent[ItemsControl].DataContext.AuditionEnabled}"
+                                        Margin="0,0,8,8" MinWidth="110"
+                                        ToolTip.Tip="Play this family's voice on the rig now — no flying, no capture."/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- ===== Live counters ===== -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock Text="Live Counters" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <Button Content="Reset" Click="ResetCounters"
+                                ToolTip.Tip="Zero the pipeline counters (engine, guard, scheduler, commands). State stays ACTIVE."/>
+                    </StackPanel>
+                    <Grid ColumnDefinitions="190,80" RowDefinitions="Auto,Auto,Auto,Auto">
+                        <TextBlock Grid.Column="0" Grid.Row="0" Text="Shots seen"/>
+                        <TextBlock Grid.Column="1" Grid.Row="0" Text="{Binding ShotsSeen}" FontFamily="Consolas,Courier New" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Column="0" Grid.Row="1" Text="Commands emitted"/>
+                        <TextBlock Grid.Column="1" Grid.Row="1" Text="{Binding CommandsEmitted}" FontFamily="Consolas,Courier New" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Column="0" Grid.Row="2" Text="Duplicates collapsed"/>
+                        <TextBlock Grid.Column="1" Grid.Row="2" Text="{Binding DuplicatesCollapsed}" FontFamily="Consolas,Courier New" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Column="0" Grid.Row="3" Text="Unmapped (unknown object)"/>
+                        <TextBlock Grid.Column="1" Grid.Row="3" Text="{Binding Unmapped}" FontFamily="Consolas,Courier New" HorizontalAlignment="Right"/>
+                    </Grid>
+                    <TextBlock Text="{Binding RateCapped, StringFormat='Rate-capped:   {0}'}" FontSize="11"/>
+                    <TextBlock Text="{Binding Suppressed, StringFormat='Suppressed:    {0}'}" FontSize="11"/>
+                    <TextBlock Text="{Binding Confirmed, StringFormat='Confirmed:     {0}'}" FontSize="11"/>
+                </StackPanel>
+            </Border>
+
+            <!-- ===== Controls (hot-applied) ===== -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Controls" FontWeight="Bold"/>
+                    <TextBlock Text="These apply HOT through the same config path the bridge already uses — no restart."
+                               TextWrapping="Wrap" FontSize="12" Foreground="#B8B8B8"/>
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="Weapons enabled" VerticalAlignment="Center"/>
+                            <CheckBox IsChecked="{Binding WeaponsEnabled, Mode=TwoWay}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="Master gain" VerticalAlignment="Center"/>
+                            <NumericUpDown Name="MasterGainNumeric" Minimum="0" Maximum="10" Increment="0.1"
+                                           Value="{Binding MasterGain, Mode=TwoWay}" Width="120"
+                                           ToolTip.Tip="Overall output gain (0.0 - 10.0)."/>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -82,6 +82,13 @@
       <TabItem Header="Diagnostics">
         <ContentControl Content="{Binding DiagnosticsView}"/>
       </TabItem>
+      <!-- W15 (t_e07ce1c5): the Weapons panel — live status, voice audition, counters,
+           master gain / enable. Hosted in a bounded ContentControl so its root
+           ScrollViewer overflows + scrolls (the established t_aca9621f pitfall rule). -->
+      <TabItem Header="Weapons">
+        <ContentControl Content="{Binding WeaponsView}"
+                        VerticalAlignment="Stretch" HorizontalAlignment="Stretch"/>
+      </TabItem>
     </TabControl>
 
     <!-- Whole error surface is gated by the single HasError state, so a clean

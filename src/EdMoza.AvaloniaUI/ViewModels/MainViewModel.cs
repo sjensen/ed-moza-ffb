@@ -65,6 +65,9 @@ namespace EdMoza.AvaloniaUI.ViewModels
         // before HarnessHost.Stop, re-registered after every ApplyConfig.
         private WeaponsRuntime? _weaponsRuntime;
 
+        /// <summary>The live weapons runtime, or null when it is not started (W15 UI reads this).</summary>
+        internal WeaponsRuntime? LiveWeaponsRuntime => _weaponsRuntime;
+
         // ONE-PROCESS FFB write path (operator-preferred architecture): the GUI
         // reads, maps, WRITES, and displays in a single process. Instead of a
         // separate CLI bridge, the live engine's signals route through a
@@ -541,6 +544,21 @@ namespace EdMoza.AvaloniaUI.ViewModels
 
         private DiagnosticsView? _diagnosticsView;
         public DiagnosticsView DiagnosticsView => _diagnosticsView ??= new DiagnosticsView { DataContext = this };
+
+        // W15 (t_e07ce1c5): the Weapons panel. Backed by a dedicated WeaponsViewModel that
+        // reads the LIVE WeaponsRuntime snapshot + the shared Config on every refresh tick.
+        private WeaponsViewModel? _weaponsViewModel;
+        public WeaponsViewModel Weapons => _weaponsViewModel ??= new WeaponsViewModel(
+            () => LiveWeaponsRuntime,
+            () => Config,
+            () => IsRunning,
+            EmitLogLine);
+
+        private WeaponsView? _weaponsView;
+        public WeaponsView WeaponsView => _weaponsView ??= new WeaponsView { DataContext = Weapons };
+
+        /// <summary>Refresh the Weapons panel from live sources. Safe to call every tick.</summary>
+        public void RefreshWeapons() => Weapons.Refresh();
 
         public MainViewModel(HarnessHost? harness = null, NativeMoza? writeNative = null,
             TimeSpan? writeRecoveryInterval = null, Action<Action>? uiDispatch = null,
