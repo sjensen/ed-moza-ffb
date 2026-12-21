@@ -118,4 +118,34 @@ public class MemoryOverlapTests
         Assert.Equal("off", host.MemoryStatus.State);
         Assert.Null(host.MemoryOverlap);
     }
+
+    // --- W12 offsets-startup log (t_ea1c11b8) ----------------------------------
+
+    [Fact]
+    public void StartMemory_Logs_The_Loaded_Offsets_Version_At_Info()
+    {
+        // The bundled table was a silent-failure source: the 4.5.0.2 fix replaced
+        // EdMoza.Memory.dll while the old XML stayed on disk beside the exe, so the
+        // "fixed" build kept reading the dead table. Startup must NAME what was
+        // actually loaded, at info level so the default-gated bridge.log carries it.
+        var host = new HarnessHost();   // NoMemoryView: table loads; attach reports no-process
+        try
+        {
+            var err = host.StartLive(Cfg(Mem("Surge")));
+            Assert.Null(err);
+            Assert.Equal("no-process", host.MemoryStatus.State);
+
+            var line = host.Log.Records().FirstOrDefault(
+                r => r.Source == "mem" && r.Detail.Contains("offsets", StringComparison.OrdinalIgnoreCase));
+            Assert.NotNull(line);
+            Assert.Equal("info", line!.Level);
+            // The line must name the table the host ACTUALLY loaded — same seam
+            // (LoadWagnard + SelectGameModeTable) the production route used.
+            var loaded = OffsetDataCatalog.SelectGameModeTable(OffsetDataCatalog.LoadWagnard());
+            Assert.NotNull(loaded);
+            Assert.Contains(loaded!.GameVersion, line.Detail);
+            Assert.Contains(loaded.Source, line.Detail);
+        }
+        finally { host.Stop(); }
+    }
 }

@@ -175,6 +175,26 @@ current version is preserved as deliberate tuning. Steps:
 - MOZA_SDK source: `/mnt/c/Users/<user>/Documents/MOZA_SDK_1.0.0.6/MOZA_SDK_1.0.0.6/MOZA_SDK/x64-release/bin/MOZA_SDK.dll`
   sha256 `9ea187a85461aa2562b8715991b573d6ceb593ac23d0370e636fadfc831b0c5f` (14,552,576 bytes).
 
+### Data assets are CONTENT — a DLL publish does NOT update them (t_ea1c11b8) — MANDATORY gate
+`Offsets/Data/*.xml` (and `data/*.json`) are **Content** assets: `CopyToOutputDirectory` copies them
+beside the exe at publish time, and they are read from `AppContext.BaseDirectory` at runtime.
+**Replacing `EdMoza.Memory.dll` alone does NOT ship a new offset table** — the old XML still sitting
+beside the exe keeps being read. That exact silent failure happened 2026-12-20: the 4.5.0.2 fix
+deployed a fresh DLL over a stale XML and kept reading the dead table. Rules:
+1. **Every package build MUST run the gate on the PACKAGED output** (the `gui/` or full `edmoza-live-*`
+   dir, not just the repo source):
+   `python3 scripts/verify-release-package.py <package-dir>`
+   It verifies each `Offsets/Data/EliteDangerous64_Offsets.xml` copy (direct, `gui/`, `cli/`) against
+   the repo table: exists, whole-file sha256, and `Offset_0` root-pointer hash. Exit 0 = pass, 1 =
+   stale (mutation reported), 2 = missing/usage. `--self-check` proves the gate detects a mutation.
+   Tests: `python3 scripts/test_verify_release_package.py`.
+2. Startup tells you which table is in play: the bridge logs `mem: offsets <version> (<source>)` at
+   info level (e.g. `mem: offsets 4.5.0.2 (wagnard-xml)`) on both the GUI route and the memscan CLI
+   route. Grep `bridge.log` for `mem: offsets` — no scan needed to know the table.
+3. `EdMoza.AvaloniaUI` is single-instance: a second launch exits 0 without opening a second engine
+   and raises the running window (named mutex `Local\EdMoza.AvaloniaUI.single-instance.v1` + named
+   pipe raise). Headless test suites never construct the default name, so CI is unaffected.
+
 ---
 
 ## 7. Where things physically live (quick map)

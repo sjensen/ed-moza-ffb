@@ -310,10 +310,23 @@ public sealed class HarnessHost : IDisposable
                         var table = PickOffsetTable();
                         if (table is null)
                         {
+                            // W12 (t_ea1c11b8): a missing bundled XML is the same silent
+                            // failure class as a stale one — name it so the operator can
+                            // tell the table never loaded (vs. loaded but stale).
+                            Log.LogLine(
+                                "mem: offsets NONE — bundled table missing (Offsets/Data/EliteDangerous64_Offsets.xml)",
+                                source: "mem", level: "warn");
                             status = new MemoryStatus(true, "no-process", "none", 0);
                         }
                         else
                         {
+                            // W12 (t_ea1c11b8): startup line naming the table version
+                            // ACTUALLY loaded, at info level so the default-gated
+                            // bridge.log carries it — the operator can tell what table
+                            // is in play without a scan. (The 4.5.0.2 fix once shipped a
+                            // new DLL beside a stale XML; this line makes that visible.)
+                            Log.LogLine($"mem: offsets {table.GameVersion} ({table.Source})",
+                                source: "mem");
                             // t_4538c22b: remember the ENGINE-selected table's mode layout so the
                             // locked-struct tracker (below) scans with the SAME game-mode deltas the
                             // memscan route uses — never the Horizons default for an Odyssey build.
