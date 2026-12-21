@@ -46,7 +46,21 @@ public static class VoicePlan
         ["rail"] = new(0, 90, "impulse", 0, "discharge: instant attack, short decay - a snap, not a 260 ms shove"),
         ["rail_charge"] = new(0, 120, "impulse", 0, "buzz arrives at full level immediately; a 200 ms ramp attack made it feel late"),
         ["missile"] = new(30, 250, "impulse", 0, "launch impulse only; flight and impact are out of scope"),
+        // SRV + F63 Condor repeater. Measured, not invented: the SRV capture posts 11-12 rounds at a
+        // 55-59 ms cadence in one burst, so the envelope must be shorter than the cadence or the
+        // rounds smear into one long push. 4 ms attack = the same "crack, not push" the multicannon
+        // needed; 40 ms decay clears a 55 ms gap. Before this row existed the family fell through to
+        // the guessed default impulse (t_6da02fdb item 4).
+        ["repeater"] = new(4, 40, "impulse", 0,
+            "SRV/F63 repeater: 11-12 rounds at 55-59 ms cadence; 4 ms attack = sharp round, not a push"),
     };
+
+    /// <summary>
+    /// True when <paramref name="family"/> has a measured envelope. A family with no recipe is NOT
+    /// planned at all: an invented envelope feels exactly like a measured one at the stick, so the
+    /// caller must report the id as unmapped instead of guessing (t_6da02fdb item 4).
+    /// </summary>
+    public static bool IsMapped(string family) => Recipes.ContainsKey(family);
 
     public static HapticCommand? Plan(WeaponHit hit)
     {
@@ -68,9 +82,10 @@ public static class VoicePlan
         // lands at charge start, charge 2 +62 ms, charge 3 +469 ms and the discharge +969 ms, all with
         // ~15 ms of variance. Fake spacing only ever made the punch late.
         var at = hit.AtMs;
-        if (!Recipes.TryGetValue(hit.Family, out var r))
-            return new HapticCommand(at, hit.Voice, hit.Magnitude, 15, 120, "impulse", 0,
-                $"no recipe for family '{hit.Family}' - default impulse used");
+        // No recipe = no plan. Returning a "default impulse" here made an unmeasured family
+        // indistinguishable from a measured one at the stick (t_6da02fdb item 4): the caller reports
+        // the id through the unmapped path instead, so a missing family is visible in Diagnostics.
+        if (!Recipes.TryGetValue(hit.Family, out var r)) return null;
 
         return new HapticCommand(at, hit.Voice, hit.Magnitude, r.AttackMs, r.DecayMs, r.Shape, r.SustainMs, r.Note);
     }

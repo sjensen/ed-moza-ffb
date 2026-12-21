@@ -1,8 +1,13 @@
+#tapcap v1
+#session id=anaconda-operator-20261220-evidence started=2026-12-20T00:00:00.0000000+00:00 game_build="Elite Dangerous Odyssey 4.33" ship="anaconda" source="fixtures/tap/anaconda-operator-20261220-evidence.tapcap"
+#fit "huge cannon (DAUNTLESS) evidence excerpt - docs/WEAPON-HAPTICS-CAPTURE-2026-12-19.md; marks are declared windows measured from the event stream"
+#hotkeys mark=F9 end=F10 finish=F12
 ev seq=9370 tick=78902875 id=1571344762 obj=1917453089152 kind=1 sem=0 d=1.8 az=89.7 fl=1
 ev seq=9371 tick=78902890 id=1571344765 obj=1917453097664 kind=1 sem=0 d=1.4 az=87.9 fl=1
 ev seq=9372 tick=78902890 id=1571344765 obj=1917453098880 kind=1 sem=0 d=1.4 az=90.4 fl=1
 ev seq=9373 tick=78902890 id=1571344765 obj=1917453143872 kind=1 sem=0 d=1.0 az=91.6 fl=1
 ev seq=9374 tick=78902890 id=1571344765 obj=1917453089152 kind=1 sem=0 d=1.8 az=89.7 fl=1
+#mark tick=512 wall=00:00:00.512 kind=burst-start label=huge-cannon source=operator
 ev seq=9375 tick=78903437 id=3707292169 obj=1923872517632 kind=2 sem=0 d=1.0 az=90.0 fl=1
 ev seq=9376 tick=78903468 id=1571344762 obj=1917453146304 kind=1 sem=0 d=1.3 az=89.0 fl=1
 ev seq=9377 tick=78903468 id=1571344762 obj=1917453090368 kind=1 sem=0 d=1.7 az=90.2 fl=1
@@ -17,5 +22,7 @@ ev seq=9385 tick=78903750 id=1571344762 obj=1917453098880 kind=1 sem=0 d=1.4 az=
 ev seq=9386 tick=78903750 id=1571344762 obj=1917453143872 kind=1 sem=0 d=1.0 az=91.6 fl=1
 ev seq=9387 tick=78903750 id=1571344762 obj=1917453089152 kind=1 sem=0 d=1.8 az=89.7 fl=1
 ev seq=9388 tick=78903890 id=3380712348 obj=1917453108608 kind=1 sem=0 d=1.1 az=89.9 fl=1
+#mark tick=1062 wall=00:00:01.062 kind=burst-end label=huge-cannon source=operator
 ev seq=9389 tick=78903937 id=1571344765 obj=1917453097664 kind=1 sem=0 d=1.4 az=88.0 fl=1
 ev seq=9390 tick=78903937 id=1571344765 obj=1917453098880 kind=1 sem=0 d=1.4 az=90.4 fl=1
+#end events=21 marks=2 ended=2026-12-20T00:00:01.0620000+00:00

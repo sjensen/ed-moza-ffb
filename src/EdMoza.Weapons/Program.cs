@@ -325,11 +325,19 @@ many continuous voices refreshed, and which ids are still unmapped.
         var sink = new RecordingSink();
         var scheduler = new HapticScheduler(sink);
 
+        // t_6da02fdb item 4: a fired family with no measured envelope is REPORTED, never planned as
+        // a guessed default impulse. The CLI must show it, or a missing family looks like silence.
+        var unplanned = new List<(uint Id, string Family)>();
+
         void Route(WeaponHit hit, long atMs)
         {
             if (hit.Disposition == "refreshed") { scheduler.Refresh(hit.Voice, atMs); return; }
             var cmd = VoicePlan.Plan(hit);
-            if (cmd is null) return;
+            if (cmd is null)
+            {
+                if (hit.Disposition == "fired") unplanned.Add((hit.EventId, hit.Family));
+                return;
+            }
             commands.Add(cmd.Value);
             voices[cmd.Value.Voice] = voices.GetValueOrDefault(cmd.Value.Voice) + 1;
             scheduler.Submit(cmd.Value);
@@ -377,6 +385,12 @@ many continuous voices refreshed, and which ids are still unmapped.
         {
             Console.WriteLine("\n  suppressed (ship does not carry the family - id meaning is unproven here):");
             foreach (var kv in refused) Console.WriteLine($"    {kv.Key,-12} claimed {kv.Value}");
+        }
+        if (unplanned.Count > 0)
+        {
+            Console.WriteLine($"\n  no measured envelope for {unplanned.Count} shot(s) - reported unmapped, nothing fired:");
+            foreach (var g in unplanned.GroupBy(u => u.Family).OrderByDescending(g => g.Count()))
+                Console.WriteLine($"    family '{g.Key}' {g.Count(),5} shot(s), ids {string.Join(", ", g.Select(u => u.Id).Distinct())}");
         }
         return 0;
     }

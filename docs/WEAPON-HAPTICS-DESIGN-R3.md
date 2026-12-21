@@ -70,7 +70,7 @@ Engine rules (`WeaponEngine.Options`, all measured, not asserted):
 | dedupe window | 8 ms | same event + same emitter |
 | starts per second | 40 | was 20; a full Anaconda salvo posts >20 events/s |
 | concurrent continuous voices | 3 | token bucket, bridge-side |
-| continuous release | 600 ms silence | a held beam re-posts every ~500 ms |
+| continuous release | 600 ms silence | a held beam re-posts every ~500 ms, so 600 ms is the shortest window that cannot cut a held beam; the shipped beam cue therefore carries NO `timeout_ms` override (it used to say 5000, which left the stick buzzing five seconds after the trigger came up) |
 | tap poll | 8 ms fixed | a FileSystemWatcher wake is OS-scheduled and jitters by tens of ms, which is audible on a 156 ms autocannon cadence |
 
 Unknown ids are reported as unmapped; they are never silently dropped.
@@ -107,8 +107,10 @@ These are operator-confirmed, not synthesized. Each is the current shipped shape
 - **missile** — slow push, up one band, finishing before the missile leaves
 - **frag** — the cannon punch, shortened
 - **repeater** — recoils backward like every other gun; both barrels felt (stride 1);
-  SRV plasma repeater mapped; F63 Condor fighter plasma repeater voiced on the real shot ids
-  (3798205069 / 760220200)
+  SRV plasma repeater mapped; F63 Condor fighter plasma repeater voiced on the real shot id
+  **3798205069**. `760220200` is NOT a shot id: commit `79442d4` removed it from the map because it
+  turned out to be in-flight rounds (the projectile, not the muzzle), and a cue on it fired once per
+  round in flight — later, and at the wrong force. Only measured shot ids belong in a cue row.
 - **mount size** scales force, not just the label; size comes from the JOURNAL hardpoint the
   object was bound to, not from the capture hull
 
@@ -202,8 +204,8 @@ The state machine is therefore **twelve** states, all of them operator-visible.
 | ID | Work | Status |
 |----|------|--------|
 | W1 | Tap spike: proxy, PostEvent + SetPosition hooks, spatial cache, ring | done |
-| W2 | Capture: tapcapture, hotkey marking, `.tapcap`, evidence-bearing map | done |
-| W3 | Engine: classification, dedupe, caps, continuous pairing, voice library | done |
+| W2 | Capture: tapcapture, hotkey marking, `.tapcap`, evidence-bearing map | done — see the claim checks below |
+| W3 | Engine: classification, dedupe, caps, continuous pairing, voice library | done — see the claim checks below |
 | W4 | Install/lifecycle — **re-scoped above**, twelve states | open (blocked, awaiting go) |
 | W5 | Feel tuning + acceptance: golden FFB stream, latency p95 ≤25 ms, panic stop | open (hardware gate) |
 | W6 | Diagnostics: Stop all forces, attribution reasons, unmapped report | done |
@@ -223,6 +225,34 @@ The state machine is therefore **twelve** states, all of them operator-visible.
 into the weapons mainline (`feature/weapon-haptics`). They must be integrated in dependency
 order — W12 → W13 → W16 → W11 → W15 — with the full suite green on each merge. A build cut
 before that integration does not contain them.
+
+### What "done" has to mean for W2 and W3
+
+Audit `t_8dd1cec9` failed both of those rows as they were written: they claimed "done" while the
+command, the marks and two of the four limits did not exist. Every claim below is checkable from a
+clean checkout; none of them is a comment.
+
+- **W2 — capture tooling.** `tapcapture` is a harness command
+  (`src/EdMoza.Harness/Weapons/TapCaptureCommand.cs`) with two modes: LIVE (tail the tap log, F9 marks
+  the burst start, F10 the end, F12 finishes) and IMPORT (`--source --mark from-to[:label]`, so a
+  fixture can be rebuilt offline). It writes `.tapcap` v1: `#tapcap v1`,
+  `#session id=… started=… game_build=… ship=… source=…` (ship and hardpoints from the journal
+  `Loadout` when the journal is available), `#fit "…"`, `#hotkeys mark=F9 end=F10 finish=F12`,
+  `#mark tick=… wall=… kind=… label=…` rows, every `ev` line byte-for-byte, `#end events=… marks=…`.
+  Marking uses `RegisterHotKey` with `MOD_NOREPEAT` and refuses the keys ED flies with (alphanumerics,
+  Escape/Tab/Space/Enter, F1–F4), so a capture session cannot steal a flight control; a 3-2-1 audio cue
+  gives the operator a beat before the window opens. `tapcapture --inspect <file>` prints the header and
+  every mark with its ms offset. The three shipped fixtures under `fixtures/tap/` were written by this
+  command — `anaconda-operator-20261220a.tapcap` (8 marks), `tap-burst-laser-20261219.tapcap` (8 marks),
+  `anaconda-operator-20261220-evidence.tapcap` (2 marks) — and `TapCaptureTests` pins the header fields,
+  the mark round-trip, and that replay still parses every event line.
+- **W3 — engine limits.** The four limits are pinned by `WeaponEngineLimitsTests`: dedupe on both sides
+  of 8 ms (7 ms deduped, 8 ms fired), 40 starts in one second then a capped 41st, then a start at
+  +1001 ms that fires; five continuous cues at one tick → exactly 3 fired / 2 rate_capped; a continuous
+  cue released at 601 ms of silence and NOT at 600 ms. `scripts/verify-limit-mutations.sh` re-runs each
+  mutation (3→2, 3→4, 600→60000, 600→500, 8→7, 8→9, 40→39, 40→20) and the suite fails on every one.
+  A family with no measured recipe is planned as `null` and reported on the unmapped path — never
+  voiced by a guessed default impulse (`VoicePlanUnmappedTests`).
 
 ## R3.10 What is deliberately NOT in scope
 

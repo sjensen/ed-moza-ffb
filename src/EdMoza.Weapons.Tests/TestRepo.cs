@@ -26,12 +26,16 @@ internal static class TestRepo
     }
 
     /// <summary>
-    /// The W7 capture the CLI parity number was measured on. Overridable via EDMOZA_TAP_CAPTURE;
-    /// the file itself is gitignored (*.log) and lives under evidence/tap-capture-20261219/.
+    /// The capture the CLI parity number was measured on (Fer-de-Lance, 4x medium burst laser,
+    /// 2026-12-19). It is the SHIPPED fixture, not the gitignored *.log: the parity test used to
+    /// depend on evidence/tap-capture-20261219/tap-burst-laser.log and threw FileNotFoundException
+    /// in a clean checkout (audit t_8dd1cec9 item 6). The fixture carries the same 3,053 events in
+    /// a .tapcap container, so the number is unchanged and the oracle travels with the repo.
+    /// EDMOZA_TAP_CAPTURE still wins, for re-measuring against a fresh session.
     /// </summary>
     public static string CapturePath()
         => Environment.GetEnvironmentVariable("EDMOZA_TAP_CAPTURE")
-           ?? Path.Combine(RepoRoot(), "evidence", "tap-capture-20261219", "tap-burst-laser.log");
+           ?? Path.Combine(RepoRoot(), "fixtures", "tap", "tap-burst-laser-20261219.tapcap");
 
     /// <summary>The shipped cue map the CLI `simulate` parity run used.</summary>
     public static string CueMapPath()

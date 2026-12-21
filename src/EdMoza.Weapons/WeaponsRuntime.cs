@@ -105,7 +105,12 @@ public sealed partial class WeaponsRuntime : IDisposable
     private DateTime _lastClockLog = DateTime.MinValue;  // throttles the tick<->clock heartbeat
     private DateTime? _lastEventUtc;                     // W15: last haptic traffic (snapshot staleness)
     private int _auditionCount;           // manual voice-audition plays (kept SEPARATE from live traffic)
+    private int _unattributedUnmapped;    // fired hits refused for a family with no measured envelope
+    // Raw tap lines for ids whose family has no measured envelope (tiny set): a lone shot reaches
+    // the sink from the drain flush, where the line is gone (t_6da02fdb item 4).
+    private readonly Dictionary<uint, string> _unattributedRawLine = new();
 
+    private bool _noRecipeLogged;         // one clear line per session, not one per shot
     private bool _tapMissingLogged;
     private bool _journalMissingLogged;
     private bool _stopped;
@@ -165,6 +170,13 @@ public sealed partial class WeaponsRuntime : IDisposable
         .OrderBy(r => r.FirstSeenUtc)
         .ThenBy(r => r.Id)
         .ToArray();
+
+    /// <summary>
+    /// Fired shots refused because their FAMILY has no measured envelope (t_6da02fdb item 4). They
+    /// are counted here and folded into <see cref="UnmappedReport"/> with their family named, so a
+    /// new weapon family shows up as a report row instead of an invented thump on the stick.
+    /// </summary>
+    public int UnattributedUnmapped => _unattributedUnmapped;
 
     /// <summary>Fired shots with no free hardpoint of their family — cue size + counted (unmapped).</summary>
     public int SizeUnmapped => _weaponRuntime?.SizeUnmapped ?? 0;
@@ -581,36 +593,65 @@ public sealed partial class WeaponsRuntime : IDisposable
         {
             // Record the unmapped sighting at the point the engine reports it: first sighting pins
             // the wall clock + raw line, every later one only folds into the count.
-            if (hit.Disposition == "unmapped") RecordUnmapped(e, rawLine, DateTime.UtcNow);
-            HandleHit(hit, e.TickMs);
+            if (hit.Disposition == "unmapped") RecordUnmapped(e.EventId, "", rawLine, DateTime.UtcNow);
+            HandleHit(hit, e.TickMs, rawLine);
         }
+
+        // The shot collapser can HOLD a lone shot until the drain-end flush (it is waiting to see
+        // whether a layer pair follows), and the flush has no tap line any more. Keep the line for
+        // exactly the ids whose family has no measured envelope - a tiny, bounded set - so their
+        // unmapped-report row still shows the raw tap line that produced it (t_6da02fdb item 4).
+        if (_weaponRuntime!.Engine.TryGetCue(e.EventId, out var seen) && !VoicePlan.IsMapped(seen.Family))
+            _unattributedRawLine[e.EventId] = rawLine;
+    }
+
+    /// <summary>True for a real fire whose family <see cref="VoicePlan"/> has no measured envelope for.</summary>
+    private static bool IsUnattributed(WeaponHit hit)
+        => hit.Disposition == "fired" && !VoicePlan.IsMapped(hit.Family);
+
+    /// <summary>
+    /// Report one unattributed shot: it joins the unmapped report under its event id WITH the family
+    /// named (so the panel can say which row is missing), and the session log gets ONE clear line —
+    /// never one per shot. Nothing is played: an invented envelope feels identical to a measured one
+    /// at the stick, which is exactly the failure the map's evidence rule exists to prevent.
+    /// </summary>
+    private void ReportUnattributed(WeaponHit hit, string rawLine)
+    {
+        _unattributedUnmapped++;
+        RecordUnmapped(hit.EventId, hit.Family, rawLine, DateTime.UtcNow);
+        LogOnce(ref _noRecipeLogged,
+            $"weapons: no measured envelope for family '{hit.Family}' (id {hit.EventId}) - " +
+            "reported unmapped, nothing fired");
     }
 
     /// <summary>
     /// Dedupe one unmapped sighting into the report by event id: a new id becomes a row with its
     /// first-seen clock and the exact raw tap line; a repeat id only bumps occurrence count and
-    /// last-seen — it never creates a second row. Unmapped events carry no family by definition,
-    /// so the row's family stays empty (the UI reads it as "(unknown)").
+    /// last-seen — it never creates a second row. An id the map never named carries no family (the
+    /// UI reads it as "(unknown)"); an id whose FAMILY has no measured envelope does, so the
+    /// operator can see which row of the map is missing.
     /// </summary>
-    private void RecordUnmapped(TapEvent e, string rawLine, DateTime seenUtc)
+    private void RecordUnmapped(uint id, string family, string rawLine, DateTime seenUtc)
     {
-        if (_unmapped.TryGetValue(e.EventId, out var existing))
+        if (_unmapped.TryGetValue(id, out var existing))
         {
-            _unmapped[e.EventId] = existing with
+            _unmapped[id] = existing with
             {
                 Occurrences = existing.Occurrences + 1,
                 LastSeenUtc = seenUtc,
+                // A later sighting may be the one that can name the family; never blank a known one.
+                Family = existing.Family.Length > 0 ? existing.Family : family,
             };
         }
         else
         {
-            _unmapped[e.EventId] = new UnmappedReportEntry(
-                e.EventId, "", seenUtc, rawLine, 1, seenUtc);
+            _unmapped[id] = new UnmappedReportEntry(
+                id, family, seenUtc, rawLine, 1, seenUtc);
         }
     }
 
     /// <summary>The shared per-hit pipeline (live events and drain-end collapsed flushes).</summary>
-    private void HandleHit(WeaponHit hit, long atMs)
+    private void HandleHit(WeaponHit hit, long atMs, string rawLine = "")
     {
         // Fired-voice trail: which tap id produced which voice, with a real clock. Without this, a
         // haptic felt at a known moment (a docking denial, say) cannot be traced back to its id.
@@ -633,7 +674,18 @@ public sealed partial class WeaponsRuntime : IDisposable
             return;
         }
         var cmd = VoicePlan.Plan(hit);
-        if (cmd is null) return;
+        if (cmd is null)
+        {
+            // A FIRED hit whose family has no measured envelope is unattributed, not silent
+            // (t_6da02fdb item 4): it joins the unmapped report under its id WITH the family named,
+            // and nothing is played. An invented "default impulse" feels identical to a measured
+            // envelope at the stick, which is the failure the map's evidence rule exists to prevent.
+            if (IsUnattributed(hit))
+                ReportUnattributed(hit, rawLine.Length > 0
+                    ? rawLine
+                    : _unattributedRawLine.GetValueOrDefault(hit.EventId, ""));
+            return;
+        }
         _commandCount++;
         _lastEventUtc = DateTime.UtcNow;   // W15: staleness clock for the panel snapshot
         scheduler.Submit(cmd.Value);

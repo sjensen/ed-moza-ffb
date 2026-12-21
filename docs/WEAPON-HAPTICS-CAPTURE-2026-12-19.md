@@ -6,6 +6,33 @@ MinHook). Ship: Krait Mk II "RIGHTEOUS ANGER" (SJ-08). Flat screen. Solo.
 Raw evidence: `evidence/tap-capture-20261219/tap.log` (3,571 events, 146 distinct ids, 539 s).
 Statistics: `data/tap-stats-20261219.json` (via `scripts/analyze-tap.py`).
 
+## How a session capture is recorded (`.tapcap`)
+
+The raw `tap.log` is what the proxy writes; it carries no session identity and no operator markers, so
+by itself it cannot justify a cue row — `*.log` is gitignored, which is how the audit found the map
+citing files a clean checkout does not have. Captures are therefore wrapped with the harness command:
+
+```
+dotnet run --project src/EdMoza.Harness -- tapcapture --out fixtures/tap/<name>.tapcap
+#   LIVE   : tails the tap log; F9 = mark burst start, F10 = burst end, F12 = finish
+#   IMPORT : --source <tap.log> --mark from-to[:label] ...   (offline, reproducible)
+```
+
+The result is a container, not a log copy: `#tapcap v1`, a `#session` header (id, start time, game
+build, ship and hardpoints from the journal `Loadout`, source), `#fit "<fit as flown>"`, `#hotkeys`,
+one `#mark tick=<ms> wall=<iso> kind=<burst-start|burst-end> label=<name>` row per operator window, the
+`ev` lines byte-for-byte, and `#end events=<n> marks=<n>`. Marking keys use `RegisterHotKey` with
+`MOD_NOREPEAT` and refuse the keys ED flies with (alphanumerics, Escape/Tab/Space/Enter, F1-F4), so a
+capture session cannot take a flight control away mid-fight; a 3-2-1 audio cue warns the operator before
+the window opens. `tapcapture --inspect <file>` prints the header and every mark's offset.
+
+The three session captures referenced by the map ship this way:
+`fixtures/tap/anaconda-operator-20261220a.tapcap` (24,176 events, 8 marks),
+`fixtures/tap/tap-burst-laser-20261219.tapcap` (3,053 events, 8 marks) and
+`fixtures/tap/anaconda-operator-20261220-evidence.tapcap` (21 events, 2 marks). Each mark's offset is
+the measured window start/end of the burst it names, so a cue row can cite a window this repository can
+show, not a log path it cannot.
+
 ## Method
 
 Every experiment was captured as a window with silence on both sides, and analysed only after a
