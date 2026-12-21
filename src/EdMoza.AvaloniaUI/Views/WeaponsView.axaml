@@ -84,10 +84,19 @@
                     <!-- Unmapped-event report: one row per DISTINCT unmapped id, with first-seen
                          and the exact raw tap line that produced it. Duplicate ids fold into
                          their row's xN count instead of adding rows. Hidden until the runtime
-                         reports at least one unmapped event. -->
-                    <TextBlock Text="Unmapped events — first seen (UTC) and the raw tap line for each distinct unmapped id. Repeats of the same id fold into its row; the header count above is the total (including repeats)."
-                               FontSize="11" Foreground="#B8B8B8" TextWrapping="Wrap" IsVisible="{Binding HasUnmappedReport}"/>
-                    <ItemsControl ItemsSource="{Binding UnmappedReport}" IsVisible="{Binding HasUnmappedReport}">
+                         reports at least one unmapped event.
+
+                         The report is BOUNDED (last 10 distinct ids by first-seen, oldest
+                         evicted first), so the header is bound to the view model's self-
+                         describing summary: it says how many rows are shown of how many
+                         distinct ids, and how many were evicted. It does NOT print a second
+                         total — the "Unmapped" row in the counters grid above is the one
+                         occurrence total (repeats and evicted ids included). -->
+                    <TextBlock x:Name="UnmappedReportHeader" Text="{Binding UnmappedReportSummary}"
+                               FontSize="11" Foreground="#B8B8B8" TextWrapping="Wrap"
+                               IsVisible="{Binding HasUnmappedReport}"/>
+                    <ItemsControl x:Name="UnmappedReportList" ItemsSource="{Binding UnmappedReport}"
+                                  IsVisible="{Binding HasUnmappedReport}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="0,2,0,6">
