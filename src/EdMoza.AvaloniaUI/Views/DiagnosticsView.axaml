@@ -1,6 +1,22 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="EdMoza.AvaloniaUI.Views.DiagnosticsView">
+  <UserControl.Styles>
+    <!-- t_43f966d9: tap-state / verdict severity. Colour AND text differ per state so a failing
+         tap (Bypassed, AccessDenied, ProtocolMismatch) can never be mistaken for a healthy one.
+         R3.8: bypass is a stated outcome, not a failure to hide. -->
+    <Style Selector="TextBlock.badge">
+      <Setter Property="MinWidth" Value="58"/>
+      <Setter Property="TextAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.badge.ok"><Setter Property="Foreground" Value="#4CAF7D"/></Style>
+    <Style Selector="TextBlock.badge.warn"><Setter Property="Foreground" Value="#D9B462"/></Style>
+    <Style Selector="TextBlock.badge.err"><Setter Property="Foreground" Value="#E05353"/></Style>
+    <Style Selector="TextBlock.badge.unknown"><Setter Property="Foreground" Value="#8A8A8A"/></Style>
+    <Style Selector="TextBlock.mismatch"><Setter Property="Foreground" Value="#E05353"/></Style>
+    <Style Selector="TextBlock.incomparable"><Setter Property="Foreground" Value="#D9B462"/></Style>
+    <Style Selector="TextBlock.fitok"><Setter Property="Foreground" Value="#4CAF7D"/></Style>
+  </UserControl.Styles>
   <!-- DIAG live-log visibility: the log pane gets its own resizable lower row
        (drag the splitter) so many more event lines are visible at once. The
        info/actions area stays in the scrolling upper row. -->
@@ -110,6 +126,92 @@
             <TextBlock Text="Live Values" FontWeight="Bold"/>
             <TextBlock Text="{Binding LiveValuesReadout}" FontFamily="Consolas" FontSize="13"
                        Margin="16,0,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+
+        <!-- t_43f966d9: WEAPONS — the three readouts that make the top weapons failure modes
+             visible without reading bridge.log: the tap install state, the cue map version vs the
+             live game build, and the journal-fit verdict the runtime ALREADY reached. Every value
+             comes from WeaponsRuntime.Diagnostics(); anything the runtime did not report renders as
+             NotReported / "not reported" — this block has no healthy default. Bypassed /
+             AccessDenied / ProtocolMismatch carry their own badge text, severity colour, copy and
+             operator action so they can never be mistaken for a healthy tap. -->
+        <Border Name="WeaponsDiagnosticsPanel" BorderBrush="#333333" BorderThickness="1" Padding="12,8">
+          <StackPanel Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <TextBlock Text="Weapons" FontWeight="Bold"/>
+              <TextBlock Text="{Binding WeaponsRuntimeNote}" FontSize="11" FontStyle="Italic"
+                         Foreground="#8A8A8A" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- Tap state: badge + tag + the observed evidence (tap age, heartbeat). -->
+            <Grid ColumnDefinitions="Auto,Auto,*">
+              <TextBlock Grid.Column="0" Text="TAP STATE" FontSize="11" FontWeight="SemiBold"
+                         Foreground="#B0B0B0" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Name="WeaponsTapStateBadge" Text="{Binding TapStateBadge}"
+                         Margin="12,0,0,0" Padding="6,1" FontSize="11"
+                         FontWeight="Bold" VerticalAlignment="Center"
+                         Classes="badge"
+                         Classes.ok="{Binding TapStateHealthy}"
+                         Classes.warn="{Binding TapStateWarning}"
+                         Classes.err="{Binding TapStateError}"
+                         Classes.unknown="{Binding TapStateUnknown}"/>
+              <StackPanel Grid.Column="2" Margin="12,0,0,0" Spacing="1">
+                <TextBlock Name="WeaponsTapStateText" Text="{Binding TapStateText}"
+                           FontFamily="Consolas" FontSize="13" FontWeight="SemiBold"/>
+                <TextBlock Name="WeaponsTapStateEvidence" Text="{Binding TapStateEvidence}"
+                           FontSize="11" Foreground="#8A8A8A" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Grid>
+
+            <TextBlock Name="WeaponsTapStateDetail" Text="{Binding TapStateDetail}"
+                       FontSize="12" TextWrapping="Wrap" Margin="0,0,0,0"/>
+            <TextBlock Name="WeaponsTapStateAction" Text="{Binding TapStateAction}"
+                       FontSize="12" TextWrapping="Wrap" Foreground="#D9B462"/>
+            <StackPanel Orientation="Horizontal" Spacing="18">
+              <TextBlock Text="TAP AGE" FontSize="10" FontWeight="SemiBold" Foreground="#B0B0B0"
+                         VerticalAlignment="Center"/>
+              <TextBlock Name="WeaponsTapStateAgeText" Text="{Binding TapStateAgeText}"
+                         FontFamily="Consolas" FontSize="12"/>
+              <TextBlock Text="HEARTBEAT" FontSize="10" FontWeight="SemiBold" Foreground="#B0B0B0"
+                         VerticalAlignment="Center"/>
+              <TextBlock Name="WeaponsTapStateHeartbeatText" Text="{Binding TapStateHeartbeatText}"
+                         FontFamily="Consolas" FontSize="12"/>
+            </StackPanel>
+
+            <!-- Cue map version vs live game build, side by side, with an explicit verdict. -->
+            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*">
+              <TextBlock Grid.Column="0" Text="CUE MAP" FontSize="11" FontWeight="SemiBold"
+                         Foreground="#B0B0B0" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Name="WeaponsCueMapVersionText"
+                         Text="{Binding CueMapVersionText}" Margin="12,0,0,0"
+                         FontFamily="Consolas" FontSize="13" TextWrapping="Wrap"
+                         VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="GAME BUILD" FontSize="11" FontWeight="SemiBold"
+                         Foreground="#B0B0B0" Margin="18,0,0,0" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="3" Name="WeaponsGameBuildText" Text="{Binding GameBuildText}"
+                         Margin="12,0,0,0" FontFamily="Consolas" FontSize="13"
+                         VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="4" Name="WeaponsCueMapVerdictText"
+                         Text="{Binding CueMapVerdictText}" Margin="18,0,0,0" FontSize="12"
+                         TextWrapping="Wrap" VerticalAlignment="Center"
+                         Classes.mismatch="{Binding CueMapMismatch}"
+                         Classes.incomparable="{Binding CueMapIncomparable}"/>
+            </Grid>
+            <TextBlock Name="WeaponsCueMapDetail" Text="{Binding CueMapDetail}" FontSize="11"
+                       Foreground="#8A8A8A" TextWrapping="Wrap" Margin="0,0,0,0"/>
+
+            <!-- Journal-fit verdict: shown exactly as the runtime reached it. -->
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Grid.Column="0" Text="JOURNAL FIT" FontSize="11" FontWeight="SemiBold"
+                         Foreground="#B0B0B0" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Name="WeaponsJournalFitText"
+                         Text="{Binding JournalFitVerdictText}" Margin="12,0,0,0" FontSize="13"
+                         TextWrapping="Wrap" VerticalAlignment="Center"
+                         Classes.fitok="{Binding JournalFitHealthy}"/>
+            </Grid>
+            <TextBlock Name="WeaponsJournalFitDetail" Text="{Binding JournalFitDetail}" FontSize="11"
+                       Foreground="#8A8A8A" TextWrapping="Wrap" Margin="0,0,0,0"/>
           </StackPanel>
         </Border>
 

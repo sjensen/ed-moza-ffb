@@ -7,6 +7,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Avalonia.Data.Converters;
+using EdMoza.Weapons.Diagnostics;
 
 namespace EdMoza.AvaloniaUI.ViewModels
 {
@@ -2307,6 +2308,125 @@ namespace EdMoza.AvaloniaUI.ViewModels
         private string _vehicleMode = "SHIP";
         public string VehicleModeReadout { get => _vehicleMode; set { _vehicleMode = value; OnPropertyChanged(); } }
 
+        // --- t_43f966d9: DIAGNOSTICS WEAPONS BLOCK. Three readouts, all sourced from the LIVE
+        // weapons runtime (WeaponsRuntime.Diagnostics()) and never from a default:
+        //   * tap state  — the twelve W4 install states; Bypassed / AccessDenied /
+        //                  ProtocolMismatch must LOOK different from a healthy tap (badge text +
+        //                  severity class + its own copy and operator action);
+        //   * cue map version vs live game build, side by side, with an explicit mismatch flag;
+        //   * the journal fit verdict the runtime already reached (never recomputed here).
+        // A value the runtime did not report renders as "NotReported"/"not reported" — the block
+        // has no healthy default.
+
+        private string _weaponsRuntimeNote = "weapons runtime not started - no weapons values reported";
+        public string WeaponsRuntimeNote { get => _weaponsRuntimeNote; set { _weaponsRuntimeNote = value; OnPropertyChanged(); } }
+
+        private string _tapStateText = TapStates.NotReported;
+        public string TapStateText { get => _tapStateText; set { _tapStateText = value; OnPropertyChanged(); } }
+
+        private string _tapStateBadge = "UNKNOWN";
+        public string TapStateBadge { get => _tapStateBadge; set { _tapStateBadge = value; OnPropertyChanged(); } }
+
+        private string _tapStateDetail = "The runtime has not reported a tap install state.";
+        public string TapStateDetail { get => _tapStateDetail; set { _tapStateDetail = value; OnPropertyChanged(); } }
+
+        private string _tapStateAction = "None.";
+        public string TapStateAction { get => _tapStateAction; set { _tapStateAction = value; OnPropertyChanged(); } }
+
+        private string _tapStateAgeText = "not observed";
+        public string TapStateAgeText { get => _tapStateAgeText; set { _tapStateAgeText = value; OnPropertyChanged(); } }
+
+        private string _tapStateHeartbeatText = "not reported";
+        public string TapStateHeartbeatText { get => _tapStateHeartbeatText; set { _tapStateHeartbeatText = value; OnPropertyChanged(); } }
+
+        private string _tapStateEvidence = "";
+        public string TapStateEvidence { get => _tapStateEvidence; set { _tapStateEvidence = value; OnPropertyChanged(); } }
+
+        private bool _tapStateHealthy;
+        public bool TapStateHealthy { get => _tapStateHealthy; set { _tapStateHealthy = value; OnPropertyChanged(); } }
+
+        private bool _tapStateWarning;
+        public bool TapStateWarning { get => _tapStateWarning; set { _tapStateWarning = value; OnPropertyChanged(); } }
+
+        private bool _tapStateError;
+        public bool TapStateError { get => _tapStateError; set { _tapStateError = value; OnPropertyChanged(); } }
+
+        private bool _tapStateUnknown = true;
+        public bool TapStateUnknown { get => _tapStateUnknown; set { _tapStateUnknown = value; OnPropertyChanged(); } }
+
+        private string _cueMapVersionText = "not reported";
+        public string CueMapVersionText { get => _cueMapVersionText; set { _cueMapVersionText = value; OnPropertyChanged(); } }
+
+        private string _gameBuildText = "not reported";
+        public string GameBuildText { get => _gameBuildText; set { _gameBuildText = value; OnPropertyChanged(); } }
+
+        private string _cueMapVerdictText = "not reported";
+        public string CueMapVerdictText { get => _cueMapVerdictText; set { _cueMapVerdictText = value; OnPropertyChanged(); } }
+
+        private string _cueMapDetail = "";
+        public string CueMapDetail { get => _cueMapDetail; set { _cueMapDetail = value; OnPropertyChanged(); } }
+
+        private bool _cueMapMismatch;
+        public bool CueMapMismatch { get => _cueMapMismatch; set { _cueMapMismatch = value; OnPropertyChanged(); } }
+
+        private bool _cueMapIncomparable;
+        public bool CueMapIncomparable { get => _cueMapIncomparable; set { _cueMapIncomparable = value; OnPropertyChanged(); } }
+
+        private string _journalFitVerdictText = "not reported";
+        public string JournalFitVerdictText { get => _journalFitVerdictText; set { _journalFitVerdictText = value; OnPropertyChanged(); } }
+
+        private string _journalFitDetail = "";
+        public string JournalFitDetail { get => _journalFitDetail; set { _journalFitDetail = value; OnPropertyChanged(); } }
+
+        private bool _journalFitHealthy;
+        public bool JournalFitHealthy { get => _journalFitHealthy; set { _journalFitHealthy = value; OnPropertyChanged(); } }
+
+        /// <summary>
+        /// Render the weapons block from the runtime's own report. A null report (no runtime) is
+        /// itself reported as "not started" with every value explicitly not-reported — the panel
+        /// never invents a healthy default.
+        /// </summary>
+        public void ApplyWeapons(WeaponsDiagnosticsReport? report)
+        {
+            report ??= WeaponsDiagnosticsReport.NotStarted(
+                "weapons runtime not started - no weapons values reported");
+
+            WeaponsRuntimeNote = report.RuntimeNote;
+
+            var tap = report.Tap ?? TapStateReadout.Read(null);
+            TapStateText = tap.Tag;
+            TapStateDetail = tap.Description;
+            TapStateAction = tap.Action;
+            TapStateAgeText = tap.TapAgeText;
+            TapStateHeartbeatText = tap.HeartbeatText;
+            TapStateEvidence = tap.Evidence;
+            TapStateBadge = tap.Severity switch
+            {
+                DiagnosticsSeverity.Ok => "OK",
+                DiagnosticsSeverity.Warn => "WARN",
+                DiagnosticsSeverity.Error => "ERROR",
+                _ => "UNKNOWN",
+            };
+            TapStateHealthy = tap.IsReported && tap.Severity == DiagnosticsSeverity.Ok;
+            TapStateWarning = tap.Severity == DiagnosticsSeverity.Warn;
+            TapStateError = tap.Severity == DiagnosticsSeverity.Error;
+            TapStateUnknown = tap.Severity == DiagnosticsSeverity.Unknown;
+
+            var cue = report.CueMap
+                      ?? CueMapBuildCheck.NotReported("cue map version not reported by the runtime");
+            CueMapVersionText = cue.CueMapVersionText;
+            GameBuildText = cue.GameBuildText;
+            CueMapVerdictText = cue.VerdictText;
+            CueMapDetail = cue.Detail;
+            CueMapMismatch = cue.IsMismatch;
+            CueMapIncomparable = cue.Verdict == CueMapBuildVerdict.Incomparable;
+
+            var fit = report.Fit ?? JournalFitVerdict.NotReported("fit verdict not reported by the runtime");
+            JournalFitVerdictText = fit.VerdictText;
+            JournalFitDetail = fit.Detail;
+            JournalFitHealthy = fit.IsHealthy;
+        }
+
         // --- t_19d96e04: BUILD IDENTITY. Surfaces the running build's identity in the
         // Diagnostics window so the operator/support can tell which deployed build is live
         // at a glance (multiple concurrent deploy dirs make this unknowable otherwise).
@@ -2371,8 +2491,11 @@ namespace EdMoza.AvaloniaUI.ViewModels
         /// M3-UI-WIRING: drain REAL live engine state out of a harness snapshot —
         /// cause/signal totals, dropped-without-effect, latency (target ≤50ms /
         /// desired ≤100ms), and the telemetry binding. No more hardcoded stubs.
+        /// t_43f966d9: the weapons block rides the same call; pass the runtime's report (or null
+        /// when no runtime is running, which renders every weapons readout as not-reported).
         /// </summary>
-        public void UpdateFrom(EdMoza.Harness.Host.HarnessSnapshot snap)
+        public void UpdateFrom(EdMoza.Harness.Host.HarnessSnapshot snap,
+                               WeaponsDiagnosticsReport? weapons = null)
         {
             if (snap.Running)
             {
@@ -2417,6 +2540,10 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 $"Budget: {budgetStatus} — target ≤{EdMoza.Harness.Diagnostics.LatencyTracker.TargetMs:F0}ms / desired ≤{EdMoza.Harness.Diagnostics.LatencyTracker.DesiredMs:F0}ms";
 
             LastUpdateTime = DateTime.Now.ToString("HH:mm:ss");
+
+            // t_43f966d9: the weapons block is rendered from the runtime's own report (null when no
+            // runtime is running → every readout says not-reported).
+            ApplyWeapons(weapons);
         }
 
         public void Reset()
@@ -2447,6 +2574,8 @@ namespace EdMoza.AvaloniaUI.ViewModels
             LiveValuesReadout = "no live sample yet";
             // t_5122906f: the mode indicator returns to the Ship default on reset.
             VehicleModeReadout = "SHIP";
+            // t_43f966d9: the weapons block returns to explicitly-not-reported on reset.
+            ApplyWeapons(null);
         }
 
         /// <summary>Human-readable memory-path status split into per-rung fields so

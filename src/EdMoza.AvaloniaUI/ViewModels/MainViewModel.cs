@@ -1730,7 +1730,9 @@ namespace EdMoza.AvaloniaUI.ViewModels
             // t_03a1dd52: refresh the MOZA Cockpit readout on the SAME diagnostics
             // cadence that sets DeviceState (no new tight loop).
             DiagnosticsViewModel.MozaCockpitStatus = IsMozaCockpitRunning() ? "Running" : "Not running";
-            DiagnosticsViewModel.UpdateFrom(_harness.Snapshot());
+            // t_43f966d9: the weapons block is fed from the LIVE weapons runtime's own report; when
+            // no runtime is running this is null and every weapons readout says not-reported.
+            DiagnosticsViewModel.UpdateFrom(_harness.Snapshot(), LiveWeaponsRuntime?.Diagnostics());
             SyncLogFromHarness();
             RaiseDiagnosticsChanged();
         }

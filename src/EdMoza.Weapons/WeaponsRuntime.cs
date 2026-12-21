@@ -75,7 +75,7 @@ public sealed class WeaponsRuntimeOptions
 /// dir, or an unreadable cue map logs ONE clear line and the rest of the bridge keeps
 /// running — the runtime never throws out of its public surface.
 /// </summary>
-public sealed class WeaponsRuntime : IDisposable
+public sealed partial class WeaponsRuntime : IDisposable
 {
     private readonly EffectEngine _engine;
     private readonly IHapticSink _sink;
