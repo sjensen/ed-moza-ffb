@@ -178,6 +178,16 @@ public sealed partial class WeaponsRuntime : IDisposable
     /// <summary>Of the unmapped: a hardpoint existed but every slot was already bound.</summary>
     public int ExhaustedUnmapped => _weaponRuntime?.ExhaustedUnmapped ?? 0;
 
+    /// <summary>
+    /// Shots bound to a hardpoint of a different size than the cue named (t_164a891b defect 3).
+    /// Not part of <see cref="SizeUnmapped"/>: a hardpoint was found, so the shot plays - the
+    /// disagreement is counted and reported instead of silently re-labelling the voice.
+    /// </summary>
+    public int SizeMismatch => _weaponRuntime?.SizeMismatch ?? 0;
+
+    /// <summary>Shots still held for a possible layer pair (diagnostics / test assertions).</summary>
+    public int PendingCollapsed => _weaponRuntime?.PendingCollapsed ?? 0;
+
     /// <summary>Manual voice-audition plays (W15). Kept separate from live-traffic counters.</summary>
     public int AuditionCount => _auditionCount;
 
@@ -229,7 +239,12 @@ public sealed partial class WeaponsRuntime : IDisposable
         int Stopped,            // HapticScheduler.Stopped
         IReadOnlyList<UnmappedReportEntry> UnmappedEvents, // distinct unmapped ids + first-seen + raw line
         IReadOnlyList<RefusalEntry> Refusals,              // last N refused events (t_db9ab802)
-        IReadOnlyDictionary<RefusalCode, int> RefusalCounts); // counts by reason code, same buffer
+        IReadOnlyDictionary<RefusalCode, int> RefusalCounts, // counts by reason code, same buffer
+        int SizeUnmapped,       // fired shots with NO hardpoint (cue size used, counted)
+        int NoFitUnmapped,      // of those: no journal fit at all
+        int NotPairedUnmapped,  // of those: the fit carries no hardpoint of the family
+        int ExhaustedUnmapped,  // of those: every slot of the family was already bound
+        int SizeMismatch);      // bound to a hardpoint of a DIFFERENT size than the cue named
 
     /// <summary>Build today's status snapshot. Never throws from an inert/stopped runtime.</summary>
     public StatusSnapshot SnapshotStatus()
@@ -259,7 +274,12 @@ public sealed partial class WeaponsRuntime : IDisposable
             _scheduler?.Stopped ?? 0,
             UnmappedReport,
             _refusals.Snapshot(),
-            _refusals.Counts());
+            _refusals.Counts(),
+            SizeUnmapped,
+            NoFitUnmapped,
+            NotPairedUnmapped,
+            ExhaustedUnmapped,
+            SizeMismatch);
     }
 
     /// <summary>Empty the refusal-reason buffer (W18 "Clear" action). Engine state is untouched.</summary>
@@ -446,8 +466,41 @@ public sealed partial class WeaponsRuntime : IDisposable
         // path against `simulate`, which has no wall clock to advance).
         if (!_options.ManualStep) IdleTick();
 
+        // t_164a891b defect 2: a shot held for a possible layer pair is emitted only once its window
+        // has ACTUALLY elapsed - never at the end of a drain. The tap flushes each layer line
+        // separately, so one press can straddle two 8 ms polls; flushing per drain fired it twice.
+        // This also runs when no new event arrived, so a lone shot is never left pending forever.
+        FlushCollapsedDue();
+
         // W16: hot reload of the voice profile table - a save swaps the table without a restart.
         CheckVoicesChange();
+    }
+
+    /// <summary>
+    /// The pipeline's current time: the last tap tick, advanced by the wall clock in live mode. In
+    /// ManualStep the caller owns the clock, so the last event tick IS now (deterministic replays).
+    /// </summary>
+    private long NowMs()
+    {
+        if (_options.ManualStep) return _lastTickMs;
+        return _lastTickMs + (long)(DateTime.UtcNow - _lastEventWall).TotalMilliseconds;
+    }
+
+    /// <summary>Emit the shots whose collapse window has elapsed (never the ones still inside it).</summary>
+    private void FlushCollapsedDue()
+    {
+        foreach (var hit in _weaponRuntime!.FlushCollapsedDue(NowMs())) HandleHit(hit, _lastTickMs);
+    }
+
+    /// <summary>
+    /// Explicit end-of-stream flush: emit EVERY shot still waiting for a layer pair. A capture replay
+    /// (one drain over the whole file) and a shutdown both end here - without it the last shot of a
+    /// stream would stay pending because its window never elapses inside the stream.
+    /// </summary>
+    public void FlushPending()
+    {
+        if (_stopped || _map is null || _weaponRuntime is null) return;
+        foreach (var hit in _weaponRuntime.FlushCollapsed()) HandleHit(hit, _lastTickMs);
     }
 
     /// <summary>
@@ -496,9 +549,9 @@ public sealed partial class WeaponsRuntime : IDisposable
         var events = ReadNewEvents();
         if (events is null) return; // missing/unreadable tap log: logged once, keep waiting
         foreach (var (e, line) in events) ProcessEvent(e, line);
-        // W14 (t_435679a9): shots waiting for a possible layer pair are emitted at the end of the
-        // drain, so a lone cannon shot never lags behind its own feed clunk (+3.8 s later).
-        foreach (var hit in _weaponRuntime!.FlushCollapsed()) HandleHit(hit, _lastTickMs);
+        // W14 (t_435679a9): shots waiting for a possible layer pair are emitted by Step() once their
+        // window has elapsed - NOT here, because a drain boundary is not a shot boundary
+        // (t_164a891b defect 2: the tap flushes each layer line separately).
     }
 
     /// <summary>
@@ -656,6 +709,10 @@ public sealed partial class WeaponsRuntime : IDisposable
 
         _log?.Invoke($"weapons: fit changed {_fit?.Ship ?? "(none)"} -> {fit?.Ship ?? "(none)"} - previous hull's weapons stopped");
         _fit = fit;
+        // Emit shots still waiting for a layer pair against the OLD fit before the binder is rebuilt,
+        // so a mid-collapse ship swap cannot swallow a press.
+        try { FlushPending(); }
+        catch (Exception) { /* flushing must never kill the loop */ }
         try { _scheduler?.Flush(_lastTickMs); }
         catch (Exception) { /* flushing must never kill the loop */ }
         RebuildRuntime();
@@ -864,6 +921,10 @@ public sealed partial class WeaponsRuntime : IDisposable
     public void Stop()
     {
         if (_stopped) return;
+        // Emit a shot still waiting for its layer pair before the pipeline goes away, so a press in
+        // flight at shutdown is not swallowed (t_164a891b defect 2).
+        try { FlushPending(); }
+        catch (Exception) { /* flushing must never throw on shutdown */ }
         _stopped = true;
 
         _cts?.Cancel();

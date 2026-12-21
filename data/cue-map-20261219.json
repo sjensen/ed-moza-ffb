@@ -57,11 +57,12 @@
       "size": "huge",
       "voice": "weapon_cannon_huge",
       "mount": "cannon-huge",
+      "mount_size": "huge",
       "kind": "post",
       "magnitude": 0.55,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 3 shots, shot layer + 1.0 s tail"
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): 3 shots, shot layer + 1.0 s tail. mount_size huge: this id is the large cannon hardpoint (t_164a891b)"
     },
     {
       "event_id": 3554266277,
@@ -69,11 +70,12 @@
       "size": "huge",
       "voice": "weapon_cannon_huge_feed",
       "mount": "cannon-huge",
+      "mount_size": "huge",
       "kind": "post",
       "magnitude": 0.35,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): magazine feed clunk 3.85 s after each shot"
+      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log): magazine feed clunk 3.85 s after each shot. Same hardpoint as 3707292169 (base family cannon), so it rides the same slot"
     },
     {
       "event_id": 4082689140,
@@ -232,11 +234,13 @@
       "family": "cannon",
       "size": "huge",
       "voice": "weapon_cannon_huge",
+      "mount": "cannon-small",
+      "mount_size": "small",
       "kind": "post",
       "magnitude": 0.55,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19: second cannon id fires on a different object = the small mount. W17 object-keyed binding assigns its real small size, so the manual size pin is no longer needed; the huge/small split comes from the binder"
+      "evidence": "anaconda capture 2026-12-19: second cannon id fires on a different object = the small mount. size stays at the captured 'huge' (pin semantics unchanged); mount_size small is the hardpoint IDENTITY, so the binder takes the fit's small cannon slot regardless of fire order or whether the huge id/feed fires first (t_164a891b defect 1)"
     },
     {
       "event_id": 990000001,

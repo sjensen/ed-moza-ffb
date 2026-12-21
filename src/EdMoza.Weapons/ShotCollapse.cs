@@ -86,6 +86,35 @@ public sealed class ShotCollapser
         return hits;
     }
 
+    /// <summary>
+    /// Emit only the groups whose window has ACTUALLY elapsed at <paramref name="nowMs"/>; keep the
+    /// rest pending across the drain boundary (t_164a891b defect 2).
+    ///
+    /// The tap writes each layer line with its own flush, so one press can land in two 8 ms polls.
+    /// Flushing every pending group at the end of a drain therefore split a layer pair in two and the
+    /// engine's (event_id, object) dedupe could not merge the two ids: one press, two impulses. A
+    /// group is safe to emit once no later layer of the same shot can still arrive, i.e. once
+    /// <c>nowMs - First.AtMs &gt; WindowMs</c> (Push merges at <c>&lt;= WindowMs</c>).
+    /// </summary>
+    public IReadOnlyList<WeaponHit> FlushDue(long nowMs)
+    {
+        if (_pending.Count == 0 && _closed.Count == 0) return Array.Empty<WeaponHit>();
+
+        var due = new List<Pending>(_closed);
+        _closed.Clear();
+        foreach (var kv in _pending.ToList())
+        {
+            if (nowMs - kv.Value.First.AtMs <= WindowMs) continue; // still inside its window
+            _pending.Remove(kv.Key);
+            due.Add(kv.Value);
+        }
+        if (due.Count == 0) return Array.Empty<WeaponHit>();
+        return due.OrderBy(p => p.Sequence).Select(Emit).ToList();
+    }
+
+    /// <summary>Groups still waiting for a possible layer pair (diagnostics / flush assertions).</summary>
+    public int PendingCount => _pending.Count + _closed.Count;
+
     private static WeaponHit Emit(Pending pending)
         => pending.First with { Magnitude = pending.MaxMagnitude };
 }
@@ -105,6 +134,9 @@ public sealed class ShotCollapser
 ///     scales the gain by the size ratio so the LEVEL BAND differs, not just the name;
 ///   * where no hardpoint remains, the shot falls back to the cue's captured size, is counted,
 ///     and is logged once per (object, family) - a wrong size is never silently guessed.
+///   * a cue that names its mount's HARDPOINT size (<see cref="Cue.MountSize"/>) binds that slot
+///     deterministically, whatever fired first and whether or not any other id fires; a fit without
+///     that slot is counted as a size mismatch instead of being re-labelled (t_164a891b).
 ///
 /// The rewrite applies to continuous refreshes and releases too: the scheduler keys running
 /// voices by id, so a bound beam would otherwise refresh an unregistered id mid-hold and release.
@@ -119,7 +151,7 @@ public sealed class MountBinder
     private readonly Dictionary<(string Mount, string BaseFamily), string> _boundMount = new();
     private readonly Dictionary<string, Queue<string>> _slots = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HashSet<string>> _unmappedReported = new(StringComparer.Ordinal);
-    private readonly Dictionary<uint, string> _mountOf = new();
+    private readonly Dictionary<uint, (string Mount, string Size)> _mountOf = new();
     private readonly Action<string>? _log;
 
     // Three per-step failure counters (W17, t_87c4ee5c) - never collapsed into one. All three fall
@@ -132,8 +164,21 @@ public sealed class MountBinder
     public int NotPairedUnmapped { get; private set; }
     public int ExhaustedUnmapped { get; private set; }
 
-    /// <summary>Fired shots that could not be bound to a hardpoint, across every reason.</summary>
+    /// <summary>
+    /// Fired shots that could not be bound to a hardpoint, across every reason.
+    /// </summary>
     public int SizeUnmapped => NoFitUnmapped + NotPairedUnmapped + ExhaustedUnmapped;
+
+    /// <summary>
+    /// Fired shots that DID bind, but to a hardpoint whose size is not the size the cue named
+    /// (t_164a891b defect 3). Kept separate from <see cref="SizeUnmapped"/>, which means "no hardpoint
+    /// at all": here a hardpoint was found, so the shot plays - but the cue's size evidence and the
+    /// fit disagree, and the operator must be able to see that instead of a silent voice rewrite.
+    /// Two causes, one counter: (a) the cue declares a mount size the fit does not carry (the shot is
+    /// NOT bound and keeps its captured size), and (b) the cue names no mount size and the binder had
+    /// to take a different-size slot (the shot binds and plays that slot's voice).
+    /// </summary>
+    public int SizeMismatch { get; private set; }
 
     /// <summary>Free hardpoint sizes per base family, in loadout mount order.</summary>
     public IReadOnlyDictionary<string, int> FreeSlots =>
@@ -144,7 +189,7 @@ public sealed class MountBinder
         _log = log;
         if (map is not null)
             foreach (var c in map.Cues)
-                if (c.Mount.Length > 0) _mountOf[c.EventId] = c.Mount;
+                if (c.Mount.Length > 0) _mountOf[c.EventId] = (c.Mount, c.MountSize);
         if (fit is null) return;
         foreach (var w in fit.Weapons)
         {
@@ -183,8 +228,11 @@ public sealed class MountBinder
         }
 
         // A cue-level mount identity (W17) lets all the GameObjects of one hardpoint share a single
-        // slot; without it we keep the legacy per-object binding.
-        var mount = _mountOf.TryGetValue(hit.EventId, out var m) ? m : "";
+        // slot; without it we keep the legacy per-object binding. The identity carries the mount's
+        // HARDPOINT size (t_164a891b): that, not the cue's captured size, decides which slot it takes.
+        var identity = _mountOf.TryGetValue(hit.EventId, out var mi) ? mi : default;
+        var mount = identity.Mount ?? "";
+        var declaredSize = identity.Size ?? "";
         string? size = mount.Length > 0
             ? (_boundMount.TryGetValue((mount, baseFamily), out var sm) ? sm : null)
             : (_boundObject.TryGetValue((hit.GameObject, baseFamily), out var so) ? so : null);
@@ -194,32 +242,59 @@ public sealed class MountBinder
         {
             if (hit.Disposition == "fired" && slots.Count > 0)
             {
-                // Bind to the real hardpoint. When a mount/object has to pick one of several free
-                // slots of its family, prefer the slot whose size matches the cue - that is the
-                // strongest evidence of WHICH physical mount it is (a huge-cannon cue must land on
-                // the huge slot even when the small cannon fired first). Falls back to first-free
-                // for object-keyed binding so legacy synthetic maps keep their arrival-order size.
                 if (mount.Length > 0)
                 {
-                    string chosen = slots.Peek();
-                    foreach (var s in slots)
-                        if (s == hit.Size) { chosen = s; break; }
-                    if (chosen != slots.Peek())
+                    if (declaredSize.Length > 0)
                     {
-                        // Dequeue the size-match while preserving the rest of the queue order.
-                        var retained = new Queue<string>();
-                        while (slots.Count > 0)
+                        // Declared hardpoint size: pick that slot, whatever fired first. A fit that
+                        // does not carry it is a real disagreement - count it and keep the cue's
+                        // captured size rather than pretending the mount resolved.
+                        if (TryTakeSlot(slots, declaredSize, out var taken))
+                            _boundMount[(mount, baseFamily)] = size = taken;
+                        else
                         {
-                            var s = slots.Dequeue();
-                            if (s == chosen) continue;
-                            retained.Enqueue(s);
+                            CountSizeMismatch(baseFamily, mount, hit, declaredSize,
+                                "the fit carries no '" + declaredSize + "' " + baseFamily + " hardpoint");
+                            return hit;
                         }
-                        _boundMount[(mount, baseFamily)] = size = chosen;
-                        foreach (var s in retained) slots.Enqueue(s);
                     }
-                    else _boundMount[(mount, baseFamily)] = size = slots.Dequeue();
+                    else
+                    {
+                        // No declared identity: the cue's captured size is the only evidence. Prefer
+                        // the slot whose size matches it; when the fit has none, take the first free
+                        // slot (the mount is real, the capture was a different size) and COUNT it.
+                        string chosen = slots.Peek();
+                        foreach (var s in slots)
+                            if (s == hit.Size) { chosen = s; break; }
+                        if (chosen != slots.Peek())
+                        {
+                            // Dequeue the size-match while preserving the rest of the queue order.
+                            var retained = new Queue<string>();
+                            while (slots.Count > 0)
+                            {
+                                var s = slots.Dequeue();
+                                if (s == chosen) continue;
+                                retained.Enqueue(s);
+                            }
+                            _boundMount[(mount, baseFamily)] = size = chosen;
+                            foreach (var s in retained) slots.Enqueue(s);
+                        }
+                        else _boundMount[(mount, baseFamily)] = size = slots.Dequeue();
+                        if (size != hit.Size)
+                            CountSizeMismatch(baseFamily, mount, hit, hit.Size,
+                                "the fit's free " + baseFamily + " hardpoints are '" + size +
+                                "' - bound the mount to it");
+                    }
                 }
-                else _boundObject[(hit.GameObject, baseFamily)] = size = slots.Dequeue();
+                else
+                {
+                    var first = slots.Dequeue();
+                    _boundObject[(hit.GameObject, baseFamily)] = size = first;
+                    if (first != hit.Size)
+                        CountSizeMismatch(baseFamily, hit.GameObject.ToString(), hit, hit.Size,
+                            "the fit's free " + baseFamily + " hardpoints are '" + first +
+                            "' - bound the object to it");
+                }
             }
             else
             {
@@ -242,6 +317,38 @@ public sealed class MountBinder
                    * WeaponVoiceCatalog.SizeScaleOf(size!)
                    / WeaponVoiceCatalog.SizeScaleOf(hit.Size);
         return hit with { Voice = voice, Size = size!, Magnitude = gain };
+    }
+
+    /// <summary>
+    /// Dequeue the slot of exactly <paramref name="size"/> while preserving the mount order of the
+    /// rest. False when the fit has no such slot (the caller then counts a mismatch).
+    /// </summary>
+    private static bool TryTakeSlot(Queue<string> slots, string size, out string taken)
+    {
+        taken = "";
+        if (!slots.Contains(size)) return false;
+        var retained = new Queue<string>();
+        while (slots.Count > 0)
+        {
+            var s = slots.Dequeue();
+            if (taken.Length == 0 && s == size) { taken = s; continue; }
+            retained.Enqueue(s);
+        }
+        foreach (var s in retained) slots.Enqueue(s);
+        return true;
+    }
+
+    /// <summary>
+    /// Record a cue-size vs hardpoint-size disagreement: counted per shot, logged once per identity so
+    /// the operator sees it in the panel and in the log without a line per shot.
+    /// </summary>
+    private void CountSizeMismatch(string baseFamily, string identity, WeaponHit hit, string cueSize,
+        string detail)
+    {
+        if (hit.Disposition == "fired") SizeMismatch++;
+        LogOnce(baseFamily + "|mismatch", identity,
+            $"object {hit.GameObject} fires '{hit.Family}' with cue size '{cueSize}' but {detail} " +
+            "(size mismatch - counted)");
     }
 
     private void LogOnce(string baseFamily, string identity, string line)

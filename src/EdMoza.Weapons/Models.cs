@@ -82,6 +82,20 @@ public sealed class Cue
     public string Mount { get; set; } = "";
 
     /// <summary>
+    /// The HARDPOINT SIZE of the physical mount <see cref="Mount"/> names (W17 rework, t_164a891b).
+    ///
+    /// <see cref="Size"/> is the size of the mount the CAPTURE was taken on, so it cannot identify a
+    /// mount on a different hull or a different fit: the shipped map records the small cannon's id at
+    /// the huge cannon's captured size, and using that as the identity evidence made the small mount
+    /// bind the huge slot whenever the huge mount had not fired first. This field is the identity, in
+    /// hardpoint terms: with it the binder picks the fit's slot of exactly this size, independent of
+    /// fire order and of whether any other id fires. When the fit has no such slot the shot is counted
+    /// as a size mismatch and keeps the cue's captured size - it is never silently re-labelled.
+    /// Empty = no declared identity: the binder falls back to the cue size as evidence (legacy).
+    /// </summary>
+    public string MountSize { get; set; } = "";
+
+    /// <summary>
     /// True when the id is re-posted for as long as the trigger is held and the voice should sustain
     /// instead of restarting (beam: measured 500 ms refresh). Decided by the cue, never by the event
     /// kind - the tap's kind=2 also appears on ballistic cycles and on plasma tails, so it does not mean

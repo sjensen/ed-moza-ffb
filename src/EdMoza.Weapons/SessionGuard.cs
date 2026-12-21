@@ -93,6 +93,13 @@ public sealed class WeaponRuntime
     /// <summary>Of the unmapped shots: a hardpoint existed but every slot was already bound.</summary>
     public int ExhaustedUnmapped => Binder.ExhaustedUnmapped;
 
+    /// <summary>
+    /// Shots that bound to a hardpoint of a DIFFERENT size than the cue named (t_164a891b defect 3).
+    /// Deliberately not part of <see cref="SizeUnmapped"/>: a hardpoint was found, so the shot plays -
+    /// but the disagreement is counted and reported instead of silently rewriting the voice.
+    /// </summary>
+    public int SizeMismatch => Binder.SizeMismatch;
+
     public WeaponRuntime(CueMap map, JournalFit? fit, WeaponEngine.Options? options = null,
         Action<string>? log = null, RefusalLog? refusals = null)
     {
@@ -178,6 +185,21 @@ public sealed class WeaponRuntime
         foreach (var hit in Collapser.Flush()) hits.Add(Binder.Resolve(hit));
         return hits;
     }
+
+    /// <summary>
+    /// Emit only the shots whose collapse window has actually elapsed at <paramref name="nowMs"/>
+    /// (t_164a891b defect 2). Everything still inside its window stays pending, so a layer pair split
+    /// across two polls still collapses into one command.
+    /// </summary>
+    public IReadOnlyList<WeaponHit> FlushCollapsedDue(long nowMs)
+    {
+        var hits = new List<WeaponHit>(2);
+        foreach (var hit in Collapser.FlushDue(nowMs)) hits.Add(Binder.Resolve(hit));
+        return hits;
+    }
+
+    /// <summary>Shots still held for a possible layer pair (diagnostics / flush assertions).</summary>
+    public int PendingCollapsed => Collapser.PendingCount;
 
     public IReadOnlyList<WeaponHit> FlushAll(long nowMs)
     {
