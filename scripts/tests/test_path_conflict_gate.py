@@ -40,9 +40,28 @@ create table tasks (
 
 
 def scope(*paths: str) -> str:
+    """A card body that satisfies both the story gate and the path gate."""
     lines = ["## Objective", "test card", "", "## Scope", "IN:"]
     lines += [f"- `{p}`" for p in paths]
-    lines += ["OUT:", "- none", "", "## Acceptance criteria", "none"]
+    lines += [
+        "OUT:",
+        "- none",
+        "",
+        "## Acceptance criteria",
+        "- none",
+        "",
+        "## Test gate",
+        "- `true`",
+        "",
+        "## Constraints",
+        "- none",
+        "",
+        "## Evidence required",
+        "- a line of real output",
+        "",
+        "## Failure modes to watch",
+        "- none",
+    ]
     return "\n".join(lines)
 
 
@@ -361,3 +380,55 @@ def test_cli_reads_task_id_and_db_from_env(tmp_path):
     )
     assert proc.returncode == 10
     assert proc.stdout.strip() == "SKIP t_aaa00002: path conflict with t_aaa00001"
+
+
+def test_resolve_board_db_prefers_the_boards_own_file(tmp_path, monkeypatch):
+    """$HERMES_KANBAN_DB can name another board's DB; the board file wins."""
+    home = tmp_path / ".hermes"
+    board_db = home / "kanban" / "boards" / "demo-board" / "kanban.db"
+    board_db.parent.mkdir(parents=True)
+    make_db(board_db, [])
+    other = make_db(tmp_path / "other.db", [])
+    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("HERMES_KANBAN_DB", str(other))
+
+    resolved, warning = gate.resolve_board_db("demo-board")
+
+    assert resolved == board_db
+    assert warning is not None and "demo-board" in warning
+
+
+def test_resolve_board_db_falls_back_to_env_when_board_has_no_file(tmp_path, monkeypatch):
+    home = tmp_path / ".hermes"
+    home.mkdir()
+    other = make_db(tmp_path / "other.db", [])
+    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("HERMES_KANBAN_DB", str(other))
+
+    resolved, warning = gate.resolve_board_db("no-such-board")
+
+    assert resolved == other
+    assert warning is None
+
+
+def test_env_db_from_another_board_still_denies(tmp_path, monkeypatch):
+    """End to end: a board file exists, env points elsewhere, the gate still denies."""
+    home = tmp_path / ".hermes"
+    board_db = home / "kanban" / "boards" / "demo-board" / "kanban.db"
+    board_db.parent.mkdir(parents=True)
+    make_db(
+        board_db,
+        [
+            ("t_bbb00001", "running", scope("src/y.cs")),
+            ("t_bbb00002", "ready", scope("./src/y.cs")),
+        ],
+    )
+    decoy = make_db(tmp_path / "decoy.db", [("t_bbb00001", "ready", scope("src/y.cs"))])
+    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("HERMES_KANBAN_DB", str(decoy))
+    monkeypatch.setenv("HERMES_KANBAN_TASK_ID", "t_bbb00002")
+    monkeypatch.setenv("HERMES_KANBAN_BOARD", "demo-board")
+
+    rc = gate.main([])
+
+    assert rc == 10
