@@ -130,6 +130,39 @@ These are operator-confirmed, not synthesized. Each is the current shipped shape
   `scripts/package-release.sh` + `scripts/verify-package.sh` gate the package; a missing DLL or
   map fails the gate rather than shipping silently weapons-off.
 
+### W6 unmapped report — bounded, thread-safe, per-session (t_3ea650e5)
+
+The Diagnostics/Weapons "unmapped events" report answers "which tap id did the game fire that the
+cue map does not know, and what did the raw tap line look like?". It is one row per **distinct**
+unmapped event id — first-seen wall clock, the exact raw tap line of the FIRST sighting, and the
+number of occurrences folded into that row — ordered by first-seen (ties by id).
+
+- **Bounded memory.** `UnmappedReportLog.Capacity = 10` rows, matching PRD URI-4 ("last 10 unmapped
+  IDs"). Eviction policy: the report keeps the 10 most recent distinct ids **by first-seen**; when a
+  new distinct id arrives and the report is full, the row with the **oldest first-seen** (ties: the
+  lowest id) is evicted and the eviction count increments. A re-sighting of a still-retained id is a
+  count update only — it never re-sorts the row and never evicts. Rows are published in first-seen
+  order, ties by id, whatever order they arrived in. This mirrors the sibling `RefusalLog` (same
+  lock, oldest-dropped) rather than introducing a second convention; only the capacity differs,
+  because the two feeds answer different requirements.
+- **No silent truncation.** The aggregate `Unmapped` counter is the engine's own and counts **every**
+  occurrence, including ids whose rows were evicted. The report header states
+  "showing the last N of M distinct unmapped ids (K older ids evicted — this report is truncated)"
+  whenever K > 0, and points at the counters-grid row for the occurrence total. There is exactly one
+  aggregate total on screen; the report never prints a competing one.
+- **Thread safety.** The report is read and written behind one lock (`UnmappedReportLog`), so
+  `WeaponsRuntime.SnapshotStatus()` — the UI refresh path — cannot throw while the reactor records
+  unmapped traffic. Before this, enumerating the live dictionary threw `ArgumentException` under
+  load, the panel logged `weapons: panel refresh failed`, and the panel silently stopped updating:
+  the exact silent-state failure W6 exists to prevent.
+- **Lifetime: per runtime session, deliberately.** The report is in-memory only. It is cleared on
+  runtime start and by `ResetCounters()`, exactly like the counters, and it is never persisted. A
+  restart at the live `StartAtTail=true` convention therefore shows 0 rows and 0 counter; replaying a
+  capture re-stamps first-seen from the replay. The reason is the same one that governs the rest of
+  the diagnostics surface: the runtime reports only what it actually observed, and a persisted report
+  would show unmapped ids from a session this runtime never ran — state the operator could not
+  reconcile with the live tap stream.
+
 ## R3.7 Offsets and single-instance (W12, W13)
 
 Version drift is the top failure mode in this project, so startup now proves the table matches

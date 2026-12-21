@@ -96,7 +96,7 @@ public sealed partial class WeaponsRuntime : IDisposable
 
     private long _tapOffset;              // byte watermark into the tap log (complete lines only)
     private DateTime _tapStampUtc;        // last-write stamp at the watermark (replacement detection)
-    private readonly Dictionary<uint, UnmappedReportEntry> _unmapped = new(); // deduped by event id
+    private readonly UnmappedReportLog _unmapped = new(); // bounded, locked: last N distinct ids (t_3ea650e5)
     private readonly RefusalLog _refusals = new();   // t_db9ab802: last N refused events + counts
     private long _lastTickMs;
     private string? _journalSig;          // (newest journal file, length, mtime) change detector
@@ -165,11 +165,12 @@ public sealed partial class WeaponsRuntime : IDisposable
     /// first-seen wall clock, the exact raw tap line that produced the first sighting, and how many
     /// occurrences the row has folded in since (duplicates update the count, never add a row).
     /// First-seen order; empty when nothing unmapped has been reported.
+    ///
+    /// BOUNDED (t_3ea650e5): at most <see cref="UnmappedReportLog.Capacity"/> rows, oldest
+    /// first-seen evicted first — see <see cref="UnmappedReportLog"/> for the policy. Read through
+    /// the report's lock, so this is safe to call from the UI thread while the reactor records.
     /// </summary>
-    public IReadOnlyList<UnmappedReportEntry> UnmappedReport => _unmapped.Values
-        .OrderBy(r => r.FirstSeenUtc)
-        .ThenBy(r => r.Id)
-        .ToArray();
+    public IReadOnlyList<UnmappedReportEntry> UnmappedReport => _unmapped.Snapshot().Entries;
 
     /// <summary>
     /// Fired shots refused because their FAMILY has no measured envelope (t_6da02fdb item 4). They
@@ -239,15 +240,23 @@ public sealed partial class WeaponsRuntime : IDisposable
         int Confirmed,          // SessionGuard.Confirmed
         int Started,            // HapticScheduler.Started
         int Stopped,            // HapticScheduler.Stopped
-        IReadOnlyList<UnmappedReportEntry> UnmappedEvents, // distinct unmapped ids + first-seen + raw line
+        IReadOnlyList<UnmappedReportEntry> UnmappedEvents, // distinct unmapped ids + first-seen + raw line (bounded)
+        int UnmappedDistinctIds,                           // distinct unmapped ids recorded this session (retained + evicted)
+        int UnmappedEvicted,                               // rows the cap dropped => the report is truncated
         IReadOnlyList<RefusalEntry> Refusals,              // last N refused events (t_db9ab802)
         IReadOnlyDictionary<RefusalCode, int> RefusalCounts); // counts by reason code, same buffer
 
-    /// <summary>Build today's status snapshot. Never throws from an inert/stopped runtime.</summary>
+    /// <summary>
+    /// Build today's status snapshot. Never throws from an inert/stopped runtime — including while
+    /// the reactor thread is recording unmapped events (the report and the refusal buffer are both
+    /// read under their own locks; QA t_fb56d04e caught the unlocked enumeration throwing
+    /// ArgumentException out of this method and silently killing the panel refresh).
+    /// </summary>
     public StatusSnapshot SnapshotStatus()
     {
         var engine = _weaponRuntime?.Engine;
         var guard = _weaponRuntime?.Guard;
+        var report = _unmapped.Snapshot();   // one consistent read of rows + totals
         return new StatusSnapshot(
             Active: !Inert && !_stopped && _scheduler is not null && _weaponRuntime is not null,
             OffReason: Inert
@@ -269,7 +278,9 @@ public sealed partial class WeaponsRuntime : IDisposable
             guard?.Confirmed ?? 0,
             _scheduler?.Started ?? 0,
             _scheduler?.Stopped ?? 0,
-            UnmappedReport,
+            report.Entries,
+            report.DistinctIds,
+            report.Evicted,
             _refusals.Snapshot(),
             _refusals.Counts());
     }
@@ -285,7 +296,10 @@ public sealed partial class WeaponsRuntime : IDisposable
         _scheduler?.ResetCounters();
         _commandCount = 0;
         _auditionCount = 0;
-        _unmapped.Clear(); // the report tracks the live session exactly like the counters do
+        // Per runtime session, like the counters: the report is in-memory only and is cleared here
+        // and on runtime start. Nothing is persisted, so a restart shows 0 rows / 0 counter and a
+        // replay re-stamps first-seen — documented in docs/WEAPON-HAPTICS-DESIGN-R3.md (W6).
+        _unmapped.Clear();
     }
 
     /// <summary>
@@ -630,25 +644,13 @@ public sealed partial class WeaponsRuntime : IDisposable
     /// last-seen — it never creates a second row. An id the map never named carries no family (the
     /// UI reads it as "(unknown)"); an id whose FAMILY has no measured envelope does, so the
     /// operator can see which row of the map is missing.
+    ///
+    /// The report is BOUNDED (<see cref="UnmappedReportLog.Capacity"/> rows, oldest first-seen
+    /// evicted first) and locks internally, so this is safe against a concurrent UI snapshot
+    /// (t_3ea650e5), while the family survives a repeat sighting (t_6da02fdb).
     /// </summary>
     private void RecordUnmapped(uint id, string family, string rawLine, DateTime seenUtc)
-    {
-        if (_unmapped.TryGetValue(id, out var existing))
-        {
-            _unmapped[id] = existing with
-            {
-                Occurrences = existing.Occurrences + 1,
-                LastSeenUtc = seenUtc,
-                // A later sighting may be the one that can name the family; never blank a known one.
-                Family = existing.Family.Length > 0 ? existing.Family : family,
-            };
-        }
-        else
-        {
-            _unmapped[id] = new UnmappedReportEntry(
-                id, family, seenUtc, rawLine, 1, seenUtc);
-        }
-    }
+        => _unmapped.Record(id, family, rawLine, seenUtc);
 
     /// <summary>The shared per-hit pipeline (live events and drain-end collapsed flushes).</summary>
     private void HandleHit(WeaponHit hit, long atMs, string rawLine = "")

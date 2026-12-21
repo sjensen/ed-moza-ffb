@@ -57,6 +57,8 @@ namespace EdMoza.AvaloniaUI.ViewModels
         private int _duplicates;
         private int _unmapped;
         private IReadOnlyList<UnmappedReportRow> _unmappedReport = Array.Empty<UnmappedReportRow>();
+        private int _unmappedDistinct;
+        private int _unmappedEvicted;
         private IReadOnlyList<RefusalRow> _refusalRows = Array.Empty<RefusalRow>();
         private IReadOnlyList<RefusalCountRow> _refusalCounts = EmptyCounts();
         private int _rateCapped;
@@ -122,10 +124,63 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 _unmappedReport = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HasUnmappedReport));
+                OnPropertyChanged(nameof(UnmappedReportSummary));
             }
         }
 
         public bool HasUnmappedReport => _unmappedReport.Count > 0;
+
+        /// <summary>
+        /// Distinct unmapped ids the runtime has recorded this session (retained rows + evicted).
+        /// </summary>
+        public int UnmappedDistinct
+        {
+            get => _unmappedDistinct;
+            private set
+            {
+                if (_unmappedDistinct == value) return;
+                _unmappedDistinct = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(UnmappedReportSummary));
+            }
+        }
+
+        /// <summary>
+        /// Rows the report's cap has dropped. Non-zero means the visible rows are NOT the complete
+        /// set and the header says so — an id never disappears without the operator being told.
+        /// </summary>
+        public int UnmappedEvicted
+        {
+            get => _unmappedEvicted;
+            private set
+            {
+                if (_unmappedEvicted == value) return;
+                _unmappedEvicted = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(UnmappedReportSummary));
+            }
+        }
+
+        /// <summary>
+        /// The report's own self-describing header: how many rows are shown out of how many distinct
+        /// ids the session recorded, whether the report was truncated, and which row above carries
+        /// the occurrence total. It deliberately does NOT print a second total — the counters grid's
+        /// "Unmapped" row stays the one aggregate the operator reads.
+        /// </summary>
+        public string UnmappedReportSummary
+        {
+            get
+            {
+                if (_unmappedReport.Count == 0) return "";
+                var shown = $"showing the last {_unmappedReport.Count} of {_unmappedDistinct} distinct unmapped ids";
+                var truncated = _unmappedEvicted > 0
+                    ? $" ({_unmappedEvicted} older id{(_unmappedEvicted == 1 ? "" : "s")} evicted — this report is truncated)"
+                    : "";
+                return $"Unmapped events — {shown}{truncated}. One row per distinct id, oldest first-seen " +
+                       "first; repeats fold into that row's xN. The 'Unmapped' counter above is the total " +
+                       "occurrences, including repeats and evicted ids.";
+            }
+        }
 
         /// <summary>
         /// W18 (t_db9ab802): the last N refused events (id, family, reason code, distance,
@@ -272,6 +327,8 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 TapLogText = config.Weapons.TapLog;
                 TapAgeText = "";
                 UnmappedReport = Array.Empty<UnmappedReportRow>();
+                UnmappedDistinct = 0;
+                UnmappedEvicted = 0;
                 RefusalRows = Array.Empty<RefusalRow>();
                 RefusalCounts = EmptyCounts();
                 SetCounters(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -295,6 +352,8 @@ namespace EdMoza.AvaloniaUI.ViewModels
             TapLogText = snap.TapLog;
             TapAgeText = FormatTapAge(snap.LastEventUtc);
             UnmappedReport = snap.UnmappedEvents.Select(FormatUnmappedRow).ToArray();
+            UnmappedDistinct = snap.UnmappedDistinctIds;
+            UnmappedEvicted = snap.UnmappedEvicted;
             RefusalRows = snap.Refusals.Select(FormatRefusalRow).ToArray();
             RefusalCounts = BuildCountRows(snap.RefusalCounts);
 

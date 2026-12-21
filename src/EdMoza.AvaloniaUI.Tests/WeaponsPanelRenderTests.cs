@@ -245,4 +245,170 @@ public class WeaponsPanelRenderTests
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch { } }
     }
+
+    // ---- t_3ea650e5: the unmapped-event report must RENDER, not just count ---------------
+
+    /// <summary>A tap log line in the v2 format EdMoza.Tap writes (kind 1 = post/shot).</summary>
+    private static string TapLine(ulong seq, long tick, uint id, ulong obj)
+        => $"ev seq={seq} tick={tick} id={id} obj={obj} kind=1 sem=1 d=0.00 az=0.00 fl=1";
+
+    /// <summary>
+    /// The report block renders ONE ROW PER DISTINCT unmapped id, and each row shows the id, the
+    /// first-seen clock, the folded occurrence count, and the EXACT raw tap line of the FIRST
+    /// sighting (never the repeat's). A count-only panel was the defect this card exists to fix,
+    /// so the probe asserts the rendered text, not the view-model shape.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task WeaponsView_RendersUnmappedReport_OneRowPerDistinctId_WithFirstSightingRawLine()
+    {
+        var dir = TempDir("unmapped");
+        try
+        {
+            WriteCueMap(dir);
+            var first999 = TapLine(1, 1000, 999, 100);
+            var repeat999 = TapLine(2, 1010, 999, 200);
+            var first1000 = TapLine(3, 1020, 1000, 300);
+            var mapped = TapLine(4, 1030, 101, 400);   // 101 is in the cue map: never in the report
+            File.WriteAllText(Path.Combine(dir, "tap.log"),
+                string.Join("\n", first999, repeat999, first1000, mapped) + "\n");
+
+            var runtime = StartRuntime(dir, out _);
+            runtime.Step();
+
+            var vm = new WeaponsViewModel(() => runtime, () => SharedConfig(true), () => true, _ => { });
+            var view = new WeaponsView { DataContext = vm };
+            var window = new Window { Width = 1200, Height = 800, Content = view };
+            await HeadlessUiHarness.ShowAndSettleAsync(window);
+
+            vm.Refresh();
+            await HeadlessUiHarness.SettleAsync();
+
+            // One row per DISTINCT id (999 twice + 1000 once => two rows), the mapped id absent.
+            Assert.Equal(2, vm.UnmappedReport.Count);
+            Assert.Equal(3, vm.Unmapped);   // the aggregate counts all three occurrences, repeats included
+
+            var texts = HeadlessUiHarness.Descendants(view)
+                .OfType<TextBlock>()
+                .Select(t => t.Text ?? "")
+                .ToList();
+
+            // Each row's summary carries id=, first= and the folded xN count.
+            Assert.Contains(texts, t => t.Contains("id=999") && t.Contains("first=") && t.Contains("x2"));
+            Assert.Contains(texts, t => t.Contains("id=1000") && t.Contains("first=") && t.Contains("x1"));
+
+            // The raw tap line rendered is the FIRST sighting's line — not the repeat's.
+            Assert.Contains(first999, texts);
+            Assert.Contains(first1000, texts);
+            Assert.DoesNotContain(repeat999, texts);
+
+            // The report is self-describing: it says how many distinct ids it is showing and that
+            // the counters-grid row above is the occurrence total (no competing second total).
+            var header = HeadlessUiHarness.FindByName<TextBlock>(view, "UnmappedReportHeader");
+            Assert.NotNull(header);
+            Assert.True(header!.IsVisible);
+            Assert.Contains("last 2 of 2 distinct unmapped ids", header.Text);
+            Assert.DoesNotContain("older ids evicted", header.Text);   // nothing dropped yet
+            Assert.Contains("Unmapped", header.Text);        // points at the existing counter row
+
+            window.Close();
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch { } }
+    }
+
+    /// <summary>
+    /// When the report is truncated the panel SAYS SO: the header reports the evicted count and the
+    /// rendered rows are exactly the cap (oldest first-seen dropped), while the counters-grid row
+    /// still shows every occurrence. No id disappears without the operator being told.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task WeaponsView_ReportsTruncation_WhenMoreDistinctIdsThanTheCap()
+    {
+        var dir = TempDir("truncated");
+        try
+        {
+            WriteCueMap(dir);
+            const int cap = UnmappedReportLog.Capacity;
+            const int extra = 2;
+            var lines = Enumerable.Range(0, cap + extra)
+                .Select(i => TapLine((ulong)(i + 1), 1000 + i * 10, (uint)(7000 + i), 100))
+                .ToArray();
+            File.WriteAllText(Path.Combine(dir, "tap.log"), string.Join("\n", lines) + "\n");
+
+            var runtime = StartRuntime(dir, out _);
+            runtime.Step();
+
+            var vm = new WeaponsViewModel(() => runtime, () => SharedConfig(true), () => true, _ => { });
+            var view = new WeaponsView { DataContext = vm };
+            var window = new Window { Width = 1200, Height = 800, Content = view };
+            await HeadlessUiHarness.ShowAndSettleAsync(window);
+
+            vm.Refresh();
+            await HeadlessUiHarness.SettleAsync();
+
+            Assert.Equal(cap, vm.UnmappedReport.Count);          // bounded
+            Assert.Equal(cap + extra, vm.Unmapped);              // every occurrence still counted
+            Assert.Equal(extra, vm.UnmappedEvicted);
+
+            var header = HeadlessUiHarness.FindByName<TextBlock>(view, "UnmappedReportHeader");
+            Assert.NotNull(header);
+            Assert.True(header!.IsVisible);
+            Assert.Contains($"last {cap} of {cap + extra} distinct unmapped ids", header.Text);
+            Assert.Contains($"{extra} older ids evicted", header.Text);
+            Assert.Contains("truncated", header.Text);
+
+            // The two oldest first-seen ids are the ones that were dropped.
+            var texts = HeadlessUiHarness.Descendants(view).OfType<TextBlock>()
+                .Select(t => t.Text ?? "").ToList();
+            Assert.DoesNotContain(texts, t => t.Contains("id=7000"));
+            Assert.DoesNotContain(texts, t => t.Contains("id=7001"));
+            Assert.Contains(texts, t => t.Contains($"id={7000 + cap + extra - 1}"));
+
+            window.Close();
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch { } }
+    }
+
+    /// <summary>
+    /// Nothing unmapped => the report block renders NOTHING (no header, no empty list frame).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task WeaponsView_RendersNoUnmappedReport_WhenNothingIsUnmapped()
+    {
+        var dir = TempDir("nounmapped");
+        try
+        {
+            WriteCueMap(dir);
+            File.WriteAllText(Path.Combine(dir, "tap.log"),
+                TapLine(1, 1000, 101, 100) + "\n");   // mapped pulse only
+
+            var runtime = StartRuntime(dir, out _);
+            runtime.Step();
+
+            var vm = new WeaponsViewModel(() => runtime, () => SharedConfig(true), () => true, _ => { });
+            var view = new WeaponsView { DataContext = vm };
+            var window = new Window { Width = 1200, Height = 800, Content = view };
+            await HeadlessUiHarness.ShowAndSettleAsync(window);
+
+            vm.Refresh();
+            await HeadlessUiHarness.SettleAsync();
+
+            Assert.False(vm.HasUnmappedReport);
+            Assert.Empty(vm.UnmappedReport);
+
+            var header = HeadlessUiHarness.FindByName<TextBlock>(view, "UnmappedReportHeader");
+            Assert.NotNull(header);
+            Assert.False(header!.IsVisible);
+
+            var list = HeadlessUiHarness.FindByName<ItemsControl>(view, "UnmappedReportList");
+            Assert.NotNull(list);
+            Assert.False(list!.IsVisible);
+
+            // No row text leaked into the rendered tree.
+            Assert.DoesNotContain(HeadlessUiHarness.Descendants(view).OfType<TextBlock>(),
+                t => (t.Text ?? "").Contains("id=") && (t.Text ?? "").Contains("first="));
+
+            window.Close();
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch { } }
+    }
 }
