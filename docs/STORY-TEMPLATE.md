@@ -17,7 +17,12 @@ version actually loaded by the runtime, and says 'unknown' when either is unavai
 ## Scope
 
 IN:
-- exact paths / modules / behaviours touched
+- exact paths / modules / behaviours touched — **one declared path per line**, repo-relative,
+  backticks optional (e.g. `src/EdMoza.Weapons/WeaponsRuntime.cs`, or `src/EdMoza.Weapons/` for a
+  whole directory). The dispatcher parses these lines and refuses to run this card while another
+  running card declares an overlapping path (`SKIP <id>: path conflict with <id>`); a card with no
+  declared paths is *unknown scope* and may only run when nothing else is running. See
+  `docs/FILE-OWNERSHIP.md` for the single-writer areas.
 
 OUT:
 - files and layers that must not be touched
