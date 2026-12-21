@@ -23,6 +23,29 @@ feature/config-schema ──┼────────────────�
 feature/sdk-adapter ────┤                 └────────────┘
 ```
 
+## Remote durability — every commit leaves this disk
+
+A commit that exists only on one machine is not saved; it is waiting to be lost. This is part of
+the process, not an optional nicety:
+
+1. **Every commit pushes itself.** The repo ships `scripts/git-hooks/post-commit`; enable it once
+   per clone:
+   ```
+   git config core.hooksPath scripts/git-hooks
+   ```
+   It pushes the current branch and tags, detached and quiet — an offline or rejected push never
+   blocks or fails the commit itself.
+2. **Work is not deliverable until it is pushed.** A card that calls `request-review` must have its
+   `wt/<task-id>` branch on `origin`, and the summary must cite the commit sha. A reviewer cannot
+   audit a commit that only exists on the author's machine.
+3. **Fresh clones must re-enable the hook** — `core.hooksPath` is local config. Check
+   `git config core.hooksPath` returns `scripts/git-hooks` before starting work.
+4. **Uncommitted edits are still at risk.** Workers hold changes in the working tree for minutes.
+   The WIP snapshot script (`~/.hermes/profiles/chief/scripts/edmoza-git-sync.sh`) commits dirty
+   state to `wip/autosave` and pushes it without touching the worktree; run it on a timer when
+   several workers are active.
+5. **Never force-push a shared branch.** `wip/autosave` is the only ref that may be rewritten.
+
 ## Review gate — no PASS, no merge
 
 A dev card is not finished when the code builds. It is finished when `judge` has recorded a

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Repo-tracked post-commit hook. Enable once per clone:
+#   git config core.hooksPath scripts/git-hooks
+#
+# Purpose: no commit may exist only on one disk. Every commit pushes its own
+# branch and tags. Detached and quiet — an offline or remote failure must never
+# block or fail the commit.
+LOG="${HOME}/.hermes/profiles/chief/logs/edmoza-git-push.log"
+(
+  sleep 1
+  echo "--- $(date -Is) $(git rev-parse --short HEAD) $(git rev-parse --abbrev-ref HEAD)" >> "$LOG"
+  git push --quiet origin HEAD >> "$LOG" 2>&1
+  git push --quiet --tags >> "$LOG" 2>&1
+) >/dev/null 2>&1 &
+exit 0
