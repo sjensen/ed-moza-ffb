@@ -204,16 +204,46 @@ deployed a fresh DLL over a stale XML and kept reading the dead table. Rules:
 1. **Every package build MUST run the gate on the PACKAGED output** (the `gui/` or full `edmoza-live-*`
    dir, not just the repo source):
    `python3 scripts/verify-release-package.py <package-dir>`
-   It verifies each `Offsets/Data/EliteDangerous64_Offsets.xml` copy (direct, `gui/`, `cli/`) against
-   the repo table: exists, whole-file sha256, and `Offset_0` root-pointer hash. Exit 0 = pass, 1 =
-   stale (mutation reported), 2 = missing/usage. `--self-check` proves the gate detects a mutation.
-   Tests: `python3 scripts/test_verify_release_package.py`.
+   It verifies **BOTH** required copies — `gui/Offsets/Data/EliteDangerous64_Offsets.xml` and
+   `cli/Offsets/Data/EliteDangerous64_Offsets.xml` — against the repo table: exists, whole-file
+   sha256, and `Offset_0` root-pointer hash. A flat `Offsets/Data/` copy at the package root is
+   optional but hash-checked when present. **A package carrying only ONE of the two copies FAILS**
+   (naming the missing one) — a one-dir package is the same 4.5.0.2 class of miss one directory over
+   (t_1613ac09). Exit 0 = pass, 1 = stale/missing copy (mutation reported), 2 = usage or repo source
+   table missing. `--self-check` proves all five layouts: fresh PASSES; mutated `Offset_0`, gui-only,
+   cli-only and neither-copy all FAIL with a named reason. Tests:
+   `python3 scripts/test_verify_release_package.py`.
+   **The gate is WIRED INTO the pipeline** (t_1613ac09 — before this it was a script nobody called):
+   - `scripts/package-release.sh` step 11 runs it on `$OUT` after `verify-package.sh`, under `set -e`,
+     so a release cannot be produced with a missing/stale table;
+   - `scripts/verify-package.sh` Check 5 runs it too, so invoking the weapons-completeness gate
+     directly also enforces offsets.
+   Wiring is asserted by `scripts/test_verify_release_package.py`
+   (`test_package_release_invokes_the_offsets_gate_on_the_output`,
+   `test_verify_package_invokes_the_offsets_gate`,
+   `test_gate_runs_after_the_layout_checks_in_package_release`) — a gate that
+   nothing calls is not a gate. Proven end-to-end on 2026-12-21: a fresh publish
+   runs the gate and reports PASS; a package whose `cli/` table was mutated
+   (`CopyToOutputDirectory=PreserveNewest` keeps a newer stale file, the real
+   drift case) makes `package-release.sh` exit 1 at Check 5.
 2. Startup tells you which table is in play: the bridge logs `mem: offsets <version> (<source>)` at
    info level (e.g. `mem: offsets 4.5.0.2 (wagnard-xml)`) on both the GUI route and the memscan CLI
    route. Grep `bridge.log` for `mem: offsets` — no scan needed to know the table.
 3. `EdMoza.AvaloniaUI` is single-instance: a second launch exits 0 without opening a second engine
    and raises the running window (named mutex `Local\EdMoza.AvaloniaUI.single-instance.v1` + named
    pipe raise). Headless test suites never construct the default name, so CI is unaffected.
+   **A refused launch is VISIBLE, not silent** (t_1613ac09): it writes
+   `single-instance refusal: … (window raise delivered|NOT delivered; exiting 0 without starting the
+   app)` at error level to the SAME `bridge.log` the running instance uses (`logging.file`, else
+   `%LOCALAPPDATA%\EDMozaBridge\bridge.log` — grep it for `single-instance refusal`), and shows the
+   operator a message box. If the raise could not be delivered the text says so explicitly ("could
+   NOT be signalled — switch to the existing window from the task bar") instead of implying success.
+   Set `EDMOZA_SUPPRESS_REFUSAL_DIALOG=1` for headless/automated runs (the log line and stderr still
+   carry it). The cross-process contract is tested for real by
+   `src/EdMoza.SingleInstanceProbe` (a second OS process) via
+   `SingleInstanceCrossProcessTests`; those tests are **Windows-only** (`[WindowsFact]` skips with a
+   reason elsewhere) because on Linux a second process does not see the held named mutex — production
+   ships win-x64, and a green-but-unverified Linux run would hide a lost contract.
 
 ---
 

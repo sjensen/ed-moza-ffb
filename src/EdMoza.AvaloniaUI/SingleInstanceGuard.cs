@@ -65,18 +65,27 @@ namespace EdMoza.AvaloniaUI
         /// so the app can hop to the UI thread and activate its window.</summary>
         public Action? BringToFront { set { _bringToFront = value; } }
 
-        /// <summary>Second launch: connect to the running instance's watcher pipe
-        /// (best effort — if the first instance is already gone the raise is a
-        /// no-op that times out quietly).</summary>
-        public void Raise()
+        /// <summary>Second launch: connect to the running instance's watcher pipe.
+        /// Returns TRUE when the running instance accepted the connection (the raise
+        /// was delivered — its window is being brought forward), FALSE when it could
+        /// not be signalled (first instance busy/gone, pipe error). The caller must
+        /// TELL THE OPERATOR which happened (t_1613ac09) instead of exiting silently.
+        /// 2 s is generous enough to cover a just-started first instance whose
+        /// watcher thread is still spinning up, so a fast double launch still lands.</summary>
+        public bool Raise()
         {
             try
             {
                 using var client = new NamedPipeClientStream(".", _pipeName, PipeDirection.Out);
-                client.Connect(500);
+                client.Connect(RaiseTimeoutMs);
+                return client.IsConnected;
             }
-            catch (Exception) { /* first instance already gone — nothing to raise */ }
+            catch (Exception) { return false; /* first instance already gone — nothing to raise */ }
         }
+
+        /// <summary>How long a second launch waits for the running instance to
+        /// accept the raise before reporting it as undeliverable.</summary>
+        public const int RaiseTimeoutMs = 2000;
 
         /// <summary>True exactly once if a raise landed before the MainWindow was
         /// assigned (the operator's race: second launch DURING first startup). The
