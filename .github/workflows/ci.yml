@@ -57,3 +57,17 @@ jobs:
         # Fails the job on ANY test failure. The solution already builds the test
         # projects; --no-build keeps the test run pinned to the warn-as-error build.
         run: dotnet test src/EdMozaHarness.sln -c Release --no-build --no-restore
+
+  ownership-map:
+    # Blocking drift guard for docs/FILE-OWNERSHIP.md: re-derives the table from
+    # 30 days of real git history and fails if the doc no longer matches it.
+    # Same check as scripts/tests/test_ownership_map_real.py and the pre-push hook.
+    name: ownership map drift check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the checker walks 30 days of history across all refs
+      - name: Check table against git history
+        run: python3 scripts/ownership_map.py --check docs/FILE-OWNERSHIP.md

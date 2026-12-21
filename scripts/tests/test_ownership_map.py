@@ -145,6 +145,15 @@ def test_cli_check_exits_1_on_drift_and_0_when_clean(repo: Path, tmp_path: Path)
     assert "OK: ownership table matches git history" in proc.stdout
 
 
+def test_header_count_drift_flags_contradiction():
+    doc = "> Window: last 30 days (136 non-merge commits, 53 files touched by more than one card)."
+    assert om.header_count_drift(doc, 137, 53) == [
+        "header says 136 non-merge commits; history has 137"
+    ]
+    assert om.header_count_drift(doc, 136, 53) == []
+    assert om.header_count_drift("> Window: last 30 days. No numbers here.", 137, 53) == []
+
+
 def test_cli_emit_prints_rows(repo: Path):
     commit(repo, "a.txt", "feat: one (t_aaaaaaaa)")
     commit(repo, "a.txt", "feat: two (t_bbbbbbbb)")

@@ -180,6 +180,34 @@ def diff(derived: dict[str, list[str]], documented: dict[str, list[str]]) -> Dri
     return drift
 
 
+HEADER_COUNTS_RE = re.compile(
+    r"(\d+)\s+non-merge commits,\s*(\d+)\s+files touched by more than one card"
+)
+
+
+def header_count_drift(markdown: str, commits: int, files: int) -> list[str]:
+    """Header numbers, when present, must match the derivation exactly.
+
+    The doc header no longer hard-codes counts (the checker reports them on
+    every run) because a hard-coded commit count drifts on the very next
+    commit.  If a number is ever added back, ``--check`` refuses to let it
+    contradict the checker.
+    """
+    match = HEADER_COUNTS_RE.search(markdown)
+    if not match:
+        return []
+    problems: list[str] = []
+    if int(match.group(1)) != commits:
+        problems.append(
+            f"header says {match.group(1)} non-merge commits; history has {commits}"
+        )
+    if int(match.group(2)) != files:
+        problems.append(
+            f"header says {match.group(2)} multi-card files; history yields {files}"
+        )
+    return problems
+
+
 def emit_rows(derived: dict[str, list[str]]) -> str:
     lines = []
     for path, cards in sorted(derived.items()):
@@ -213,8 +241,10 @@ def main(argv: Iterable[str] | None = None) -> int:
 
     if args.check:
         doc_path = Path(args.check)
-        documented = parse_doc(doc_path.read_text(encoding="utf-8"))
+        markdown = doc_path.read_text(encoding="utf-8")
+        documented = parse_doc(markdown)
         drift = diff(derived, documented)
+        header_problems = header_count_drift(markdown, derivation.commits, len(derived))
         if not args.quiet:
             print(
                 f"derived {len(derived)} multi-card files from {derivation.commits} commits "
@@ -236,12 +266,17 @@ def main(argv: Iterable[str] | None = None) -> int:
             print("MISSING CARD IDS (file is listed, but a card that touched it is not):")
             for path, cards in drift.missing_cards.items():
                 print(f"  {path}\tmissing: {', '.join(cards)}")
-        if drift.ok:
+        if header_problems:
+            print("HEADER COUNT DRIFT (numbers in the doc disagree with the checker):")
+            for problem in header_problems:
+                print(f"  {problem}")
+        if drift.ok and not header_problems:
             if not args.quiet:
                 print("OK: ownership table matches git history")
             return 0
         print(f"DRIFT: {len(drift.missing_files)} missing file(s), "
-              f"{len(drift.missing_cards)} row(s) with missing card ids")
+              f"{len(drift.missing_cards)} row(s) with missing card ids, "
+              f"{len(header_problems)} header mismatch(es)")
         return 1
     return 0
 
