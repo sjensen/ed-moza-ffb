@@ -61,6 +61,17 @@ public sealed class Cue
     public int Stride { get; set; } = 1;
 
     /// <summary>
+    /// Burst gate: a projectile weapon keeps posting its rounds for seconds after the trigger pull
+    /// (the round in flight, on several objects). Play only the first <see cref="BurstMax"/> posts of
+    /// a burst and ignore the rest until this many ms of silence have passed. 0 disables the gate.
+    /// Operator: "the stick is moving without me firing" — that was the flight tail, not new shots.
+    /// </summary>
+    public int BurstGapMs { get; set; }
+
+    /// <summary>How many posts at the head of a burst still play (2 = a twin-projectile gun).</summary>
+    public int BurstMax { get; set; } = 1;
+
+    /// <summary>
     /// Physical-mount identity shared by the ids of ONE hardpoint (W17, t_87c4ee5c). The tap posts one
     /// physical mount on many GameObjects (a cannon shot id fires on 12+ objects), so object-keyed
     /// binding lets every extra object consume a slot and exhaust the fit. When a non-empty mount is

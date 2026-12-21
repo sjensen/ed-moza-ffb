@@ -2467,11 +2467,23 @@ public sealed class EffectEngine
         // Gate: a prior/superseding scoop timeline is cancelled so rapid toggles
         // don't stack. Dispose the cadence timer and reset state; the new timeline
         // owns the block from here.
+        //
+        // The cancel MUST release the abandoned block. A rapid-fire voice (the SRV/fighter
+        // plasma repeater, ~110 ms cadence) re-fires this path every round, and the gate used
+        // to only dispose the timer: every round before the last one left its block holding a
+        // constant force, and the engine-trace showed exactly that (blocks 12/13 started, only
+        // 14 released). The base keeps a block forcing until it gets the stop op, so the stick
+        // drifted on its own. Operator: "the stick is moving without me firing".
+        int staleBlock = 0;
         lock (_scoopLock)
         {
+            if (_scoopPhases is not null && _scoopBlock > 0 &&
+                string.Equals(_scoopName, spec.Name, StringComparison.OrdinalIgnoreCase))
+                staleBlock = _scoopBlock;
             _scoopTimer?.Dispose();
             _scoopTimer = null;
         }
+        if (staleBlock > 0) EmitReleasesOnReset(spec.Name, staleBlock);
 
         int block = Allocate(spec.Name);
         lock (_scoopLock)

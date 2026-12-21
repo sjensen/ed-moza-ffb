@@ -317,16 +317,18 @@
       "stride": 1
     },
     {
-      "event_id": 760220200,
+      "event_id": 3798205069,
       "family": "repeater",
       "size": "medium",
       "voice": "weapon_repeater",
       "kind": "post",
       "magnitude": 0.75,
       "stride": 1,
+      "burst_gap_ms": 0,
+      "burst_max": 1,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "F63 Condor fighter capture 2026-12-21: plasma repeater, 5 bursts at ~110 ms cadence (distinct id from the SRV's 4004765271)"
+      "evidence": "F63 Condor shot id: one pull = one pair (two projectiles). No burst gate: the id only posts on real pulls, and holding the trigger must give a thump per round"
     }
   ],
   "ignored": [

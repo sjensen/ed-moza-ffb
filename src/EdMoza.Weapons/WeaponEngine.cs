@@ -55,6 +55,8 @@ public sealed class WeaponEngine
     private const int StopGraceMs = 150;
     public int IgnoredCount { get; private set; }
     public int StrideSkipped { get; private set; }
+    public int BurstSkipped { get; private set; }
+    private readonly Dictionary<uint, (long lastTick, int count)> _burst = new();
     private readonly Dictionary<uint, int> _strideCount = new();
     public int Released { get; private set; }
 
@@ -124,6 +126,32 @@ public sealed class WeaponEngine
             hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, cue.Voice,
                 cue.Family, cue.Size, cue.Kind, 0, "deduped"));
             return hits;
+        }
+
+        // Burst gate: projectile weapons keep posting their rounds for seconds after the trigger is
+        // released (the round in flight, reported on several game objects). Only the head of a burst
+        // is a real shot; the rest is the projectile still travelling. Operator: "the stick is moving
+        // without me firing".
+        if (cue.BurstGapMs > 0)
+        {
+            if (_burst.TryGetValue(e.EventId, out var burst))
+            {
+                var since = e.TickMs - burst.lastTick;
+                if (since <= cue.BurstGapMs)
+                {
+                    if (burst.count >= Math.Max(1, cue.BurstMax))
+                    {
+                        BurstSkipped++;
+                        _burst[e.EventId] = (e.TickMs, burst.count);
+                        hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, cue.Voice,
+                            cue.Family, cue.Size, cue.Kind, 0, "burst_skipped"));
+                        return hits;
+                    }
+                    _burst[e.EventId] = (e.TickMs, burst.count + 1);
+                }
+                else _burst[e.EventId] = (e.TickMs, 1);
+            }
+            else _burst[e.EventId] = (e.TickMs, 1);
         }
 
         // Stride: a twin-barrel weapon alternates its barrels, so one trigger pull posts two hits.
