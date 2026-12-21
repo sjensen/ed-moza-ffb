@@ -35,6 +35,10 @@ namespace EdMoza.AvaloniaUI.Tests;
 public sealed class FakeWriteNativeMoza : NativeMoza
 {
     public readonly List<int> SentCommandIds = new();     // every CommandSendSync id
+    // W18 review round 1: the id alone cannot distinguish FfbControl(StopAll=3) from
+    // StopCalculation(0)/ResetFreeAll(2) — every control op shares command id 610. Record the
+    // packed arguments too so a test can assert the ACTUAL op that reached the base.
+    public readonly ConcurrentQueue<(int CommandId, IReadOnlyList<FfbArgument> Args)> SentCommands = new();
     public int DeviceOpens;                                 // OpenFirstFlightBase calls DeviceOpen
     public int DeviceCloses;
     // t_6764c9f2: count session INITIALIZES so a test can prove a refused Test
@@ -81,6 +85,7 @@ public sealed class FakeWriteNativeMoza : NativeMoza
         long handle, int commandId, IReadOnlyList<FfbArgument> args, int timeoutMs)
     {
         SentCommandIds.Add(commandId);
+        SentCommands.Enqueue((commandId, args?.ToArray() ?? Array.Empty<FfbArgument>()));
         // Fail the targeted command id while a failure budget remains (-1 = forever).
         if (InvalidHandleCommandId != 0 && commandId == InvalidHandleCommandId
             && (InvalidHandleTimes == -1 || InvalidHandleTimes > 0))

@@ -43,9 +43,20 @@ public sealed class HapticScheduler
     private readonly List<(string Voice, long Expiry)> _impulses = new();
     private readonly int _silenceMs;
 
-    public int Started { get; private set; }
-    public int RefreshedNotRestarted { get; private set; }
-    public int Stopped { get; private set; }
+    // W18 (t_4e2c3eaa): the STOP-ALL press runs on the UI thread while the reactor's Step/Tick
+    // mutates the same _running/_impulses every <=10 ms. Without this gate a FlushAll enumerated
+    // the list while Tick's RemoveAll rewrote it, threw InvalidOperationException, and the panic
+    // path could silently leave a voice holding force. Every public member takes the gate, so a
+    // press and a tick can never interleave mid-mutation.
+    private readonly object _gate = new();
+
+    private int _started;
+    private int _refreshedNotRestarted;
+    private int _stopped;
+
+    public int Started { get { lock (_gate) return _started; } }
+    public int RefreshedNotRestarted { get { lock (_gate) return _refreshedNotRestarted; } }
+    public int Stopped { get { lock (_gate) return _stopped; } }
 
     public HapticScheduler(IHapticSink sink, int silenceMs = 600)
     {
@@ -61,27 +72,30 @@ public sealed class HapticScheduler
     /// </summary>
     public bool Submit(in HapticCommand cmd)
     {
-        if (cmd.Shape == "continuous")
+        lock (_gate)
         {
-            if (_running.ContainsKey(cmd.Voice))
+            if (cmd.Shape == "continuous")
             {
-                // The beam re-posts every ~500 ms. Re-striking the stick here is the bug this guards.
-                RefreshedNotRestarted++;
+                if (_running.ContainsKey(cmd.Voice))
+                {
+                    // The beam re-posts every ~500 ms. Re-striking the stick here is the bug this guards.
+                    _refreshedNotRestarted++;
+                    _running[cmd.Voice] = cmd.AtMs;
+                    return false;   // already running: this call did NOT start it — it refreshed it
+                }
                 _running[cmd.Voice] = cmd.AtMs;
-                return false;   // already running: this call did NOT start it — it refreshed it
+                _started++;
+                _sink.Play(cmd);
+                return true;
             }
-            _running[cmd.Voice] = cmd.AtMs;
-            Started++;
+
+            _started++;
+            // Overlap is by design (plasma tails), so the expiry is per shot and the stop waits for the
+            // LAST shot of that voice to finish rather than cutting the newest one short.
+            _impulses.Add((cmd.Voice, cmd.AtMs + Math.Max(cmd.SustainMs, MinImpulseMs)));
             _sink.Play(cmd);
             return true;
         }
-
-        Started++;
-        // Overlap is by design (plasma tails), so the expiry is per shot and the stop waits for the
-        // LAST shot of that voice to finish rather than cutting the newest one short.
-        _impulses.Add((cmd.Voice, cmd.AtMs + Math.Max(cmd.SustainMs, MinImpulseMs)));
-        _sink.Play(cmd);
-        return true;
     }
 
     /// <summary>
@@ -91,10 +105,13 @@ public sealed class HapticScheduler
     /// </summary>
     public void Refresh(string voice, long atMs)
     {
-        if (_running.ContainsKey(voice))
+        lock (_gate)
         {
-            _running[voice] = atMs;
-            RefreshedNotRestarted++;
+            if (_running.ContainsKey(voice))
+            {
+                _running[voice] = atMs;
+                _refreshedNotRestarted++;
+            }
         }
     }
 
@@ -104,56 +121,75 @@ public sealed class HapticScheduler
     /// </summary>
     public void Release(string voice, long atMs)
     {
-        if (!_running.Remove(voice)) return;
-        Stopped++;
-        _sink.Stop(voice, atMs, "audition");
+        lock (_gate)
+        {
+            if (!_running.Remove(voice)) return;
+            _stopped++;
+            _sink.Stop(voice, atMs, "audition");
+        }
     }
 
     /// <summary>Release continuous voices whose refresh stopped arriving, and impulses past their end.</summary>
     public void Tick(long nowMs)
     {
-        if (_impulses.Count > 0)
+        lock (_gate)
         {
-            _impulses.RemoveAll(e => e.Expiry + _silenceMs < nowMs);   // long forgotten
-            var done = _impulses
-                .GroupBy(e => e.Voice, StringComparer.Ordinal)
-                .Where(g => g.Max(e => e.Expiry) <= nowMs && !_running.ContainsKey(g.Key))
-                .Select(g => g.Key)
-                .ToList();
-            foreach (var voice in done)
+            if (_impulses.Count > 0)
             {
-                _impulses.RemoveAll(e => e.Voice == voice);
-                Stopped++;
-                _sink.Stop(voice, nowMs, "expired");
+                _impulses.RemoveAll(e => e.Expiry + _silenceMs < nowMs);   // long forgotten
+                var done = _impulses
+                    .GroupBy(e => e.Voice, StringComparer.Ordinal)
+                    .Where(g => g.Max(e => e.Expiry) <= nowMs && !_running.ContainsKey(g.Key))
+                    .Select(g => g.Key)
+                    .ToList();
+                foreach (var voice in done)
+                {
+                    _impulses.RemoveAll(e => e.Voice == voice);
+                    _stopped++;
+                    _sink.Stop(voice, nowMs, "expired");
+                }
             }
-        }
 
-        foreach (var kv in _running.ToList())
-        {
-            if (nowMs - kv.Value <= _silenceMs) continue;
-            _running.Remove(kv.Key);
-            Stopped++;
-            _sink.Stop(kv.Key, nowMs, "silence");
+            foreach (var kv in _running.ToList())
+            {
+                if (nowMs - kv.Value <= _silenceMs) continue;
+                _running.Remove(kv.Key);
+                _stopped++;
+                _sink.Stop(kv.Key, nowMs, "silence");
+            }
         }
     }
 
     public void Flush(long nowMs)
     {
-        foreach (var kv in _running.ToList())
+        lock (_gate)
         {
-            _running.Remove(kv.Key);
-            Stopped++;
-            _sink.Stop(kv.Key, nowMs, "flush");
+            foreach (var kv in _running.ToList())
+            {
+                _running.Remove(kv.Key);
+                _stopped++;
+                _sink.Stop(kv.Key, nowMs, "flush");
+            }
         }
     }
 
-    public bool IsRunning(string voice) => _running.ContainsKey(voice);
+    public bool IsRunning(string voice)
+    {
+        lock (_gate) return _running.ContainsKey(voice);
+    }
 
     /// <summary>How many voices are currently HELD (starter still live, awaiting release).</summary>
-    public int HeldVoices => _running.Count;
+    public int HeldVoices { get { lock (_gate) return _running.Count; } }
 
     /// <summary>How many DISTINCT voices have an impulse still in flight.</summary>
-    public int PendingImpulses => _impulses.Select(e => e.Voice).Distinct(StringComparer.Ordinal).Count();
+    public int PendingImpulses
+    {
+        get
+        {
+            lock (_gate)
+                return _impulses.Select(e => e.Voice).Distinct(StringComparer.Ordinal).Count();
+        }
+    }
 
     /// <summary>
     /// W18 (t_4e2c3eaa): the STOP-ALL release. Unlike <see cref="Flush"/> (shutdown, which only
@@ -163,16 +199,19 @@ public sealed class HapticScheduler
     /// </summary>
     public int FlushAll(long nowMs, string reason)
     {
-        var voices = new HashSet<string>(_running.Keys, StringComparer.Ordinal);
-        foreach (var impulse in _impulses) voices.Add(impulse.Voice);
-        _running.Clear();
-        _impulses.Clear();
-        foreach (var voice in voices)
+        lock (_gate)
         {
-            Stopped++;
-            _sink.Stop(voice, nowMs, reason);
+            var voices = new HashSet<string>(_running.Keys, StringComparer.Ordinal);
+            foreach (var impulse in _impulses) voices.Add(impulse.Voice);
+            _running.Clear();
+            _impulses.Clear();
+            foreach (var voice in voices)
+            {
+                _stopped++;
+                _sink.Stop(voice, nowMs, reason);
+            }
+            return voices.Count;
         }
-        return voices.Count;
     }
 
     /// <summary>Shortest lifetime an impulse is allowed before the scheduler releases it.</summary>
@@ -181,8 +220,11 @@ public sealed class HapticScheduler
     /// <summary>Zero the play/refresh/stop tallies (W15 UI "reset counters" button).</summary>
     public void ResetCounters()
     {
-        Started = 0;
-        RefreshedNotRestarted = 0;
-        Stopped = 0;
+        lock (_gate)
+        {
+            _started = 0;
+            _refreshedNotRestarted = 0;
+            _stopped = 0;
+        }
     }
 }

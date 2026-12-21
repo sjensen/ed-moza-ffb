@@ -199,4 +199,120 @@ public class StopAllForcesTests
         var sched = new HapticScheduler(new RecordingSink());
         Assert.Equal(0, sched.FlushAll(100, "stop-all"));
     }
+
+    // ---- W18 review round 1: the panic press races the <=10 ms reactor ----------------------
+    //
+    // HapticScheduler is mutated by the reactor task (Submit/Tick every <=10 ms) while the panic
+    // press calls FlushAll from the UI thread. Before the gate was added, FlushAll enumerated
+    // _impulses while Tick's RemoveAll rewrote it, threw InvalidOperationException, and the press
+    // still reported a release — i.e. a stop could be lost with force left on the stick.
+
+    [Fact]
+    public async Task Scheduler_FlushAll_IsSerialised_Against_Concurrent_Submit_And_Tick()
+    {
+        var sink = new ConcurrentRecordingSink();
+        var scheduler = new HapticScheduler(sink);
+        const int seedVoices = 4;
+        for (int i = 0; i < seedVoices; i++)
+        {
+            var voice = $"weapon_seed_{i}";
+            scheduler.Submit(new HapticCommand(100 + i, voice, 0.5, 10, 80,
+                i % 2 == 0 ? "continuous" : "post", 0, "seed"));
+        }
+
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(750));
+        var failures = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
+
+        var producer = Task.Run(() =>
+        {
+            long t = 100;
+            try
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    t += 10;
+                    for (int i = 0; i < 6; i++)
+                        scheduler.Submit(new HapticCommand(t + i, $"weapon_hot_{i}", 0.5, 10, 80,
+                            i % 3 == 0 ? "continuous" : "post", 0, "hot"));
+                    scheduler.Tick(t);
+                }
+            }
+            catch (Exception e) { failures.Enqueue(e); }
+        });
+
+        try
+        {
+            while (!stop.IsCancellationRequested)
+                scheduler.FlushAll(200, "stop-all");
+        }
+        catch (Exception e) { failures.Enqueue(e); }
+
+        await producer;
+        Assert.Empty(failures);
+
+        // The final press must leave nothing behind, and no voice that was ever played may be
+        // missing its stop (that is what "a stop was lost" means on the rig).
+        scheduler.FlushAll(300, "stop-all");
+        Assert.Equal(0, scheduler.HeldVoices);
+        Assert.Equal(0, scheduler.PendingImpulses);
+        Assert.Empty(sink.Played.Except(sink.Stopped));
+    }
+
+    [Fact]
+    public void StopAllForces_While_The_Reactor_Steps_ReleasesEverything_AndNeverFailsTheFlush()
+    {
+        // Live reactor (ManualStep=false) drives Step/Tick every <=10 ms against the same
+        // HapticScheduler the panic press flushes. The press must never throw, never log a
+        // scheduler-flush failure, and must leave nothing held.
+        var sandbox = LiveSandbox();
+        var sink = new ConcurrentRecordingSink();
+        var logLines = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var options = new WeaponsRuntimeOptions
+        {
+            Enabled = true,
+            TapLogPath = Path.Combine(sandbox, "tap.log"),
+            JournalDir = Path.Combine(sandbox, "journal"),
+            CueMapPath = Path.Combine(sandbox, "cue-map.json"),
+            StartAtTail = false,
+            ManualStep = false,
+        };
+
+        using var runtime = Assert.IsType<WeaponsRuntime>(
+            WeaponsRuntime.TryStart(options, TestRepo.NewEngine(), sink, m => logLines.Enqueue(m)));
+
+        // Wait for the reactor to drain the capture and leave a beam held.
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline && (runtime.Scheduler?.HeldVoices ?? 0) == 0)
+            Thread.Sleep(10);
+        Assert.True(runtime.Scheduler!.HeldVoices >= 1, "the reactor must have started a held voice");
+
+        int presses = 0;
+        for (int i = 0; i < 300; i++)
+        {
+            var result = runtime.StopAllForces(); // must never throw out of the panic path
+            if (result.VoicesReleased >= 0) presses++;
+        }
+
+        Assert.Equal(300, presses);
+        Assert.DoesNotContain(logLines, l => l.Contains("flush failed", StringComparison.OrdinalIgnoreCase));
+
+        // A final press with the reactor still stepping must leave nothing holding force.
+        runtime.StopAllForces();
+        Assert.Equal(0, runtime.Scheduler!.HeldVoices);
+        Assert.Equal(0, runtime.Scheduler!.PendingImpulses);
+    }
+
+    /// <summary>Thread-safe RecordingSink: the reactor plays/stops while the test presses stop-all.</summary>
+    private sealed class ConcurrentRecordingSink : IHapticSink
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _played = new();
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _stopped = new();
+
+        public IReadOnlyCollection<string> Played => _played.Distinct().ToArray();
+        public IReadOnlyCollection<string> Stopped => _stopped.Distinct().ToArray();
+
+        public void Play(in HapticCommand command) => _played.Enqueue(command.Voice);
+
+        public void Stop(string voice, long atMs, string reason) => _stopped.Enqueue(voice);
+    }
 }

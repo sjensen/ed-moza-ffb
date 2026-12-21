@@ -236,7 +236,14 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 // the PropertyChanged notification is marshaled to the UI thread.
                 if (_ffbWritePathActive == value) return;
                 _ffbWritePathActive = value;
-                Ui(() => OnPropertyChanged(nameof(FfbWritePathActive)));
+                Ui(() =>
+                {
+                    OnPropertyChanged(nameof(FfbWritePathActive));
+                    // W18 (t_4e2c3eaa): the panic control's enablement IS write-path availability —
+                    // a press must be possible with no weapons runtime (a force stranded by an
+                    // earlier session is exactly what FfbControl(StopAll) clears).
+                    OnPropertyChanged(nameof(StopAllForcesEnabled));
+                });
             }
         }
 
@@ -400,8 +407,11 @@ namespace EdMoza.AvaloniaUI.ViewModels
         public int EngineSignals { get => DiagnosticsViewModel.EngineSignals; }
         public string LatencyReadout { get => DiagnosticsViewModel.LatencyReadout; }
         // W18 (t_4e2c3eaa): the STOP ALL FORCES control's state + the runtime's own press record.
-        // The control is enabled only while a weapons runtime is live; the text is never a guess.
-        public bool StopAllForcesEnabled => LiveWeaponsRuntime is { Inert: false };
+        // R2 §R2.5 wants a panic control that works on demand — including the stranded-force case
+        // where weapons are disabled or the cue map failed to load. Enablement is therefore the
+        // FFB WRITE PATH, not the weapons runtime; honesty about whether the control actually
+        // reached the base is carried by the runtime's "sent / NOT sent" report.
+        public bool StopAllForcesEnabled => _writeAdapter is not null;
         public string StopAllReadoutText => DiagnosticsViewModel.StopAllReadoutText;
 
         // ---- t_9f673a05: WEAPONS diagnostics passthroughs ----------------------------
@@ -1459,18 +1469,31 @@ namespace EdMoza.AvaloniaUI.ViewModels
         public void StopAllForces()
         {
             var runtime = _weaponsRuntime;
-            if (runtime is null)
+            int released;
+            bool controlSent;
+
+            if (runtime is not null)
             {
-                const string off = "Stop all forces: weapons runtime not running - nothing held by the weapons path";
-                StatusBarText = off;
-                EmitLogLine($"[{DateTime.Now:HH:mm:ss}] {off}");
-                return;
+                var result = runtime.StopAllForces();
+                released = result.VoicesReleased;
+                controlSent = result.ControlSent;
+            }
+            else
+            {
+                // W18 review round 1: NO weapons runtime is the NORMAL case when weapons are
+                // disabled or the cue map failed to load — and it is exactly the stranded-force
+                // case this control exists for. Nothing is held by the weapons path, but the
+                // base control is still attempted on the bridge's write path.
+                released = 0;
+                controlSent = SendStopAllControl();
             }
 
-            var result = runtime.StopAllForces();
-            StatusBarText = result.ControlSent
-                ? $"Stop all forces: released {result.VoicesReleased} weapon voice(s), FfbControl(StopAll) sent"
-                : $"Stop all forces: released {result.VoicesReleased} weapon voice(s), FfbControl(StopAll) NOT sent";
+            var held = runtime is null
+                ? "weapons runtime not running - nothing held by the weapons path"
+                : $"released {released} weapon voice(s)";
+            StatusBarText = controlSent
+                ? $"Stop all forces: {held}, FfbControl(StopAll) sent"
+                : $"Stop all forces: {held}, FfbControl(StopAll) NOT sent (no live base control path)";
             EmitLogLine($"[{DateTime.Now:HH:mm:ss}] {StatusBarText}");
             // The readout comes from the runtime's own record; refresh so the block shows THIS press.
             RefreshDiagnostics();
@@ -1820,6 +1843,10 @@ namespace EdMoza.AvaloniaUI.ViewModels
             DiagnosticsViewModel.MozaCockpitStatus = IsMozaCockpitRunning() ? "Running" : "Not running";
             // t_43f966d9: the weapons block is fed from the LIVE weapons runtime's own report; when
             // no runtime is running this is null and every weapons readout says not-reported.
+            // W18 review round 1: the Diagnostics block's stop-all enablement follows the same
+            // write-path availability rule as the MainViewModel passthrough — a stranded force
+            // must be clearable with no weapons runtime at all.
+            DiagnosticsViewModel.StopAllControlPathAvailable = _writeAdapter is not null;
             DiagnosticsViewModel.UpdateFrom(_harness.Snapshot(), LiveWeaponsRuntime?.Diagnostics());
             SyncLogFromHarness();
             RaiseDiagnosticsChanged();

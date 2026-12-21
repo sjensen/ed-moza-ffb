@@ -2393,6 +2393,26 @@ namespace EdMoza.AvaloniaUI.ViewModels
         public bool StopAllForcesEnabled { get => _stopAllForcesEnabled; set { _stopAllForcesEnabled = value; OnPropertyChanged(); } }
 
         /// <summary>
+        /// W18 review round 1: whether the host has a LIVE FFB write path to send
+        /// FfbControl(StopAll) on. Enablement follows THIS, not the weapons runtime — the panic
+        /// control must work with no weapons runtime at all (a force stranded by an earlier session
+        /// is exactly what it clears). Honesty about an unreachable base is carried by the
+        /// runtime's own "sent / NOT sent" record, never by silently disabling the control.
+        /// </summary>
+        private bool _stopAllControlPathAvailable;
+        public bool StopAllControlPathAvailable
+        {
+            get => _stopAllControlPathAvailable;
+            set
+            {
+                if (_stopAllControlPathAvailable == value) return;
+                _stopAllControlPathAvailable = value;
+                OnPropertyChanged();
+                StopAllForcesEnabled = value;
+            }
+        }
+
+        /// <summary>
         /// Render the weapons block from the runtime's own report. A null report (no runtime) is
         /// itself reported as "not started" with every value explicitly not-reported — the panel
         /// never invents a healthy default.
@@ -2437,9 +2457,10 @@ namespace EdMoza.AvaloniaUI.ViewModels
             JournalFitDetail = fit.Detail;
             JournalFitHealthy = fit.IsHealthy;
 
-            // W18: the stop-all control is usable only when a weapons runtime is actually running
-            // (report.StopAll is present), and its readout is the runtime's own record.
-            StopAllForcesEnabled = report.StopAll is not null && report.RuntimeReported;
+            // W18 review round 1: the stop-all control is usable whenever the host has a live
+            // FFB write path (the panic control must work with no weapons runtime). The readout
+            // stays the runtime's own record — absent a runtime it says so, it never guesses.
+            StopAllForcesEnabled = _stopAllControlPathAvailable;
             StopAllReadoutText = report.StopAll is { } stopAll
                 ? stopAll.Text
                 : "not reported (no weapons runtime)";
