@@ -207,7 +207,8 @@ public static class WeaponVoiceCatalog
     /// </summary>
     public static int RecoilDirY(string family) => family switch
     {
-        "cannon" or "cannon_feed" or "multicannon" or "frag" or "plasma" or "rail" or "rail_charge" or "missile" => 18000,
+        "cannon" or "cannon_feed" or "multicannon" or "frag" or "plasma" or "rail" or "rail_charge"
+            or "missile" or "repeater" => 18000,
         _ => 0,
     };
 
