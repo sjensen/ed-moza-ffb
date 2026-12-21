@@ -71,6 +71,10 @@ internal sealed class FaultFs : IInstallFileSystem
     /// <summary>When set, the next Move to this destination throws.</summary>
     public string? FailMoveDestination { get; set; }
 
+    /// <summary>When set, the next Move to this destination lands, then the bytes are corrupted —
+    /// modelling a rename that succeeds but does not carry the verified bytes.</summary>
+    public string? CorruptAfterMoveDestination { get; set; }
+
     /// <summary>Set once a denied path was attempted (proof elevation was actually attempted).</summary>
     public int DeniedAttempts { get; private set; }
 
@@ -110,6 +114,11 @@ internal sealed class FaultFs : IInstallFileSystem
             throw new IOException("rename denied (test fault)");
         }
         _inner.Move(source, destination, overwrite);
+        if (CorruptAfterMoveDestination is { } corrupt && string.Equals(destination, corrupt, StringComparison.Ordinal))
+        {
+            CorruptAfterMoveDestination = null;
+            _inner.WriteAllBytes(destination, new byte[] { 0x00, 0x01, 0x02, 0x03 });
+        }
     }
 
     public void Delete(string path)

@@ -83,28 +83,28 @@ public sealed record TapInstallManifest(
 
     public static TapInstallManifest? Load(string path) => Load(path, out _);
 
-    /// <summary>Write the manifest atomically: temp file in the same directory, then a rename.</summary>
-    public static void Save(string path, TapInstallManifest manifest)
+    /// <summary>
+    /// Write the manifest atomically: temp file in the same directory, then a rename. The write goes
+    /// through <paramref name="fileSystem"/> when the installer supplies one, so a denied or failed
+    /// manifest write is exercised on the same surface as the tap write (and can be faulted).
+    /// </summary>
+    public static void Save(string path, TapInstallManifest manifest, IInstallFileSystem? fileSystem = null)
     {
+        var fs = fileSystem ?? new PhysicalFileSystem();
+
         var directory = Path.GetDirectoryName(path);
-        if (!string.IsNullOrWhiteSpace(directory)) Directory.CreateDirectory(directory);
+        if (!string.IsNullOrWhiteSpace(directory) && !fs.DirectoryExists(directory)) fs.CreateDirectory(directory);
 
         var temp = path + ".edmoza-tmp-" + Guid.NewGuid().ToString("N");
-        var json = JsonSerializer.Serialize(manifest, SerializerOptions);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(manifest, SerializerOptions));
         try
         {
-            using (var fs = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-            using (var writer = new StreamWriter(fs))
-            {
-                writer.Write(json);
-                writer.Flush();
-                fs.Flush(flushToDisk: true);
-            }
-            File.Move(temp, path, overwrite: true);
+            fs.WriteAllBytes(temp, bytes);
+            fs.Move(temp, path, overwrite: true);
         }
         catch (Exception)
         {
-            try { if (File.Exists(temp)) File.Delete(temp); } catch { /* best effort */ }
+            try { if (fs.FileExists(temp)) fs.Delete(temp); } catch { /* best effort */ }
             throw;
         }
     }

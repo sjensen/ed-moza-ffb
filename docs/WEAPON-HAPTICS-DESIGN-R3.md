@@ -238,7 +238,7 @@ the pre-existing UI renders a severity badge. Wiring a distinct icon per state b
 
 ### W4 as built (2026-12-21)
 
-`src/EdMoza.Install` (library) + `src/EdMoza.Install.Tests` (110 tests), both in
+`src/EdMoza.Install` (library) + `src/EdMoza.Install.Tests` (115 tests), both in
 `EdMozaHarness.sln`:
 
 - `GameInstallLocator` — finds the **exe**, never a folder name: explicit path → `EDMOZA_GAME_DIR` →
@@ -267,6 +267,14 @@ the pre-existing UI renders a severity badge. Wiring a distinct icon per state b
   `Uninstalled` and destroying the only record that could find the tap — re-run with the game
   directory to finish. The manifest is cleared only for an absence that was actually observed
   (directory exists, tap absent).
+- A failed record is a failed install, not a half-installed one. The manifest write goes through the
+  same file surface as the tap write, and if it fails the slot is put back exactly as it was before
+  the attempt — the previous tap's bytes for an upgrade (via the same temp + verify + rename), the
+  adopted dll for an adoption, nothing for a fresh install — and only then is `InstallFailed`
+  reported with "the previous state was restored". The post-rename verify obeys the same rule (a
+  rename that lands wrong bytes restores the previous tap). The detail text claims a restore only
+  when a hash comparison observed it; if the restore itself fails the outcome says so, reports
+  `Changed`, and names the unrecorded file instead of claiming a rollback.
 - Elevation is requested only after an `UnauthorizedAccessException` from the file surface, never up
   front; declined/unavailable map to `AccessDenied` with distinct reasons.
 - `Bypassed` is published (`TapStatusFile.WriteBypass`, compact JSON) from the tap's own log line

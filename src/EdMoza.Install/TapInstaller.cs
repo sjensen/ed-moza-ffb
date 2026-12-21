@@ -195,7 +195,7 @@ public sealed class TapInstaller
             {
                 try
                 {
-                    TapInstallManifest.Save(manifestPath, refreshed);
+                    TapInstallManifest.Save(manifestPath, refreshed, _fs);
                     changed = true;
                     evidence.Add($"manifest written to '{manifestPath}'");
                 }
@@ -203,8 +203,8 @@ public sealed class TapInstaller
                 {
                     return Publish(request.StatusPath, new TapInstallOutcome(TapStates.InstallFailed,
                         TapInstallDisposition.Failed, false,
-                        $"the tap is already in place but its manifest could not be recorded: {ex.Message}",
-                        manifest, evidence), now);
+                        $"the tap is already in place but its manifest could not be recorded, so the install is not" +
+                        $" recorded: {ex.Message}", manifest, evidence), now);
                 }
             }
 
@@ -235,7 +235,8 @@ public sealed class TapInstaller
         // exactly the residue §5 forbids. An upgrade carries the existing backup record forward
         // instead, so an originally adopted third-party dll is still restored on uninstall.
         var backup = existingHash is not null && !slotIsOurs;
-        var attempt = WriteVerified(request, sourceBytes, sourceHash, tapPath, gameDir, existingHash, backup, now, evidence);
+        var attempt = WriteVerified(request, sourceBytes, sourceHash, tapPath, gameDir, existingBytes, existingHash,
+            backup, now, evidence);
 
         if (!attempt.Ok && attempt.Denied)
         {
@@ -305,15 +306,30 @@ public sealed class TapInstaller
 
         try
         {
-            TapInstallManifest.Save(manifestPath, newManifest);
+            TapInstallManifest.Save(manifestPath, newManifest, _fs);
         }
         catch (Exception ex)
         {
-            // The tap is on disk but unrecorded: undo it, so the record and the disk cannot disagree.
-            Rollback(tapPath, attempt.BackupPath);
+            // The tap is on disk but its record could not be written. The record and the disk must not
+            // disagree, so the slot is put back exactly as it was: the previous tap's bytes for an
+            // upgrade, the adopted dll for an adoption, nothing for a fresh install. "Rolled back" is
+            // only claimed when the restore is observed to have happened.
+            var restoreEvidence = new List<string>();
+            Rollback(tapPath, attempt.BackupPath, null, sourceHash, existingBytes, existingHash, restoreEvidence);
+            evidence.AddRange(restoreEvidence);
+
+            var restored = attempt.BackupPath is not null
+                ? SlotMatches(tapPath, attempt.PriorHash)
+                : existingBytes is null
+                    ? !SafeFileExists(tapPath)
+                    : SlotMatches(tapPath, existingHash);
+
             return Publish(request.StatusPath, new TapInstallOutcome(TapStates.InstallFailed,
-                TapInstallDisposition.Failed, false,
-                $"the tap was written but could not be recorded, so it was rolled back: {ex.Message}",
+                TapInstallDisposition.Failed, !restored,
+                restored
+                    ? $"the tap was written but its manifest could not be recorded, so the previous state was restored: {ex.Message}"
+                    : $"the tap was written but its manifest could not be recorded, and the previous state could not be restored - " +
+                      $"'{tapPath}' is on disk but no manifest records it; re-run the install once the manifest path is writable: {ex.Message}",
                 manifest, evidence), now);
         }
 
@@ -578,7 +594,7 @@ public sealed class TapInstaller
     private sealed record WriteAttempt(bool Ok, bool Denied, string Detail, string? BackupPath, string? PriorHash);
 
     private WriteAttempt WriteVerified(TapInstallRequest request, byte[] bytes, string sourceHash, string tapPath,
-        string gameDir, string? existingHash, bool backup, DateTime now, List<string> evidence)
+        string gameDir, byte[]? existingBytes, string? existingHash, bool backup, DateTime now, List<string> evidence)
     {
         string? backupPath = null;
         var temp = tapPath + ".edmoza-tmp-" + Guid.NewGuid().ToString("N");
@@ -599,36 +615,43 @@ public sealed class TapInstaller
 
             var verifiedTemp = Sha256Hex.OfBytes(_fs.ReadAllBytes(temp));
             if (!string.Equals(verifiedTemp, sourceHash, StringComparison.OrdinalIgnoreCase))
-                return Fail($"the temp write hashed to {verifiedTemp}, not the source's {sourceHash}", backupPath);
+                return Fail($"the temp write hashed to {verifiedTemp}, not the source's {sourceHash}");
 
             _fs.Move(temp, tapPath, overwrite: true);
 
             var verifiedSlot = Sha256Hex.OfBytes(_fs.ReadAllBytes(tapPath));
             if (!string.Equals(verifiedSlot, sourceHash, StringComparison.OrdinalIgnoreCase))
-                return Fail($"the renamed tap hashed to {verifiedSlot}, not the source's {sourceHash}", backupPath);
+                return Fail($"the renamed tap hashed to {verifiedSlot}, not the source's {sourceHash}");
 
             return new WriteAttempt(true, false, "the tap was written and verified", backupPath, existingHash);
         }
         catch (UnauthorizedAccessException ex)
         {
-            Rollback(tapPath, backupPath, temp);
+            Rollback(tapPath, backupPath, temp, sourceHash, existingBytes, existingHash, evidence);
             return new WriteAttempt(false, true, ex.Message, null, existingHash);
         }
         catch (Exception ex)
         {
-            Rollback(tapPath, backupPath, temp);
+            Rollback(tapPath, backupPath, temp, sourceHash, existingBytes, existingHash, evidence);
             return new WriteAttempt(false, false, ex.Message, null, existingHash);
         }
 
-        WriteAttempt Fail(string detail, string? backupToRestore)
+        WriteAttempt Fail(string detail)
         {
-            Rollback(tapPath, backupToRestore, temp);
+            Rollback(tapPath, backupPath, temp, sourceHash, existingBytes, existingHash, evidence);
             return new WriteAttempt(false, false, detail, null, existingHash);
         }
     }
 
-    /// <summary>Undo a half-done install: drop the temp file and put the previous bytes back.</summary>
-    private void Rollback(string tapPath, string? backupPath, string? temp = null, List<string>? evidence = null)
+    /// <summary>
+    /// Undo a half-done install: drop the temp file, then put the slot back exactly the way it was.
+    /// <para>The slot is restored from the backup when one was taken (an adopted foreign dll), from the
+    /// previous bytes when the slot held a tap this install tracks (an upgrade), or by deleting the file
+    /// when the slot was empty (a fresh install). A restore is verified by hash, so "rolled back" is a
+    /// claim the caller can only make after <see cref="SlotMatches"/> says it happened.</para>
+    /// </summary>
+    private void Rollback(string tapPath, string? backupPath, string? temp, string writtenHash,
+        byte[]? priorBytes, string? priorHash, List<string>? evidence)
     {
         if (temp is not null)
         {
@@ -636,20 +659,101 @@ public sealed class TapInstaller
             catch (Exception ex) { evidence?.Add($"could not delete the temp file '{temp}': {ex.Message}"); }
         }
 
-        if (backupPath is null) return;
+        if (backupPath is not null)
+        {
+            try
+            {
+                if (_fs.FileExists(backupPath))
+                {
+                    if (_fs.FileExists(tapPath)) _fs.Delete(tapPath);
+                    _fs.Move(backupPath, tapPath, overwrite: true);
+                    evidence?.Add(SlotMatches(tapPath, priorHash)
+                        ? $"restored the previous dinput8.dll from '{backupPath}' (sha256 {priorHash})"
+                        : $"restored '{backupPath}' to '{tapPath}', but it does not hash to {priorHash}");
+                }
+                else
+                {
+                    evidence?.Add($"no backup at '{backupPath}': the slot was left as it was");
+                }
+            }
+            catch (Exception ex)
+            {
+                evidence?.Add($"could not restore the previous dinput8.dll from '{backupPath}': {ex.Message}");
+            }
+            return;
+        }
 
+        if (priorBytes is null)
+        {
+            // The slot was empty before this install. Only remove OUR file: something else that
+            // appeared in the slot while we were failing is not ours to delete.
+            try
+            {
+                if (_fs.FileExists(tapPath))
+                {
+                    if (SlotMatches(tapPath, writtenHash))
+                    {
+                        _fs.Delete(tapPath);
+                        evidence?.Add($"removed the tap this install wrote from '{tapPath}': the slot was empty before it");
+                    }
+                    else
+                    {
+                        evidence?.Add($"the slot at '{tapPath}' no longer holds the tap this install wrote, so it was left alone");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                evidence?.Add($"could not remove the tap this install wrote from '{tapPath}': {ex.Message}");
+            }
+            return;
+        }
+
+        // An upgrade: the previous tap's bytes were overwritten, so write them back through the same
+        // temp + verify + rename path the install itself uses.
+        if (SlotMatches(tapPath, priorHash))
+        {
+            evidence?.Add($"the slot at '{tapPath}' already holds the previous tap (sha256 {priorHash})");
+            return;
+        }
+
+        var restoreTemp = tapPath + ".edmoza-restore-" + Guid.NewGuid().ToString("N");
         try
         {
-            if (_fs.FileExists(backupPath))
+            _fs.WriteAllBytes(restoreTemp, priorBytes);
+            var restored = Sha256Hex.OfBytes(_fs.ReadAllBytes(restoreTemp));
+            if (priorHash is not null && !string.Equals(restored, priorHash, StringComparison.OrdinalIgnoreCase))
             {
-                if (_fs.FileExists(tapPath)) _fs.Delete(tapPath);
-                _fs.Move(backupPath, tapPath, overwrite: true);
-                evidence?.Add($"restored the previous dinput8.dll from '{backupPath}'");
+                evidence?.Add($"the previous tap could not be restored: the restore copy hashed to {restored}, not {priorHash}");
+                return;
             }
+
+            _fs.Move(restoreTemp, tapPath, overwrite: true);
+            evidence?.Add($"restored the previous tap at '{tapPath}' (sha256 {priorHash})");
         }
         catch (Exception ex)
         {
-            evidence?.Add($"could not restore the previous dinput8.dll from '{backupPath}': {ex.Message}");
+            evidence?.Add($"the previous tap could not be restored at '{tapPath}': {ex.Message}");
+        }
+        finally
+        {
+            try { if (_fs.FileExists(restoreTemp)) _fs.Delete(restoreTemp); }
+            catch (Exception ex) { evidence?.Add($"could not delete the restore copy '{restoreTemp}': {ex.Message}"); }
+        }
+    }
+
+    /// <summary>True when the file exists and (given a hash) matches it byte for byte.</summary>
+    private bool SlotMatches(string tapPath, string? hash)
+    {
+        try
+        {
+            if (!_fs.FileExists(tapPath)) return false;
+            return hash is null
+                   || string.Equals(Sha256Hex.OfBytes(_fs.ReadAllBytes(tapPath)), hash, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 

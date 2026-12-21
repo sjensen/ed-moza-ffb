@@ -548,6 +548,160 @@ public class TapInstallerTests
             .Where(f => f!.Contains("edmoza", StringComparison.OrdinalIgnoreCase)));
     }
 
+    // ---- record failure: the slot and the manifest must never disagree ------------------------
+
+    [Fact]
+    public void Upgrading_When_The_Manifest_Cannot_Be_Written_Restores_The_Previous_Tap_And_Uninstall_Leaves_No_Residue()
+    {
+        // Regression (judge round 2): the manifest-write catch called Rollback with the upgrade's
+        // *null* backup path, so nothing was undone — the new tap stayed on disk while the manifest
+        // still recorded v1, the detail claimed a rollback that never happened, and the next Uninstall
+        // refused with ProxyConflict. The record failure must leave the previous tap in the slot.
+        var (installer, fs, _, game, manifestPath) = Rig("upgrade-record-fail");
+        var tap = Path.Combine(game, "dinput8.dll");
+        var v1 = Fixtures.WriteSourceTap(Fixtures.TempDir("record-fail-v1"), Fixtures.TapBytes("v1"));
+        var v2 = Fixtures.WriteSourceTap(Fixtures.TempDir("record-fail-v2"), Fixtures.TapBytes("v2"));
+        var v1Bytes = File.ReadAllBytes(v1);
+
+        var first = installer.Install(new TapInstallRequest(v1, game, ManifestPath: manifestPath));
+        Assert.Equal(TapInstallDisposition.Installed, first.Disposition);
+
+        fs.DeniedPrefixes.Add(Path.GetDirectoryName(manifestPath)!);
+        var upgrade = installer.Install(new TapInstallRequest(v2, game, ManifestPath: manifestPath));
+        fs.DeniedPrefixes.Clear();
+
+        Assert.Equal(TapStates.InstallFailed, upgrade.State);
+        Assert.Equal(TapInstallDisposition.Failed, upgrade.Disposition);
+        Assert.Equal(v1Bytes, File.ReadAllBytes(tap)); // the previous tap is back, byte for byte
+
+        var recorded = TapInstallManifest.Load(manifestPath);
+        Assert.NotNull(recorded);
+        Assert.Equal(Fixtures.Sha256(v1Bytes), recorded!.TapSha256);
+        Assert.Equal(recorded.TapSha256, Fixtures.Sha256(File.ReadAllBytes(tap)));
+        Assert.Empty(Directory.GetFiles(game).Select(Path.GetFileName)
+            .Where(f => f!.Contains("edmoza", StringComparison.OrdinalIgnoreCase)));
+        Assert.Contains("restored", upgrade.Detail, StringComparison.OrdinalIgnoreCase);
+
+        var uninstall = installer.Uninstall(new TapUninstallRequest(game, manifestPath));
+
+        Assert.Equal(TapInstallDisposition.Uninstalled, uninstall.Disposition);
+        Assert.False(File.Exists(tap), "the tap the installer wrote must not survive a failed upgrade");
+        Assert.False(File.Exists(manifestPath));
+        Assert.Equal(new[] { Fixtures.ExeName },
+            Directory.GetFiles(game).Select(Path.GetFileName).OrderBy(f => f).ToArray());
+    }
+
+    [Fact]
+    public void A_Fresh_Install_Whose_Manifest_Cannot_Be_Written_Removes_The_Tap()
+    {
+        // Same invariant where the slot was empty before: a written-but-unrecorded tap is residue,
+        // and an unrecorded tap can never be uninstalled.
+        var (installer, fs, _, game, manifestPath) = Rig("fresh-record-fail");
+        var tap = Path.Combine(game, "dinput8.dll");
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("fresh-record-src"), Fixtures.TapBytes());
+
+        fs.DeniedPrefixes.Add(Path.GetDirectoryName(manifestPath)!);
+        var outcome = installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+        fs.DeniedPrefixes.Clear();
+
+        Assert.Equal(TapStates.InstallFailed, outcome.State);
+        Assert.Equal(TapInstallDisposition.Failed, outcome.Disposition);
+        Assert.False(File.Exists(tap), "a tap that could not be recorded must not be left in the slot");
+        Assert.False(File.Exists(manifestPath));
+        Assert.Equal(new[] { Fixtures.ExeName },
+            Directory.GetFiles(game).Select(Path.GetFileName).OrderBy(f => f).ToArray());
+    }
+
+    [Fact]
+    public void Adopting_A_Foreign_Dll_When_The_Manifest_Cannot_Be_Written_Restores_The_Foreign_Dll()
+    {
+        var (installer, fs, _, game, manifestPath) = Rig("adopt-record-fail");
+        var foreign = Fixtures.WriteTap(game, tag: "theOtherProxy");
+        var original = File.ReadAllBytes(foreign);
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("adopt-record-src"), Fixtures.TapBytes());
+
+        fs.DeniedPrefixes.Add(Path.GetDirectoryName(manifestPath)!);
+        var outcome = installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath),
+            new TapInstallOptions(Proxy: ProxyPolicy.Adopt));
+        fs.DeniedPrefixes.Clear();
+
+        Assert.Equal(TapInstallDisposition.Failed, outcome.Disposition);
+        Assert.Equal(original, File.ReadAllBytes(foreign)); // the adopted dll is back, byte for byte
+        Assert.False(File.Exists(manifestPath));
+        Assert.Empty(Directory.GetFiles(game).Select(Path.GetFileName)
+            .Where(f => f!.Contains("edmoza", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void An_Upgrade_Whose_Rename_Lands_Corrupted_Restores_The_Previous_Tap()
+    {
+        // The post-rename verify must not be weaker than the manifest step: a rename that lands wrong
+        // bytes still leaves the previous tap in the slot, and uninstall stays possible.
+        var (installer, fs, _, game, manifestPath) = Rig("upgrade-corrupt-rename");
+        var tap = Path.Combine(game, "dinput8.dll");
+        var v1 = Fixtures.WriteSourceTap(Fixtures.TempDir("corrupt-rename-v1"), Fixtures.TapBytes("v1"));
+        var v2 = Fixtures.WriteSourceTap(Fixtures.TempDir("corrupt-rename-v2"), Fixtures.TapBytes("v2"));
+        var v1Bytes = File.ReadAllBytes(v1);
+
+        installer.Install(new TapInstallRequest(v1, game, ManifestPath: manifestPath));
+
+        fs.CorruptAfterMoveDestination = tap;
+        var upgrade = installer.Install(new TapInstallRequest(v2, game, ManifestPath: manifestPath));
+
+        Assert.Equal(TapInstallDisposition.Failed, upgrade.Disposition);
+        Assert.Equal(v1Bytes, File.ReadAllBytes(tap));
+        Assert.Equal(Fixtures.Sha256(v1Bytes), TapInstallManifest.Load(manifestPath)!.TapSha256);
+        Assert.Empty(Directory.GetFiles(game).Select(Path.GetFileName)
+            .Where(f => f!.Contains("edmoza", StringComparison.OrdinalIgnoreCase)));
+
+        var uninstall = installer.Uninstall(new TapUninstallRequest(game, manifestPath));
+        Assert.Equal(TapInstallDisposition.Uninstalled, uninstall.Disposition);
+        Assert.False(File.Exists(tap));
+    }
+
+    [Fact]
+    public void An_Upgrade_With_A_Real_Read_Only_State_Directory_Restores_The_Previous_Tap()
+    {
+        // The judge reproduced the regression with a genuine OS denial (chmod u-w on the manifest
+        // directory), not a seam. Prove the same on a real permission denial where the OS has mode
+        // bits: Windows ACLs cannot express this, and CI may run as root, so the injected-denial test
+        // above covers those.
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root") return;
+
+        var (installer, _, _, game, manifestPath) = Rig("upgrade-real-denial");
+        var tap = Path.Combine(game, "dinput8.dll");
+        var stateDir = Path.GetDirectoryName(manifestPath)!;
+        var v1 = Fixtures.WriteSourceTap(Fixtures.TempDir("real-denial-v1"), Fixtures.TapBytes("v1"));
+        var v2 = Fixtures.WriteSourceTap(Fixtures.TempDir("real-denial-v2"), Fixtures.TapBytes("v2"));
+        var v1Bytes = File.ReadAllBytes(v1);
+
+        installer.Install(new TapInstallRequest(v1, game, ManifestPath: manifestPath));
+
+        var original = File.GetUnixFileMode(stateDir);
+        try
+        {
+            File.SetUnixFileMode(stateDir, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+            var upgrade = installer.Install(new TapInstallRequest(v2, game, ManifestPath: manifestPath));
+
+            Assert.Equal(TapInstallDisposition.Failed, upgrade.Disposition);
+            Assert.Equal(v1Bytes, File.ReadAllBytes(tap));
+            Assert.Equal(Fixtures.Sha256(v1Bytes), TapInstallManifest.Load(manifestPath)!.TapSha256);
+        }
+        finally
+        {
+            File.SetUnixFileMode(stateDir, original);
+        }
+
+        // The record and the slot agree again, so the tap the failed upgrade wrote is uninstallable:
+        // no residue survives the whole install -> failed upgrade -> uninstall sequence.
+        var uninstall = installer.Uninstall(new TapUninstallRequest(game, manifestPath));
+        Assert.Equal(TapInstallDisposition.Uninstalled, uninstall.Disposition);
+        Assert.False(File.Exists(tap));
+        Assert.Equal(new[] { Fixtures.ExeName },
+            Directory.GetFiles(game).Select(Path.GetFileName).OrderBy(f => f).ToArray());
+    }
+
     // ---- status: observed, never assumed --------------------------------------------------
 
     [Fact]
