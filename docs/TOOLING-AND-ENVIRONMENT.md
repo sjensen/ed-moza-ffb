@@ -32,7 +32,8 @@ process cannot.
 - **CI is authoritative and dual-OS**: `.github/workflows/ci.yml` runs `build` + `test` on
   **both** `ubuntu-latest` and `windows-latest`. Convention: "Linux build MUST pass."
 - Solution: `src/EdMozaHarness.sln` aggregates ALL build+test projects
-  (Harness, Memory, AvaloniaUI tests). **One `dotnet test` on the .sln runs every test.**
+  (Harness, Memory, AvaloniaUI, Weapons, and Install + their test projects).
+  **One `dotnet test` on the .sln runs every test.**
 - CI command (mirror locally when dotnet is available):
   ```bash
   dotnet restore src/EdMozaHarness.sln
@@ -41,15 +42,26 @@ process cannot.
   ```
 
 ### .NET on THIS machine — the truth (was wrongly documented)
-- **WSL does NOT have `dotnet`/`dotnet-sdk` on PATH.** `which dotnet` → empty; exit 127.
+- **A per-user WSL SDK exists at `~/.dotnet` (8.0.428) but is not on PATH by default.** Build/test
+  locally with:
+  ```
+  export PATH="$HOME/.dotnet:$PATH"
+  export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1      # this host has no libicu: without it every
+                                                      # dotnet invocation aborts in GlobalizationMode
+  export DOTNET_CLI_TELEMETRY_OPTOUT=1
+  dotnet build src/EdMozaHarness.sln -p:SatelliteResourceLanguages=en -warnaserror
+  dotnet test  src/EdMozaHarness.sln -p:SatelliteResourceLanguages=en --no-build
+  ```
+  `-p:SatelliteResourceLanguages=en` is required on 8.0.428 with TestPlatform 17.8.0 (NETSDK1188,
+  `zh-hant` satellite locale); the projects already set `InvariantGlobalization=true`, so the host
+  flag only fixes the CLI itself.
 - **Windows DOES** host `.NET 8` — `C:\Program Files\dotnet\dotnet.exe` (SDK+Runtime).
 - **Do NOT invoke `dotnet.exe` from WSL with Linux paths.** The Windows installer refuses
   to load a Linux-pathless invocation (`"The command could not be loaded"`) — Windows .NET
   does not resolve `/home/...` build inputs. That probe fails; that is expected.
 - **How local build/test is actually done with confidence: rely on CI.** A local build needs
-  one of: (a) a per-user WSL `~/.dotnet` SDK (Microsoft `dotnet-install.sh`, no sudo), or
-  (b) `dotnet.exe` from PowerShell/cmd with `C:\` paths. Do NOT claim "can't build" — you CAN
-  build via CI, and Windows can build with Windows paths.
+  one of: (a) the per-user WSL `~/.dotnet` SDK above, or (b) `dotnet.exe` from PowerShell/cmd with
+  `C:\` paths. Do NOT claim "can't build".
 
 ---
 

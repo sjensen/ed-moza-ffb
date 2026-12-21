@@ -232,6 +232,47 @@ The state machine is therefore **twelve** states, all of them operator-visible.
 - no state ever reports `Running` without a heartbeat, and no state reports a cause it did not observe
 - uninstall works on a machine where the game has been moved or reinstalled since install
 
+### W4 as built (2026-12-21)
+
+`src/EdMoza.Install` (library) + `src/EdMoza.Install.Tests` (104 tests), both in
+`EdMozaHarness.sln`:
+
+- `GameInstallLocator` — finds the **exe**, never a folder name: explicit path → `EDMOZA_GAME_DIR` →
+  the recorded install directory → known roots (program dirs, Steam `libraryfolders.vdf`, user
+  profile), each searched depth-bounded (4) with every candidate returned as evidence. Not-found
+  invents nothing.
+- `TapInstaller.Install / Uninstall / Status` — one written artifact, `dinput8.dll` in the game
+  directory. Temp file `dinput8.dll.edmoza-tmp-<guid>` is written beside the slot, read back,
+  compared by SHA-256, then renamed onto the slot. A verify or rename failure restores the previous
+  bytes and leaves neither a temp file nor a stale backup.
+- Backup name: `dinput8.dll.edmoza-backup-<yyyyMMddTHHmmssZ>-<sha256[..8]>`; manifest
+  `install-manifest.json` and status `tap-status.json` live under `%LOCALAPPDATA%\EDMozaTap`
+  (`TapStatePaths`). The manifest carries exe path, directory, tap path/hash, tap protocol version,
+  timestamp, and the backup path/hash.
+- Proxy policy: refuse by default (`ProxyConflict`, file untouched). `ProxyPolicy.Adopt` is the
+  explicit operator override that creates the tracked backup and takes the slot. Uninstall deletes
+  only a slot whose hash the manifest recorded, restores the backup byte-identical, verifies
+  absence, then removes the manifest; the backup is also found beside the slot when the game was
+  moved (name preserved).
+- Elevation is requested only after an `UnauthorizedAccessException` from the file surface, never up
+  front; declined/unavailable map to `AccessDenied` with distinct reasons.
+- `Bypassed` is published (`TapStatusFile.WriteBypass`, compact JSON) from the tap's own log line
+  `N/4 hooks installed (+M/2 name-based)`; the last load in the append-only log wins, missing exports
+  are named, and an unreadable log never yields a bypass verdict. The pre-flight check is opt-in
+  (`TapInstallOptions.RefuseWhenLastLoadResolvedNothing` + `TapInstallRequest.TapLogPath`) so a log
+  from an older build cannot veto a later install.
+- `AttributionUnavailable` is derived from the ring slot `flags` bit0 (positioned): events were
+  published and none was positioned. `TapRingEvents` reads the same 64-byte header / 64-byte slot
+  layout as `tap.c`, skips odd `seq_version` slots, and claims nothing from an absent or foreign ring.
+- `TapStateMachine.Derive` is the single place the twelve states are decided (blocking observation >
+  warning; warnings ride along as warnings; no observation → no state, never a healthy default);
+  `InputsFor(tag)` reproduces each state on demand and `ToFacts` hands it to `TapStateReadout`.
+- Structural guard: a test asserts the library references no registry, service, management or
+  event-log assembly and declares no such type.
+- Not wired here: installer CLI verbs. The elevation command line already names
+  `tap-install --tap … --game-dir … --manifest …`; giving `EdMoza.Weapons` a CLI verb for the
+  install/uninstall/status calls belongs to W15/W11 packaging work, not this card.
+
 ## R3.9 Milestone status (supersedes R2.6)
 
 | ID | Work | Status |
@@ -239,7 +280,7 @@ The state machine is therefore **twelve** states, all of them operator-visible.
 | W1 | Tap spike: proxy, PostEvent + SetPosition hooks, spatial cache, ring | done |
 | W2 | Capture: tapcapture, hotkey marking, `.tapcap`, evidence-bearing map | done — see the claim checks below |
 | W3 | Engine: classification, dedupe, caps, continuous pairing, voice library | done — see the claim checks below |
-| W4 | Install/lifecycle — **re-scoped above**, twelve states | open (blocked, awaiting go) |
+| W4 | Install/lifecycle — **re-scoped above**, twelve states | done (branch) — see "W4 as built" above |
 | W5 | Feel tuning + acceptance: golden FFB stream, latency p95 ≤25 ms, panic stop | open (hardware gate) |
 | W6 | Diagnostics: Stop all forces, attribution reasons, unmapped report | done |
 | W7 | Wire the weapons pipeline into the live bridge (config-gated) | done |

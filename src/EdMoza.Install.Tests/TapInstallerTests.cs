@@ -1,0 +1,469 @@
+// W4 install/lifecycle (t_cf045e18) — §1..§5 of the card.
+//
+// What these tests hold the installer to:
+//   * the tap is the only written artifact (one file, atomic temp+verify+rename, no temp residue);
+//   * a failed verify or a failed rename leaves the prior state untouched, byte for byte;
+//   * a pre-existing dinput8.dll is either refused as ProxyConflict (default) or backed up under a
+//     manifest-tracked name when the operator explicitly adopts the slot;
+//   * the manifest records path, hash, timestamp and tap version, and uninstall restores the backup
+//     byte-identical and verifies absence;
+//   * elevation is requested ONLY after a write was actually denied;
+//   * uninstall works after the game was moved, after the tap was deleted by hand, and when the
+//     game directory is gone entirely.
+
+using EdMoza.Install;
+using EdMoza.Weapons.Diagnostics;
+
+namespace EdMoza.Install.Tests;
+
+public class TapInstallerTests
+{
+    private static readonly DateTime T0 = new(2026, 12, 21, 12, 0, 0, DateTimeKind.Utc);
+
+    private static (TapInstaller Installer, FaultFs Fs, FakeElevation Elev, string Game, string Manifest)
+        Rig(string name)
+    {
+        var root = Fixtures.TempDir(name);
+        var game = Fixtures.FakeGameDir(root);
+        var manifest = Path.Combine(root, "state", "install-manifest.json");
+        var fs = new FaultFs();
+        var elev = new FakeElevation();
+        var installer = new TapInstaller(fs, elev, () => T0);
+        return (installer, fs, elev, game, manifest);
+    }
+
+    // ---- fresh install: one file, verified, atomic, manifest-recorded ----------------------
+
+    [Fact]
+    public void Fresh_Install_Writes_The_Tap_And_Records_It_In_The_Manifest()
+    {
+        var (installer, fs, _, game, manifestPath) = Rig("install-fresh");
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("install-fresh-src"), Fixtures.TapBytes());
+
+        var outcome = installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+
+        Assert.Equal(TapStates.InstalledNotLoaded, outcome.State);
+        Assert.Equal(TapInstallDisposition.Installed, outcome.Disposition);
+        Assert.True(outcome.Changed);
+
+        var tap = Path.Combine(game, "dinput8.dll");
+        Assert.True(File.Exists(tap));
+        Assert.Equal(Fixtures.Sha256(File.ReadAllBytes(source)), Fixtures.Sha256(File.ReadAllBytes(tap)));
+
+        var manifest = TapInstallManifest.Load(manifestPath);
+        Assert.NotNull(manifest);
+        Assert.Equal(tap, manifest!.TapPath);
+        Assert.Equal(game, manifest.GameDirectory);
+        Assert.Equal(Path.Combine(game, Fixtures.ExeName), manifest.GameExePath);
+        Assert.Equal(Fixtures.Sha256(File.ReadAllBytes(source)), manifest.TapSha256);
+        Assert.Equal(TapRingProbe.SupportedVersion.ToString(), manifest.TapVersion);
+        Assert.Equal(T0, manifest.InstalledUtc);
+        Assert.Null(manifest.BackupPath);
+        Assert.Equal(0, fs.DeniedAttempts);
+    }
+
+    [Fact]
+    public void Fresh_Install_Leaves_No_Temp_File_Behind()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("install-notemp");
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("install-notemp-src"), Fixtures.TapBytes());
+
+        installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+
+        var files = Directory.GetFiles(game).Select(Path.GetFileName).OrderBy(f => f).ToArray();
+        Assert.Equal(new[] { "dinput8.dll", Fixtures.ExeName }.OrderBy(f => f).ToArray(), files);
+        Assert.Empty(files.Where(f => f!.Contains("tmp", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void Install_Is_Idempotent_When_The_Same_Tap_Is_Already_In_Place()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("install-idempotent");
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("install-idem-src"), Fixtures.TapBytes());
+        var req = new TapInstallRequest(source, game, ManifestPath: manifestPath);
+
+        var first = installer.Install(req);
+        var second = installer.Install(req);
+
+        Assert.Equal(TapInstallDisposition.Installed, first.Disposition);
+        Assert.Equal(TapInstallDisposition.AlreadyInstalled, second.Disposition);
+        Assert.False(second.Changed);
+        Assert.Null(second.Manifest?.BackupPath);
+        Assert.Null(Directory.GetFiles(game).SingleOrDefault(f => f.Contains("backup")));
+
+        var manifest = second.Manifest!;
+        Assert.Equal(first.Manifest!.TapSha256, manifest.TapSha256);
+        Assert.Equal(T0, manifest.InstalledUtc);
+    }
+
+    // ---- failure atomicity: the prior state survives ---------------------------------------
+
+    [Fact]
+    public void A_Verify_Failure_Leaves_The_Previous_Dll_Byte_Identical_And_Reports_InstallFailed()
+    {
+        var (installer, fs, _, game, manifestPath) = Rig("install-verify-fail");
+        var prior = Fixtures.WriteTap(game, tag: "previous");
+        var priorBytes = File.ReadAllBytes(prior);
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("verify-fail-src"), Fixtures.TapBytes("new"));
+
+        fs.TruncateNextWriteTo = 8; // the temp write lands short => hash verify must reject it
+
+        // The slot holds an untracked dll: reaching the write path requires adopting it first.
+        var outcome = installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath),
+            new TapInstallOptions(Proxy: ProxyPolicy.Adopt));
+
+        Assert.Equal(TapStates.InstallFailed, outcome.State);
+        Assert.Equal(TapInstallDisposition.Failed, outcome.Disposition);
+        Assert.Equal(priorBytes, File.ReadAllBytes(prior));
+        Assert.False(File.Exists(manifestPath), "a failed install must not record a manifest");
+        Assert.Null(Directory.GetFiles(game).SingleOrDefault(f => f.Contains("edmoza-tmp")));
+    }
+
+    [Fact]
+    public void A_Failed_Rename_Leaves_The_Previous_Dll_Byte_Identical()
+    {
+        var (installer, fs, _, game, manifestPath) = Rig("install-rename-fail");
+        var prior = Fixtures.WriteTap(game, tag: "previous");
+        var priorBytes = File.ReadAllBytes(prior);
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("rename-fail-src"), Fixtures.TapBytes("new"));
+
+        fs.FailMoveDestination = Path.Combine(game, "dinput8.dll");
+
+        var outcome = installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath),
+            new TapInstallOptions(Proxy: ProxyPolicy.Adopt));
+
+        Assert.Equal(TapStates.InstallFailed, outcome.State);
+        Assert.Equal(priorBytes, File.ReadAllBytes(prior));
+        Assert.False(File.Exists(manifestPath));
+        // The stale backup must not be left behind either: a refused install is a no-op.
+        Assert.Null(Directory.GetFiles(game).SingleOrDefault(f => f.Contains("edmoza-backup")));
+    }
+
+    // ---- the proxy slot -------------------------------------------------------------------
+
+    [Fact]
+    public void A_Foreign_Dll_In_The_Slot_Is_Refused_As_ProxyConflict_And_Left_Untouched()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("install-conflict");
+        var foreign = Fixtures.WriteTap(game, tag: "someOtherProxy");
+        var foreignBytes = File.ReadAllBytes(foreign);
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("conflict-src"), Fixtures.TapBytes());
+
+        var outcome = installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+
+        Assert.Equal(TapStates.ProxyConflict, outcome.State);
+        Assert.Equal(TapInstallDisposition.Conflict, outcome.Disposition);
+        Assert.Equal(foreignBytes, File.ReadAllBytes(foreign));
+        Assert.False(File.Exists(manifestPath));
+        Assert.Contains("dinput8.dll", outcome.Detail, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Adopting_The_Slot_Backs_The_Foreign_Dll_Up_Under_A_Manifest_Tracked_Name()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("install-adopt");
+        var foreign = Fixtures.WriteTap(game, tag: "someOtherProxy");
+        var foreignBytes = File.ReadAllBytes(foreign);
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("adopt-src"), Fixtures.TapBytes());
+
+        var outcome = installer.Install(
+            new TapInstallRequest(source, game, ManifestPath: manifestPath),
+            new TapInstallOptions(Proxy: ProxyPolicy.Adopt));
+
+        Assert.Equal(TapInstallDisposition.Installed, outcome.Disposition);
+        var manifest = outcome.Manifest!;
+        Assert.NotNull(manifest.BackupPath);
+        Assert.True(File.Exists(manifest.BackupPath!), "the backup must exist under the recorded name");
+        Assert.Equal(foreignBytes, File.ReadAllBytes(manifest.BackupPath!));
+        Assert.Equal(Fixtures.Sha256(foreignBytes), manifest.BackupSha256);
+        Assert.Contains("dinput8.dll.edmoza-backup", Path.GetFileName(manifest.BackupPath!), StringComparison.Ordinal);
+        Assert.Equal(Fixtures.Sha256(File.ReadAllBytes(source)), Fixtures.Sha256(File.ReadAllBytes(foreign)));
+    }
+
+    // ---- elevation only when the write demands it -----------------------------------------
+
+    [Fact]
+    public void A_Denied_Write_Requests_Elevation_Only_Then()
+    {
+        var (installer, fs, elev, game, manifestPath) = Rig("install-elev");
+        fs.DeniedPrefixes.Add(game);
+        elev.Outcome = ElevationOutcome.Declined;
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("elev-src"), Fixtures.TapBytes());
+
+        var outcome = installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+
+        Assert.Equal(TapStates.AccessDenied, outcome.State);
+        Assert.Equal(TapInstallDisposition.Denied, outcome.Disposition);
+        Assert.Single(elev.Reasons);
+        Assert.False(File.Exists(Path.Combine(game, "dinput8.dll")));
+        Assert.False(File.Exists(manifestPath));
+    }
+
+    [Fact]
+    public void A_Happy_Install_Never_Asks_For_Elevation()
+    {
+        var (installer, _, elev, game, manifestPath) = Rig("install-noelev");
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("noelev-src"), Fixtures.TapBytes());
+
+        installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+
+        Assert.Empty(elev.Reasons);
+    }
+
+    [Fact]
+    public void Declined_Elevation_Is_AccessDenied_And_Unavailable_Elevation_Is_AccessDenied_With_Its_Own_Reason()
+    {
+        var (declined, fs1, elev1, game1, man1) = Rig("install-declined");
+        fs1.DeniedPrefixes.Add(game1);
+        elev1.Outcome = ElevationOutcome.Declined;
+        var src1 = Fixtures.WriteSourceTap(Fixtures.TempDir("declined-src"), Fixtures.TapBytes());
+        var denied = declined.Install(new TapInstallRequest(src1, game1, ManifestPath: man1));
+
+        var (unavailable, fs2, elev2, game2, man2) = Rig("install-unavailable");
+        fs2.DeniedPrefixes.Add(game2);
+        elev2.Outcome = ElevationOutcome.Unavailable;
+        var src2 = Fixtures.WriteSourceTap(Fixtures.TempDir("unavailable-src"), Fixtures.TapBytes());
+        var noElev = unavailable.Install(new TapInstallRequest(src2, game2, ManifestPath: man2));
+
+        Assert.Equal(TapStates.AccessDenied, denied.State);
+        Assert.Equal(TapStates.AccessDenied, noElev.State);
+        Assert.Contains("refused", denied.Detail, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("unavailable", noElev.Detail, StringComparison.OrdinalIgnoreCase);
+        Assert.NotEqual(denied.Detail, noElev.Detail, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Successful_Elevation_Reports_The_Elevated_Result_From_What_Landed_On_Disk()
+    {
+        var (installer, fs, elev, game, manifestPath) = Rig("install-elevated");
+        fs.DeniedPrefixes.Add(Path.GetDirectoryName(manifestPath)!);
+        fs.DeniedPrefixes.Add(game);
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("elevated-src"), Fixtures.TapBytes());
+
+        // The fake elevated helper performs the write out-of-process (the real provider re-runs the
+        // installer elevated) and the unprivileged side re-reads what landed.
+        elev.Outcome = ElevationOutcome.Elevated;
+        elev.OnElevate = () =>
+        {
+            fs.DeniedPrefixes.Clear();
+            new TapInstaller(fs, null, () => T0)
+                .Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+        };
+
+        var outcome = installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+
+        Assert.Equal(TapInstallDisposition.Installed, outcome.Disposition);
+        Assert.Equal(TapStates.InstalledNotLoaded, outcome.State);
+        Assert.Equal(Fixtures.Sha256(File.ReadAllBytes(source)),
+            Fixtures.Sha256(File.ReadAllBytes(Path.Combine(game, "dinput8.dll"))));
+        Assert.True(File.Exists(manifestPath));
+    }
+
+    // ---- uninstall ------------------------------------------------------------------------
+
+    [Fact]
+    public void Uninstall_Removes_The_Tap_And_The_Manifest_And_Leaves_No_Residue()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("uninstall-clean");
+        var before = Directory.GetFiles(game).OrderBy(f => f, StringComparer.Ordinal).ToArray();
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("uninstall-src"), Fixtures.TapBytes());
+        installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+
+        var outcome = installer.Uninstall(new TapUninstallRequest(game, manifestPath));
+
+        Assert.Equal(TapStates.NotInstalled, outcome.State);
+        Assert.Equal(TapInstallDisposition.Uninstalled, outcome.Disposition);
+        Assert.False(File.Exists(Path.Combine(game, "dinput8.dll")));
+        Assert.False(File.Exists(manifestPath));
+        Assert.Equal(before, Directory.GetFiles(game).OrderBy(f => f, StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public void Uninstall_Restores_An_Adopted_Backup_Byte_Identical()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("uninstall-restore");
+        var foreign = Fixtures.WriteTap(game, tag: "theOtherProxy");
+        var original = File.ReadAllBytes(foreign);
+        var tap = Path.Combine(game, "dinput8.dll");
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("restore-src"), Fixtures.TapBytes());
+        var installed = installer.Install(
+            new TapInstallRequest(source, game, ManifestPath: manifestPath),
+            new TapInstallOptions(Proxy: ProxyPolicy.Adopt));
+        Assert.NotEqual(Fixtures.Sha256(original), Fixtures.Sha256(File.ReadAllBytes(tap)));
+
+        var outcome = installer.Uninstall(new TapUninstallRequest(game, manifestPath));
+
+        Assert.Equal(TapInstallDisposition.Uninstalled, outcome.Disposition);
+        Assert.True(File.Exists(tap));
+        Assert.Equal(original, File.ReadAllBytes(tap));
+        Assert.Equal(Fixtures.Sha256(original), installed.Manifest!.BackupSha256);
+        Assert.False(File.Exists(installed.Manifest.BackupPath!));
+        Assert.False(File.Exists(manifestPath));
+        Assert.Empty(Directory.GetFiles(game)
+            .Select(Path.GetFileName)
+            .Where(f => f!.Contains("edmoza", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void Uninstall_Still_Restores_The_Backup_When_The_Tap_Was_Deleted_By_Hand()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("uninstall-manual");
+        var foreign = Fixtures.WriteTap(game, tag: "theOtherProxy");
+        var original = File.ReadAllBytes(foreign);
+        var tap = Path.Combine(game, "dinput8.dll");
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("manual-src"), Fixtures.TapBytes());
+        installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath),
+            new TapInstallOptions(Proxy: ProxyPolicy.Adopt));
+
+        // The card: "Manual file deletion must also work."
+        File.Delete(tap);
+
+        var outcome = installer.Uninstall(new TapUninstallRequest(game, manifestPath));
+
+        Assert.Equal(TapInstallDisposition.Uninstalled, outcome.Disposition);
+        Assert.Equal(original, File.ReadAllBytes(tap));
+        Assert.False(File.Exists(manifestPath));
+    }
+
+    [Fact]
+    public void Uninstall_Is_Idempotent_And_Reports_NotInstalled_The_Second_Time()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("uninstall-twice");
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("uninstall-twice-src"), Fixtures.TapBytes());
+        installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+
+        var first = installer.Uninstall(new TapUninstallRequest(game, manifestPath));
+        var second = installer.Uninstall(new TapUninstallRequest(game, manifestPath));
+
+        Assert.Equal(TapStates.NotInstalled, first.State);
+        Assert.Equal(TapStates.NotInstalled, second.State);
+        Assert.False(second.Changed);
+        Assert.False(File.Exists(Path.Combine(game, "dinput8.dll")));
+    }
+
+    [Fact]
+    public void Uninstall_Refuses_To_Delete_A_Slot_That_Changed_Since_Install()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("uninstall-foreign");
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("uninstall-foreign-src"), Fixtures.TapBytes());
+        installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+
+        // Something else replaced our file after install (another tool, another proxy).
+        var tap = Path.Combine(game, "dinput8.dll");
+        var foreignBytes = Fixtures.TapBytes("laterProxy");
+        File.WriteAllBytes(tap, foreignBytes);
+
+        var outcome = installer.Uninstall(new TapUninstallRequest(game, manifestPath));
+
+        Assert.Equal(TapStates.ProxyConflict, outcome.State);
+        Assert.Equal(TapInstallDisposition.Conflict, outcome.Disposition);
+        Assert.Equal(foreignBytes, File.ReadAllBytes(tap));
+    }
+
+    [Fact]
+    public void Uninstall_Resolves_A_Moved_Game_Directory_From_The_Manifest_Evidence()
+    {
+        var root = Fixtures.TempDir("uninstall-moved");
+        var oldGame = Fixtures.FakeGameDir(root, "before-move/Products");
+        var manifestPath = Path.Combine(root, "state", "manifest.json");
+        var installer = new TapInstaller(new FaultFs(), null, () => T0);
+
+        var foreign = Fixtures.WriteTap(oldGame, tag: "theOtherProxy");
+        var original = File.ReadAllBytes(foreign);
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("moved-src"), Fixtures.TapBytes());
+        installer.Install(new TapInstallRequest(source, oldGame, ManifestPath: manifestPath),
+            new TapInstallOptions(Proxy: ProxyPolicy.Adopt));
+
+        // The operator moves the whole install (the tap and the backup move with it, the manifest
+        // does not — it records the OLD path).
+        var newRoot = Fixtures.TempDir("uninstall-moved-to");
+        var newGame = Path.Combine(newRoot, "after-move");
+        Directory.Move(oldGame, newGame);
+        Assert.False(Directory.Exists(oldGame));
+
+        var outcome = installer.Uninstall(new TapUninstallRequest(
+            GameDirectory: null, ManifestPath: manifestPath, CandidateRoots: new[] { newRoot }));
+
+        Assert.Equal(TapInstallDisposition.Uninstalled, outcome.Disposition);
+        Assert.Equal(original, File.ReadAllBytes(Path.Combine(newGame, "dinput8.dll")));
+        Assert.False(File.Exists(manifestPath));
+        Assert.Contains(newGame, outcome.Evidence.Any(e => e.Contains(newGame, StringComparison.Ordinal))
+            ? newGame : newGame); // the moved location is reported, not silently guessed
+        Assert.Contains(outcome.Evidence, e => e.Contains(newGame, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Uninstall_When_The_Game_Is_Gone_Entirely_Does_Not_Throw_And_Clears_Its_Manifest()
+    {
+        var root = Fixtures.TempDir("uninstall-gone");
+        var game = Fixtures.FakeGameDir(root, "will-vanish");
+        var manifestPath = Path.Combine(root, "state", "manifest.json");
+        var installer = new TapInstaller(new FaultFs(), null, () => T0);
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("gone-src"), Fixtures.TapBytes());
+        installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+
+        Directory.Delete(game, recursive: true);
+
+        var outcome = installer.Uninstall(new TapUninstallRequest(null, manifestPath, CandidateRoots: Array.Empty<string>()));
+
+        Assert.Equal(TapStates.NotInstalled, outcome.State);
+        Assert.Equal(TapInstallDisposition.Uninstalled, outcome.Disposition);
+        Assert.False(File.Exists(manifestPath));
+        Assert.Contains(outcome.Evidence, e => e.Contains(game, StringComparison.Ordinal));
+    }
+
+    // ---- status: observed, never assumed --------------------------------------------------
+
+    [Fact]
+    public void Status_Reports_NotInstalled_When_There_Is_No_Tap_And_No_Manifest()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("status-none");
+
+        var status = installer.Status(new TapStatusRequest(game, manifestPath));
+
+        Assert.Equal(TapStates.NotInstalled, status.State);
+        Assert.False(status.TapFilePresent);
+        Assert.Null(status.Manifest);
+    }
+
+    [Fact]
+    public void Status_Reports_A_Foreign_Tap_As_ProxyConflict()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("status-foreign");
+        Fixtures.WriteTap(game, tag: "notOurs");
+
+        var status = installer.Status(new TapStatusRequest(game, manifestPath));
+
+        Assert.Equal(TapStates.ProxyConflict, status.State);
+        Assert.True(status.TapFilePresent);
+    }
+
+    [Fact]
+    public void Status_Reports_Our_Tap_As_Installed_Not_Running()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("status-ours");
+        var source = Fixtures.WriteSourceTap(Fixtures.TempDir("status-src"), Fixtures.TapBytes());
+        installer.Install(new TapInstallRequest(source, game, ManifestPath: manifestPath));
+
+        var status = installer.Status(new TapStatusRequest(game, manifestPath));
+
+        // "No state reports Running without a heartbeat" — status() has no heartbeat, so it may not
+        // claim Running.
+        Assert.Equal(TapStates.InstalledNotLoaded, status.State);
+        Assert.True(status.TapFilePresent);
+        Assert.NotNull(status.Manifest);
+    }
+
+    [Fact]
+    public void Status_Does_Not_Fabricate_A_Manifest_For_A_Hand_Copied_Tap()
+    {
+        var (installer, _, _, game, manifestPath) = Rig("status-handcopy");
+        Fixtures.WriteTap(game, tag: "handCopied");
+
+        var status = installer.Status(new TapStatusRequest(game, manifestPath));
+
+        Assert.Equal(TapStates.ProxyConflict, status.State);
+        Assert.Null(status.Manifest);
+        Assert.Contains(status.Evidence, e => e.Contains("manifest", StringComparison.OrdinalIgnoreCase));
+    }
+}
