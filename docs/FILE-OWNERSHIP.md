@@ -1,6 +1,6 @@
 # File ownership (single-writer map)
 
-> Generated from real git history, not from memory. Window: last 30 days (2026-12-07 .. 2026-12-21 UTC, 118 non-merge commits, 42 files touched by more than one card).
+> Generated from real git history, not from memory. Window: last 30 days (134 non-merge commits, 53 files touched by more than one card). Re-derive with `python3 scripts/ownership_map.py --check docs/FILE-OWNERSHIP.md`.
 
 Two cards whose declared `Scope` paths overlap are never allowed to run at the same time. This file records the files that **really** had multiple card writers in the last 30 days and who owns each single-writer area going forward.
 
@@ -26,48 +26,59 @@ Merge commits are excluded. Review/QA cards that did not author commits are excl
 
 | File | Card ids that touched it | Ownership note |
 |---|---|---|
-| `data/cue-map-20261219.json` | `t_164a891b`, `t_42cdaf8d`, `t_77275064`, `t_87c4ee5c` | Cue map data is single-writer: one card owns the map per pass; change it with scripts/build-cue-map.py, never hand-edit from a non-data card. |
-| `docs/TOOLING-AND-ENVIRONMENT.md` | `t_164a891b`, `t_91b7005a`, `t_ea1c11b8` | Shared environment/tooling doc: batch deploy, runtime-path, or tool changes into one card and declare the path. |
-| `docs/WEAPON-ENGINE-STATUS.md` | `t_164a891b`, `t_42cdaf8d`, `t_77275064` | Engine status doc: only the active engine card updates it; other cards add evidence to their own result. |
-| `scripts/build-cue-map.py` | `t_42cdaf8d`, `t_77275064` | Cue-map generator is single-writer with data/cue-map-20261219.json; schema and generated output change together. |
+| `data/cue-map-20261219.json` | `t_164a891b`, `t_6da02fdb` | Cue map data is single-writer: one card owns the map per pass; change it with scripts/build-cue-map.py, never hand-edit from a non-data card. |
+| `docs/FILE-OWNERSHIP.md` | `t_870dd9b1`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
+| `docs/STORY-TEMPLATE.md` | `t_4b80baf0`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
+| `docs/TOOLING-AND-ENVIRONMENT.md` | `t_1613ac09`, `t_164a891b`, `t_91b7005a`, `t_d5da28a9`, `t_ea1c11b8` | Shared environment/tooling doc: batch deploy, runtime-path, or tool changes into one card and declare the path. |
+| `docs/WEAPON-ENGINE-STATUS.md` | `t_164a891b`, `t_6da02fdb` | Engine status doc: only the active engine card updates it; other cards add evidence to their own result. |
+| `fixtures/tap/anaconda-operator-20261220-evidence.tapcap` | `t_435679a9`, `t_6da02fdb` | Source file with multiple card writers: declare the path and merge serially. |
+| `fixtures/tap/anaconda-operator-20261220a.tapcap` | `t_435679a9`, `t_6da02fdb` | Source file with multiple card writers: declare the path and merge serially. |
+| `scripts/package-release.sh` | `t_1613ac09`, `t_91b7005a` | Shared tooling: one card owns the change per pass; declare the path. |
+| `scripts/test_verify_release_package.py` | `t_1613ac09`, `t_ea1c11b8` | Shared tooling: one card owns the change per pass; declare the path. |
+| `scripts/verify-package.sh` | `t_1613ac09`, `t_91b7005a` | Shared tooling: one card owns the change per pass; declare the path. |
+| `scripts/verify-release-package.py` | `t_1613ac09`, `t_ea1c11b8` | Shared tooling: one card owns the change per pass; declare the path. |
 | `src/EdMoza.AvaloniaUI.Tests/RefusalReasonsViewTests.cs` | `t_db9ab802`, `t_e279e9ee` | UI tests for refusal-reasons view; follow the refusal-reasons owning card. |
-| `src/EdMoza.AvaloniaUI.Tests/WeaponsPanelRenderTests.cs` | `t_164a891b`, `t_a6e1e0c8`, `t_e07ce1c5` | Headless weapons-panel render tests; one UI card per pass so expectations stay consistent. `t_a6e1e0c8` (33d5d9e, CS8602 repair) is the live case: it ran while `t_e07ce1c5`'s expectations were still in flight. |
+| `src/EdMoza.AvaloniaUI.Tests/SingleInstanceGuardTests.cs` | `t_1613ac09`, `t_ea1c11b8` | Shared test file: one card owns the edit per pass; coordinate before touching. |
+| `src/EdMoza.AvaloniaUI.Tests/WeaponsPanelRenderTests.cs` | `t_164a891b`, `t_6da02fdb`, `t_a6e1e0c8`, `t_e07ce1c5` | Headless weapons-panel render tests; one UI card per pass so expectations stay consistent. `t_a6e1e0c8` (33d5d9e, CS8602 repair) is the live case: it ran while `t_e07ce1c5`'s expectations were still in flight. |
+| `src/EdMoza.AvaloniaUI/EdMoza.AvaloniaUI.csproj` | `t_1613ac09`, `t_e313bf76` | Source file with multiple card writers: declare the path and merge serially. |
+| `src/EdMoza.AvaloniaUI/Program.cs` | `t_1613ac09`, `t_ea1c11b8` | Source file with multiple card writers: declare the path and merge serially. |
+| `src/EdMoza.AvaloniaUI/SingleInstanceGuard.cs` | `t_1613ac09`, `t_ea1c11b8` | Source file with multiple card writers: declare the path and merge serially. |
 | `src/EdMoza.AvaloniaUI/ViewModels/Config.cs` | `t_037b47fe`, `t_6bd03ec5`, `t_e279e9ee`, `t_e313bf76` | Config model shared by UI and harness; one UI card owns config-schema changes. |
-| `src/EdMoza.AvaloniaUI/ViewModels/ConfigureViewModel.cs` | `t_43f966d9`, `t_4e2c3eaa` | Configure dialog VM; one card owns dialog behaviour and its tests. |
+| `src/EdMoza.AvaloniaUI/ViewModels/ConfigureViewModel.cs` | `t_43f966d9`, `t_4e2c3eaa`, `t_eab859f7` | Configure dialog VM; one card owns dialog behaviour and its tests. |
 | `src/EdMoza.AvaloniaUI/ViewModels/MainViewModel.cs` | `t_037b47fe`, `t_43f966d9`, `t_4e2c3eaa`, `t_9f673a05`, `t_e07ce1c5`, `t_e279e9ee`, `t_e313bf76` | Serialisation hotspot (7 cards in 30 days): one card at a time; prefer a feature-specific VM for new work. |
 | `src/EdMoza.AvaloniaUI/ViewModels/WeaponsViewModel.cs` | `t_164a891b`, `t_8f138f68`, `t_db9ab802`, `t_e07ce1c5`, `t_e279e9ee` | Weapons VM is a serialisation hotspot (5 cards): one card at a time; declare it explicitly. |
 | `src/EdMoza.AvaloniaUI/Views/DiagnosticsView.axaml` | `t_43f966d9`, `t_4e2c3eaa`, `t_db9ab802` | Diagnostics layout shared by weapons and refusal blocks; one card at a time. |
-| `src/EdMoza.AvaloniaUI/Views/DiagnosticsView.axaml.cs` | `t_4e2c3eaa`, `t_4f492df8` | Diagnostics code-behind; one card at a time. |
 | `src/EdMoza.AvaloniaUI/Views/MainWindow.axaml` | `t_4e2c3eaa`, `t_e07ce1c5` | Shell window layout; one UI card per pass. |
 | `src/EdMoza.AvaloniaUI/Views/MainWindow.axaml.cs` | `t_4e2c3eaa`, `t_e07ce1c5` | Shell window code-behind; one UI card per pass. |
 | `src/EdMoza.AvaloniaUI/Views/RefusalReasonsView.axaml` | `t_db9ab802`, `t_e279e9ee` | Refusal-reasons view; follows the refusal-reasons owning card. |
 | `src/EdMoza.AvaloniaUI/Views/WeaponsView.axaml` | `t_164a891b`, `t_8f138f68`, `t_e07ce1c5` | Weapons panel view; single UI card at a time. |
-| `src/EdMoza.Harness/Host/HarnessHost.cs` | `t_6bd03ec5`, `t_ea1c11b8` | Harness composition root; one card at a time to avoid lifetime/constructor conflicts. |
-| `src/EdMoza.Harness/Program.cs` | `t_79621b29`, `t_ea1c11b8` | Harness entry point; single writer for bootstrap/CLI changes. |
+| `src/EdMoza.Harness/Host/HarnessHost.cs` | `t_6bd03ec5`, `t_ea1c11b8`, `t_eab859f7` | Harness composition root; one card at a time to avoid lifetime/constructor conflicts. |
+| `src/EdMoza.Harness/Program.cs` | `t_6da02fdb`, `t_79621b29`, `t_ea1c11b8`, `t_eab859f7` | Harness entry point; single writer for bootstrap/CLI changes. |
 | `src/EdMoza.Harness/Telemetry/LiveTelemetry.cs` | `t_6bd03ec5`, `t_8e580db0` | Live telemetry pipeline; single writer for tap/telemetry changes. |
 | `src/EdMoza.Harness/Weapons/WeaponsConfig.cs` | `t_037b47fe`, `t_79621b29`, `t_e279e9ee` | Harness weapons config; single writer for config schema and bridge config. |
+| `src/EdMoza.Memory.Tests/VersionedOffsetPickerTests.cs` | `t_6bd03ec5`, `t_eab859f7` | Shared test file: one card owns the edit per pass; coordinate before touching. |
+| `src/EdMoza.Memory/Offsets/OffsetDataCatalog.cs` | `t_6bd03ec5`, `t_eab859f7` | Source file with multiple card writers: declare the path and merge serially. |
+| `src/EdMoza.Memory/Offsets/VersionedOffsetPicker.cs` | `t_6bd03ec5`, `t_eab859f7` | Source file with multiple card writers: declare the path and merge serially. |
 | `src/EdMoza.Weapons.Tests/RefusalReasonTests.cs` | `t_db9ab802`, `t_e279e9ee` | Refusal-reason tests; follow the weapons runtime owning card. |
-| `src/EdMoza.Weapons.Tests/TestRepo.cs` | `t_164a891b`, `t_435679a9`, `t_87c4ee5c`, `t_9f673a05`, `t_e313bf76` | Shared weapons test fixture; additive changes only, one card at a time. |
+| `src/EdMoza.Weapons.Tests/TestRepo.cs` | `t_164a891b`, `t_435679a9`, `t_6da02fdb`, `t_9f673a05`, `t_e313bf76` | Shared weapons test fixture; additive changes only, one card at a time. |
 | `src/EdMoza.Weapons.Tests/VoiceProfilesHotReloadTests.cs` | `t_037b47fe`, `t_164a891b` | Voice-profile hot-reload tests; follow the profile-table owning card. |
 | `src/EdMoza.Weapons.Tests/WeaponsBridgeRegistrationTests.cs` | `t_79621b29`, `t_e279e9ee` | Bridge-registration tests; follow the runtime/bridge owning card. |
 | `src/EdMoza.Weapons.Tests/WeaponsRuntimeDiagnosticsTests.cs` | `t_43f966d9`, `t_9f673a05` | Runtime diagnostics tests; follow the diagnostics owning card. |
-| `src/EdMoza.Weapons.Tests/WeaponsRuntimeTests.cs` | `t_164a891b`, `t_435679a9`, `t_87c4ee5c`, `t_b3994a2e`, `t_e313bf76` | Core runtime test suite (5 cards): additive tests, one card at a time. |
+| `src/EdMoza.Weapons.Tests/WeaponsRuntimeTests.cs` | `t_164a891b`, `t_435679a9`, `t_6da02fdb`, `t_b3994a2e`, `t_e313bf76` | Core runtime test suite (5 cards): additive tests, one card at a time. |
 | `src/EdMoza.Weapons/Diagnostics/WeaponsDiagnostics.cs` | `t_43f966d9`, `t_4e2c3eaa`, `t_9f673a05` | Diagnostics projection model; single writer for diagnostics readouts. |
-| `src/EdMoza.Weapons/EdMoza.Weapons.csproj` | `t_42cdaf8d`, `t_79621b29` | Weapons project file; only runtime or packaging owners add references and files. |
-| `src/EdMoza.Weapons/HapticSink.cs` | `t_42cdaf8d`, `t_4e2c3eaa`, `t_e07ce1c5` | Haptic sink abstraction/implementation shared by runtime and UI; one writer; coordinate interface changes. |
-| `src/EdMoza.Weapons/Models.cs` | `t_164a891b`, `t_77275064`, `t_87c4ee5c`, `t_8f138f68`, `t_e279e9ee`, `t_e313bf76` | Shared weapons data models (6 cards): single-writer core card; additive record fields only. |
-| `src/EdMoza.Weapons/MozaHapticSink.cs` | `t_037b47fe`, `t_42cdaf8d` | MOZA sink implementation; single writer for low-level effect code. |
-| `src/EdMoza.Weapons/Program.cs` | `t_037b47fe`, `t_164a891b`, `t_42cdaf8d`, `t_435679a9`, `t_77275064`, `t_87c4ee5c`, `t_e313bf76` | Weapons CLI/selftest entry point; one card at a time. |
+| `src/EdMoza.Weapons/HapticSink.cs` | `t_4e2c3eaa`, `t_e07ce1c5` | Haptic sink abstraction/implementation shared by runtime and UI; one writer; coordinate interface changes. |
+| `src/EdMoza.Weapons/Models.cs` | `t_164a891b`, `t_8f138f68`, `t_e279e9ee`, `t_e313bf76` | Shared weapons data models (6 cards): single-writer core card; additive record fields only. |
+| `src/EdMoza.Weapons/Program.cs` | `t_037b47fe`, `t_164a891b`, `t_435679a9`, `t_6da02fdb`, `t_e313bf76` | Weapons CLI/selftest entry point; one card at a time. |
 | `src/EdMoza.Weapons/Refusals.cs` | `t_db9ab802`, `t_e279e9ee` | Refusal reason types/codes; single writer for the refusals feature. |
-| `src/EdMoza.Weapons/Replay.cs` | `t_77275064`, `t_e279e9ee`, `t_e313bf76` | Replay parsing/model; single writer when cue-map or attribution work touches replay. |
-| `src/EdMoza.Weapons/SessionGuard.cs` | `t_164a891b`, `t_42cdaf8d`, `t_435679a9`, `t_87c4ee5c`, `t_db9ab802`, `t_e07ce1c5`, `t_e279e9ee` | Session/lifecycle guard; single writer; timing-sensitive state machine. |
-| `src/EdMoza.Weapons/ShotCollapse.cs` | `t_164a891b`, `t_435679a9`, `t_87c4ee5c`, `t_b3994a2e` | Shot collapse/timing core; single writer for timing changes with matching tests. |
-| `src/EdMoza.Weapons/VoicePlan.cs` | `t_42cdaf8d`, `t_87c4ee5c` | Voice plan/attribution logic; single writer for voice-selection rules. |
-| `src/EdMoza.Weapons/WeaponEngine.cs` | `t_037b47fe`, `t_77275064`, `t_db9ab802`, `t_e07ce1c5` | Weapons engine dispatch loop; single writer for runtime timing and scheduling. |
-| `src/EdMoza.Weapons/WeaponVoiceCatalog.cs` | `t_037b47fe`, `t_42cdaf8d`, `t_435679a9` | Voice catalog parse/voice definitions; single writer for catalog schema. |
+| `src/EdMoza.Weapons/Replay.cs` | `t_e279e9ee`, `t_e313bf76` | Replay parsing/model; single writer when cue-map or attribution work touches replay. |
+| `src/EdMoza.Weapons/SessionGuard.cs` | `t_164a891b`, `t_435679a9`, `t_db9ab802`, `t_e07ce1c5`, `t_e279e9ee` | Session/lifecycle guard; single writer; timing-sensitive state machine. |
+| `src/EdMoza.Weapons/ShotCollapse.cs` | `t_164a891b`, `t_435679a9`, `t_b3994a2e` | Shot collapse/timing core; single writer for timing changes with matching tests. |
+| `src/EdMoza.Weapons/WeaponEngine.cs` | `t_037b47fe`, `t_db9ab802`, `t_e07ce1c5` | Weapons engine dispatch loop; single writer for runtime timing and scheduling. |
+| `src/EdMoza.Weapons/WeaponVoiceCatalog.cs` | `t_037b47fe`, `t_435679a9` | Voice catalog parse/voice definitions; single writer for catalog schema. |
 | `src/EdMoza.Weapons/WeaponsBridgeRegistration.cs` | `t_037b47fe`, `t_79621b29`, `t_e279e9ee` | Bridge registration seam; single writer for startup wiring. |
 | `src/EdMoza.Weapons/WeaponsRuntime.Diagnostics.cs` | `t_43f966d9`, `t_4e2c3eaa`, `t_9f673a05` | Runtime diagnostics partial; single writer for diagnostics snapshot fields. |
-| `src/EdMoza.Weapons/WeaponsRuntime.cs` | `t_037b47fe`, `t_164a891b`, `t_435679a9`, `t_43f966d9`, `t_87c4ee5c`, `t_8f138f68`, `t_db9ab802`, `t_e07ce1c5`, `t_e279e9ee`, `t_e313bf76` | Primary serialisation hotspot (10 cards in 30 days): only one card may declare it at a time; put new behaviour in its own file. |
+| `src/EdMoza.Weapons/WeaponsRuntime.cs` | `t_037b47fe`, `t_164a891b`, `t_435679a9`, `t_43f966d9`, `t_6da02fdb`, `t_8f138f68`, `t_db9ab802`, `t_e07ce1c5`, `t_e279e9ee`, `t_e313bf76` | Primary serialisation hotspot (10 cards in 30 days): only one card may declare it at a time; put new behaviour in its own file. |
+| `src/EdMozaHarness.sln` | `t_1613ac09`, `t_6da02fdb` | Source file with multiple card writers: declare the path and merge serially. |
 
 ## Single-writer areas (must be declared in Scope IN)
 
@@ -79,6 +90,7 @@ These are the areas named by the board process; in the last 30 days each was tou
 - **Cue map data** — `data/cue-map-20261219.json`, `data/weapons-voices.json`, `scripts/build-cue-map.py`, `scripts/build-voices-table.py`, `data/replay-tap-*.json`. Data and generator change in the same card; one card at a time.
 - **Packaging scripts** — `scripts/package-release.sh`, `scripts/verify-package.sh`, `scripts/verify-release-package.py`, `scripts/test_verify_release_package.py`. `W11-DEV` (`t_91b7005a`) authored the packaging rewrite in the window and direct commit `c0d2d67` fixed `--output` handling and the Linux apphost smoke gate; packaging changes belong to one card.
 - **Shared test fixtures/runners** — `src/EdMoza.Weapons.Tests/TestRepo.cs`, `src/EdMoza.Weapons.Tests/WeaponsRuntimeTests.cs`, `src/EdMoza.Harness/Program.cs`, `src/EdMoza.Harness/Host/HarnessHost.cs`, `src/EdMoza.Harness/Telemetry/LiveTelemetry.cs`. Additive edits only while another card is running.
+- **W13 memory / offsets** — `src/EdMoza.Memory/Offsets/OffsetDataCatalog.cs`, `src/EdMoza.Memory/Offsets/VersionedOffsetPicker.cs`, `src/EdMoza.Memory.Tests/VersionedOffsetPickerTests.cs` — one shared `Classify` policy; `t_6bd03ec5` and `t_eab859f7` both rewrote it. Serialize any version-classification change and declare the path.
 
 ## Declaring paths in a card (convention)
 
@@ -110,27 +122,55 @@ Rules enforced by `scripts/path_conflict.py`:
 
 `~/.hermes/profiles/chief/scripts/edmoza-dispatch.sh` calls `scripts/path_conflict.py` before `hermes kanban dispatch`, logs every `SKIP` line to the dispatcher log, caps the spawn count to the allowed cards, and (when a skipped card would sort ahead of an allowed one) demotes it for the duration of the pass. If the board DB is unreadable (or the check script fails), the dispatcher logs a `WARNING: path_conflict: ... allowing dispatch` line and dispatches normally — degradation is allow, never block-all.
 
-### Known enforcement gap (observed live, 2026-12-21 11:13:29)
+### Enforcement runs inside the spawn path (2026-12-21)
 
-The wrapper is **not the only spawner**. The Hermes gateway runs its own embedded dispatcher
-(`gateway.run: kanban dispatcher [<board>]: spawned=N`, gated by `kanban.dispatch_in_gateway`,
-default **on**) which sweeps every board each tick and calls `kanban_db.dispatch_once` directly. It
-never runs `scripts/path_conflict.py`, so a wrapper-side SKIP is advisory only.
+The wrapper is not the only spawner, so the check moved into the spawn path itself.
+`hermes_cli.kanban_db_dispatch` reads `kanban.pre_spawn_gates` from the config
+(`<board> -> {command, timeout_seconds?, cwd?}`) and runs that command for each candidate row
+**before** `claim_task`. Every spawner on this host therefore enforces the same invariant: the
+gateway-embedded dispatcher (`kanban.dispatch_in_gateway`, one sweep per board per tick), a manual
+`hermes kanban dispatch`, and the chief wrapper — all end in `dispatch_once`.
 
-Evidence: an isolated test board holding exactly this card's overlap fixture
-(`src/EdMoza.Weapons/WeaponsRuntime.cs` vs `./src/EdMoza.Weapons/WeaponsRuntime.cs`) was ticked by the
-embedded dispatcher and it spawned **both** cards in the same pass:
+Gate contract:
+
+- exit `0` allows the spawn (a gate that prints `WARNING: ...` on stderr is logged and allowed);
+- exit `10` denies, and the **last stdout line** is the reason —
+  `SKIP <id>: path conflict with <other>`, `SKIP <id>: unknown scope while <other> is running`,
+  `SKIP <id>: story gate: missing <sections>`;
+- any other exit code, a timeout or a crash fails **open** with a `WARNING:` line in the dispatcher
+  log. A broken guard can never wedge the board.
+
+This board's command is `python3 /home/scott/projects/ed-moza-ffb/scripts/path_conflict_gate.py`,
+which composes the single-writer path check with the S1 story gate for cards created on/after
+2026-12-21. `scripts/path_conflict.py` stays read-only and stdlib-only and its 27 frozen tests are
+untouched; the adapter imports its helpers rather than duplicating them.
+
+One deployment trap worth knowing: `kanban_db_path(board=<slug>)` resolves any slug that is not the
+*current* board to the current board's file, so a gate given only `$HERMES_KANBAN_DB` can end up
+reading another board's rows (candidate not found => silent allow). Both the dispatcher and the
+adapter now prefer `~/.hermes/kanban/boards/<board>/kanban.db` and warn when the environment names a
+different board.
+
+Live evidence ($ hermes kanban --board s3-overlap-demo dispatch --max 2      # real dispatcher, real worker):
 
 ```
-2026-12-21 11:13:29,356 INFO gateway.run: kanban dispatcher [s3-overlap-demo]: spawned=2 ...
+$ hermes kanban --board s3-overlap-demo dispatch --max 2      # real dispatcher, real worker
+--- tick 2: dispatch with max 2 while t_bfcdf27a is running ---
+Spawned:      1
+  - t_bfcdf27a  ->  coader  @ /home/scott/.hermes/kanban/boards/s3-overlap-demo/workspaces/t_bfcdf27a
+Skipped by pre-spawn gate: SKIP t_982d3543: path conflict with t_bfcdf27a
+rc=0
+# board afterwards: t_bfcdf27a running (worker_pid 297453), t_982d3543 still ready
+# both cards declare src/EdMoza.Weapons/WeaponsRuntime.cs (one as ./src/...)
+
+$ tail -3 ~/.hermes/profiles/chief/logs/edmoza-dispatch.log   # wrapper tick, checker present
+=== 2026-12-21T11:36:17-05:00 SKIP t_2d778e16: unknown scope while t_6da02fdb is running
+=== 2026-12-21T11:36:17-05:00 SKIP t_b9d12192: unknown scope while t_6da02fdb is running
+=== 2026-12-21T11:45:17-05:00 SKIP t_6da02fdb: unknown scope while t_b3fe07b8 is running
+# the same wrapper logged "WARNING: scripts/path_conflict.py missing; allowing dispatch"
+# at 11:12/11:15/11:18/11:21/11:24 — it now finds the checker on its checkout.
 ```
 
-The same hole applies to the S1 story gate (`scripts/gate-ready-cards.sh`), which is also invoked only
-from the wrapper. Until the gate moves into the spawn path itself — a pre-spawn hook in
-`hermes_cli`/`gateway`, or a durable "parked, waiting for the writer" card state that the wrapper
-maintains — treat this map as the declaration standard plus a wrapper-side guard, not as an
-enforced invariant. `kanban.dispatch_in_gateway: false` closes the hole for this board but is
-machine-global: it would starve every other board the gateway dispatches.
 
 ## Spot-check against real history
 
