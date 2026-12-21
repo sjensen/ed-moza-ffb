@@ -221,6 +221,7 @@ public class VoiceProfilesHotReloadTests
         using var runtime = StartCannon(engine, sink, log);
 
         runtime.Step();                                   // both cannon taps fire at gain 0.50
+        runtime.FlushPending();                           // end of stream: emit shots still inside the collapse window
         Assert.All(sink.Entries.Where(e => e.Action == "play"), p => Assert.Equal(0.50, p.Gain));
 
         // Operator edits the one entry to a deliberately NON-BAND value (0.35) and saves.
@@ -237,6 +238,7 @@ public class VoiceProfilesHotReloadTests
         // Same runtime instance (no restart) + a fresh shot -> the next felt force is 0.35.
         AppendTap(TestRepo.TapLine(3, 1200, 101, 1));
         runtime.Step();
+        runtime.FlushPending();           // this shot is the end of the stream
         var last = sink.Entries.Where(e => e.Action == "play").Last();
         Assert.Equal(priorPlays + 1, sink.Entries.Count(e => e.Action == "play"));
         Assert.Equal(0.35, last.Gain);   // 0.35 reached the sink, not 0.25 or 0.50

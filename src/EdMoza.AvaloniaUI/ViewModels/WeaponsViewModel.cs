@@ -108,6 +108,41 @@ namespace EdMoza.AvaloniaUI.ViewModels
         public int DuplicatesCollapsed { get => _duplicates; private set { if (_duplicates != value) { _duplicates = value; OnPropertyChanged(); } } }
         public int Unmapped { get => _unmapped; private set { if (_unmapped != value) { _unmapped = value; OnPropertyChanged(); } } }
 
+        // ---- t_164a891b defect 4: mount-binding failure reasons (W17 counters) ----
+        // These existed only as log/CLI lines; the panel now renders them so an operator can see WHY
+        // a shot fell back to the cue's captured size instead of the journal hardpoint.
+        private int _bindingUnmapped;
+        private int _bindingNoFit;
+        private int _bindingNotPaired;
+        private int _bindingExhausted;
+        private int _sizeMismatch;
+
+        /// <summary>Fired shots no hardpoint could be bound (cue size used, counted).</summary>
+        public int BindingUnmapped { get => _bindingUnmapped; private set { if (_bindingUnmapped != value) { _bindingUnmapped = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasBindingFailures)); } } }
+
+        /// <summary>Of those: no journal fit was available at all.</summary>
+        public int BindingNoFit { get => _bindingNoFit; private set { if (_bindingNoFit != value) { _bindingNoFit = value; OnPropertyChanged(); } } }
+
+        /// <summary>Of those: the fit defines hardpoints but none for the fired family.</summary>
+        public int BindingNotPaired { get => _bindingNotPaired; private set { if (_bindingNotPaired != value) { _bindingNotPaired = value; OnPropertyChanged(); } } }
+
+        /// <summary>Of those: a hardpoint existed but every slot was already bound.</summary>
+        public int BindingExhausted { get => _bindingExhausted; private set { if (_bindingExhausted != value) { _bindingExhausted = value; OnPropertyChanged(); } } }
+
+        /// <summary>
+        /// Shots bound to a hardpoint of a DIFFERENT size than the cue named (t_164a891b defect 3).
+        /// Not part of <see cref="BindingUnmapped"/>: the shot did play, on the cue's own voice.
+        /// </summary>
+        public int SizeMismatch { get => _sizeMismatch; private set { if (_sizeMismatch != value) { _sizeMismatch = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasBindingFailures)); } } }
+
+        public bool HasBindingFailures => _bindingUnmapped > 0 || _sizeMismatch > 0;
+
+        /// <summary>One operator-facing line: what the binder could not resolve, and why.</summary>
+        public string BindingText => _bindingUnmapped == 0 && _sizeMismatch == 0
+            ? "mount binding: every shot bound to a journal hardpoint"
+            : $"mount binding: {_bindingUnmapped} unbound ({_bindingNoFit} no fit, {_bindingNotPaired} not paired, " +
+              $"{_bindingExhausted} exhausted) - cue size used  |  size mismatch: {_sizeMismatch}";
+
         /// <summary>
         /// The unmapped-event report rows (one per distinct unmapped id) or empty. Only the live
         /// runtime's <see cref="WeaponsRuntime.StatusSnapshot"/> feeds this — the panel can never
@@ -272,6 +307,7 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 TapLogText = config.Weapons.TapLog;
                 TapAgeText = "";
                 UnmappedReport = Array.Empty<UnmappedReportRow>();
+                SetBindingReasons(0, 0, 0, 0, 0);
                 RefusalRows = Array.Empty<RefusalRow>();
                 RefusalCounts = EmptyCounts();
                 SetCounters(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -301,6 +337,18 @@ namespace EdMoza.AvaloniaUI.ViewModels
             SetCounters(snap.ShotsSeen, snap.CommandsEmitted, snap.Auditions,
                 snap.DuplicatesCollapsed, snap.Unmapped, snap.RateCapped, snap.Suppressed,
                 snap.Confirmed, snap.Started, snap.Stopped);
+            SetBindingReasons(snap.SizeUnmapped, snap.NoFitUnmapped, snap.NotPairedUnmapped,
+                snap.ExhaustedUnmapped, snap.SizeMismatch);
+        }
+
+        private void SetBindingReasons(int unmapped, int noFit, int notPaired, int exhausted, int mismatch)
+        {
+            BindingUnmapped = unmapped;
+            BindingNoFit = noFit;
+            BindingNotPaired = notPaired;
+            BindingExhausted = exhausted;
+            SizeMismatch = mismatch;
+            OnPropertyChanged(nameof(BindingText));
         }
 
         private static RefusalRow FormatRefusalRow(RefusalEntry e) => new(

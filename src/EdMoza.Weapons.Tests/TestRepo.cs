@@ -25,11 +25,17 @@ internal static class TestRepo
 
     /// <summary>
     /// The W7 capture the CLI parity number was measured on. Overridable via EDMOZA_TAP_CAPTURE;
-    /// the file itself is gitignored (*.log) and lives under evidence/tap-capture-20261219/.
+    /// it now SHIPS in the repo (fixtures/tap/burst-laser-parity-20261219.tapcap, a byte-identical
+    /// copy of evidence/tap-capture-20261219/tap-burst-laser.log, which is gitignored by *.log) so
+    /// the suite is self-contained on a fresh clone (t_164a891b).
     /// </summary>
     public static string CapturePath()
         => Environment.GetEnvironmentVariable("EDMOZA_TAP_CAPTURE")
-           ?? Path.Combine(RepoRoot(), "evidence", "tap-capture-20261219", "tap-burst-laser.log");
+           ?? Path.Combine(RepoRoot(), "fixtures", "tap", "burst-laser-parity-20261219.tapcap");
+
+    /// <summary>The operator's real Anaconda capture (Anaconda DAUNTLESS, 2026-12-20a).</summary>
+    public static string OperatorCapturePath()
+        => Path.Combine(RepoRoot(), "fixtures", "tap", "anaconda-operator-20261220a.tapcap");
 
     /// <summary>The shipped cue map the CLI `simulate` parity run used.</summary>
     public static string CueMapPath()
@@ -82,8 +88,30 @@ internal static class TestRepo
   "source": "derived",
   "captured_at": "2026-12-20T00:00:00Z",
   "cues": [
-    { "event_id": 3707292169, "family": "cannon", "size": "huge", "voice": "weapon_cannon_huge", "mount": "cannon-huge", "kind": "post", "magnitude": 0.9, "evidence": "w17-test: one physical hardpoint" },
-    { "event_id": 2451328951, "family": "cannon", "size": "small", "voice": "weapon_cannon_huge", "mount": "cannon-small", "kind": "post", "magnitude": 0.9, "evidence": "w17-test: the other cannon hardpoint" }
+    { "event_id": 3707292169, "family": "cannon", "size": "huge", "voice": "weapon_cannon_huge", "mount": "cannon-huge", "mount_size": "huge", "kind": "post", "magnitude": 0.9, "evidence": "w17-test: one physical hardpoint" },
+    { "event_id": 2451328951, "family": "cannon", "size": "small", "voice": "weapon_cannon_huge", "mount": "cannon-small", "mount_size": "small", "kind": "post", "magnitude": 0.9, "evidence": "w17-test: the other cannon hardpoint" }
+  ],
+  "ignored": []
+}
+""";
+
+    /// <summary>
+    /// t_164a891b defect 1: the SHIPPED map's shape for the Anaconda cannons. The small mount's id
+    /// keeps its CAPTURED size ("huge" - the capture was taken on the huge cannon) and carries its
+    /// hardpoint identity separately (mount "cannon-small", mount_size "small"). Plus the huge
+    /// cannon's own id and its magazine-feed id, which map to the SAME hardpoint. Binding must follow
+    /// mount_size, so the small mount resolves small regardless of fire order and of whether the feed
+    /// (or the huge id) ever fires.
+    /// </summary>
+    public const string ShippedShapeCannonCueMap = """
+{
+  "game_version": "test-t_164a891b",
+  "source": "derived",
+  "captured_at": "2026-12-20T00:00:00Z",
+  "cues": [
+    { "event_id": 3707292169, "family": "cannon", "size": "huge", "voice": "weapon_cannon_huge", "mount": "cannon-huge", "mount_size": "huge", "kind": "post", "magnitude": 0.55, "evidence": "t_164a891b: huge cannon id" },
+    { "event_id": 3554266277, "family": "cannon_feed", "size": "huge", "voice": "weapon_cannon_huge_feed", "mount": "cannon-huge", "mount_size": "huge", "kind": "post", "magnitude": 0.35, "evidence": "t_164a891b: feed clunk on the same hardpoint" },
+    { "event_id": 2451328951, "family": "cannon", "size": "huge", "voice": "weapon_cannon_huge", "mount": "cannon-small", "mount_size": "small", "kind": "post", "magnitude": 0.55, "evidence": "t_164a891b: small mount id captured at the huge cannon's size" }
   ],
   "ignored": []
 }

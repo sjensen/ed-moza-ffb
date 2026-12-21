@@ -40,6 +40,18 @@ process cannot.
   dotnet test     src/EdMozaHarness.sln -c Release --no-build --no-restore
   ```
 
+### Weapons tests are SELF-CONTAINED (t_164a891b)
+- `EdMoza.Weapons.Tests` must run on a fresh clone with no operator evidence directory. The one
+  real capture the parity number is asserted against ships in the repo:
+  `fixtures/tap/burst-laser-parity-20261219.tapcap` (a copy of `evidence/tap-capture-20261219/tap-burst-laser.log`,
+  which `*.log` keeps out of git). `EDMOZA_TAP_CAPTURE=<path>` overrides it to replay another session;
+  the operator's own session is `fixtures/tap/anaconda-operator-20261220a.tapcap`.
+- A capture replay has no wall clock, so a shot still inside the 30 ms layer-collapse window is
+  emitted by an explicit `runtime.FlushPending()` at the end of the stream — the same call the CLI
+  `simulate` path makes. A test that asserts final counts must call it (or use the
+  `StepToEndOfStream(runtime)` helper in `WeaponsRuntimeTests`); a test that asserts "nothing was
+  flushed early" must NOT.
+
 ### .NET on THIS machine — the truth (was wrongly documented)
 - **WSL does NOT have `dotnet`/`dotnet-sdk` on PATH.** `which dotnet` → empty; exit 127.
 - **Windows DOES** host `.NET 8` — `C:\Program Files\dotnet\dotnet.exe` (SDK+Runtime).

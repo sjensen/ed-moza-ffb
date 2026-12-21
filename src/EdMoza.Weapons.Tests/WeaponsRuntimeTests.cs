@@ -37,25 +37,38 @@ public class WeaponsRuntimeTests
     private static int Stops(RecordingSink sink, string voice)
         => sink.Entries.Count(e => e.Action == "stop" && e.Voice == voice);
 
+    /// <summary>
+    /// Drive the pipeline to the END of a capture: drain every new line, then emit the shots still
+    /// inside their collapse window. A replay has no wall clock to advance, so the window can never
+    /// elapse on its own - the explicit flush IS the end of the stream (t_164a891b defect 2: a lone
+    /// shot is no longer flushed at every drain boundary, because one press can straddle two polls).
+    /// </summary>
+    private static void StepToEndOfStream(WeaponsRuntime runtime)
+    {
+        runtime.Step();
+        runtime.FlushPending();
+    }
+
     [Fact]
     public void CaptureParity_MatchesCliSimulateCommandCount()
     {
         // The CLI reports `commands 108` / `sink traffic: 108 entries` for the burst-laser capture
         // with the shipped map and a burst-carrying fit (verified by running
         //   dotnet run --project src/EdMoza.Weapons -- simulate \
-        //     --capture evidence/tap-capture-20261219/tap-burst-laser.log \
+        //     --capture fixtures/tap/burst-laser-parity-20261219.tapcap \
         //     --map data/cue-map-20261219.json
         // before this test was written - the number is real, never guessed).
         // 108 stays: layer collapse now lives in the ShotCollapser (W14), not in the engine, and the
         // trigger test's double-id pair on pulse is the same layer-pair shape W14 collapses.
+        // The capture SHIPS in the repo (fixtures/tap/*.tapcap) so a fresh clone runs this test
+        // without the gitignored evidence/ directory (t_164a891b).
         const int expectedCommands = 108;
 
         var capture = TestRepo.CapturePath();
         if (!File.Exists(capture))
             throw new FileNotFoundException(
-                $"tap capture not found at '{capture}'. Copy evidence/tap-capture-20261219/tap-burst-laser.log " +
-                "from the main repo (or set EDMOZA_TAP_CAPTURE) so the runtime can be checked against the same " +
-                "recorded session the CLI parity number was measured on.");
+                $"tap capture not found at '{capture}'. fixtures/tap/burst-laser-parity-20261219.tapcap " +
+                "ships with the repo - set EDMOZA_TAP_CAPTURE to replay a different session.");
 
         var sandbox = TestRepo.Sandbox(
             "parity",
@@ -80,7 +93,7 @@ public class WeaponsRuntimeTests
         using var runtime = Start(options, engine, sink, log);
 
         Assert.Equal("anaconda", runtime.Ship); // fit loaded from the sandbox journal at startup
-        runtime.Step(); // one drain pass over the whole capture (StartAtTail=false)
+        StepToEndOfStream(runtime); // one drain pass over the whole capture (StartAtTail=false) + end flush
 
         Assert.Equal(expectedCommands, runtime.CommandCount);
         // Plays only: since the impulse expiry landed, the scheduler also emits `stop` entries (one per
@@ -221,7 +234,7 @@ public class WeaponsRuntimeTests
 
         using var runtime = Start(options, engine, sink, log);
         Assert.Equal("anaconda", runtime.Ship);
-        runtime.Step();
+        StepToEndOfStream(runtime);
         // W14 (t_435679a9): size comes from the journal hardpoint, not the capture. The synthetic
         // map says the beam is MEDIUM, but the fit puts it on LargeHardpoint1, so it binds LARGE
         // and plays the large-band voice.
@@ -241,7 +254,7 @@ public class WeaponsRuntimeTests
             TestRepo.TapLine(2, 2000, 201, 1, TapEvent.KindStart), // beam - krait carries none
             TestRepo.TapLine(3, 2100, 301, 1),                     // plasma - krait carries it
         });
-        runtime.Step();
+        StepToEndOfStream(runtime);
 
         Assert.Equal(1, Plays(sink, "weapon_beam_large"));     // still just the pre-swap play
         Assert.Equal(1, Plays(sink, "weapon_plasma_medium"));  // the new hull's family fires
@@ -382,7 +395,7 @@ public class WeaponsRuntimeTests
         var log = new List<string>();
         using var runtime = Start(options, engine, sink, log);
 
-        runtime.Step(); // one drain pass; the collapser flushes the pair at drain end
+        StepToEndOfStream(runtime); // one drain pass; the pair is emitted by the end-of-stream flush
 
         Assert.Equal(1, sink.Entries.Count);      // one press = ONE command
         Assert.Equal(1, runtime.CommandCount);
@@ -413,7 +426,7 @@ public class WeaponsRuntimeTests
         var log = new List<string>();
         using var runtime = Start(options, engine, sink, log);
 
-        runtime.Step();
+        StepToEndOfStream(runtime);
 
         // Object 11 is the FIRST cannon firer -> binds HugeHardpoint1 (huge).
         // Object 22 is the SECOND -> binds SmallHardpoint2 (small).
@@ -450,7 +463,7 @@ public class WeaponsRuntimeTests
         var log = new List<string>();
         using var runtime = Start(options, engine, sink, log);
 
-        runtime.Step();
+        StepToEndOfStream(runtime);
 
         // The unbound object keeps the CUE's captured size/voice (huge) - never guessed.
         Assert.Equal(3, Plays(sink, "weapon_cannon_huge"));  // obj 11 (bound) + obj 33 (2x fallback)
@@ -531,7 +544,7 @@ public class WeaponsRuntimeTests
         var log = new List<string>();
         using var runtime = Start(options, engine, sink, log);
 
-        runtime.Step(); // one drain over the whole capture
+        StepToEndOfStream(runtime); // one drain over the whole capture + end flush (same as CLI simulate)
 
         // BEFORE (measured on the same capture, pre-W14): 155 commands, cannon 51 + feed 3,
         // burst_small 54, pulse_medium 40, frag_large 7. AFTER: exactly the two pairs gone.
@@ -605,7 +618,7 @@ public class WeaponsRuntimeTests
         var log = new List<string>();
         using var runtime = Start(options, engine, sink, log);
 
-        runtime.Step(); // one drain over the whole capture
+        StepToEndOfStream(runtime); // one drain over the whole capture + end flush (same as CLI simulate)
 
         // The two cannon mounts resolve to DIFFERENT voices, with the exact deterministic split
         // (measured by replaying the fixture with the shipped map and an EDMOZA_DEBUG_BIND trace:
@@ -641,7 +654,7 @@ public class WeaponsRuntimeTests
         var log = new List<string>();
         using var runtime = Start(options, engine, sink, log);
 
-        runtime.Step();
+        StepToEndOfStream(runtime);
 
         // All four GameObjects are the SAME hardpoint -> all resolve to the mount's huge size.
         Assert.Equal(4, Plays(sink, "weapon_cannon_huge"));
@@ -673,7 +686,7 @@ public class WeaponsRuntimeTests
         var log = new List<string>();
         using var runtime = Start(options, engine, sink, log);
 
-        runtime.Step();
+        StepToEndOfStream(runtime);
 
         Assert.Equal(1, Plays(sink, "weapon_cannon_huge"));
         Assert.Equal(1, Plays(sink, "weapon_cannon_small"));
@@ -754,12 +767,262 @@ public class WeaponsRuntimeTests
         var log = new List<string>();
         using var runtime = Start(options, engine, sink, log);
 
-        runtime.Step();
+        StepToEndOfStream(runtime);
 
         Assert.Equal(2, Plays(sink, "weapon_cannon_huge")); // obj11 (bound) + obj33 (cue-size fallback)
         Assert.Equal(1, Plays(sink, "weapon_cannon_small")); // obj22 (bound)
         Assert.Equal(1, runtime.SizeUnmapped);
         Assert.Contains(log, l => l.Contains("no free 'cannon' hardpoint", StringComparison.Ordinal));
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // t_164a891b defect 1: a mount's SIZE comes from the journal hardpoint it names, never from the
+    // order cannons happen to fire in, and never from whether the magazine-feed id fires first.
+    // ---------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void SmallMount_ResolvesSmall_WhenItFiresFirst_AndNoHugeIdOrFeedEverFires()
+    {
+        // The audit's repro: drop every feed line and fire ONLY the small mount's id. Before the fix
+        // this dequeued the first free cannon slot (huge) and played weapon_cannon_huge.
+        var sandbox = TestRepo.Sandbox("t164-small-first",
+            cueMap: TestRepo.ShippedShapeCannonCueMap,
+            journalName: "Journal.2026-12-19T120000.01.log", loadout: TestRepo.AnacondaCannonLoadout,
+            tapName: "tap.log", tapLines: new[] { TestRepo.TapLine(1, 1000, 2451328951, 5) });
+
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        using var runtime = Start(Options(sandbox), engine, sink, new List<string>());
+        StepToEndOfStream(runtime);
+
+        Assert.Equal(1, Plays(sink, "weapon_cannon_small"));
+        Assert.Equal(0, Plays(sink, "weapon_cannon_huge"));
+        Assert.Equal(0, runtime.SizeUnmapped);
+        Assert.Equal(0, runtime.SizeMismatch);
+        Assert.Equal(1, runtime.CommandCount);
+    }
+
+    [Theory]
+    [InlineData(false, false)]   // only the small mount fires
+    [InlineData(true, false)]    // the huge id fires first, no feed
+    [InlineData(false, true)]    // the feed clunk fires first (the operator's original order)
+    [InlineData(true, true)]     // both
+    public void SmallMount_ResolvesSmall_InEveryFireOrder(bool hugeFiresToo, bool feedFires)
+    {
+        var lines = new List<string>();
+        ulong seq = 0;
+        if (feedFires) lines.Add(TestRepo.TapLine(++seq, 990, 3554266277, 5));
+        if (hugeFiresToo) lines.Add(TestRepo.TapLine(++seq, 995, 3707292169, 6));
+        lines.Add(TestRepo.TapLine(++seq, 1000, 2451328951, 7));   // the SMALL mount, last
+
+        var sandbox = TestRepo.Sandbox($"t164-order-{hugeFiresToo}-{feedFires}",
+            cueMap: TestRepo.ShippedShapeCannonCueMap,
+            journalName: "Journal.2026-12-19T120000.01.log", loadout: TestRepo.AnacondaCannonLoadout,
+            tapName: "tap.log", tapLines: lines);
+
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        using var runtime = Start(Options(sandbox), engine, sink, new List<string>());
+        StepToEndOfStream(runtime);
+
+        Assert.Equal(1, Plays(sink, "weapon_cannon_small"));       // hardpoint-derived, not arrival order
+        Assert.Equal(hugeFiresToo ? 1 : 0, Plays(sink, "weapon_cannon_huge"));
+        Assert.Equal(feedFires ? 1 : 0, Plays(sink, "weapon_cannon_huge_feed"));
+        Assert.Equal(0, runtime.SizeUnmapped);
+        Assert.Equal(0, runtime.SizeMismatch);
+    }
+
+    [Fact]
+    public void OperatorCapture_WithoutTheFeedId_IsStillSixteenHugeAndFourteenSmall()
+    {
+        // The card's acceptance number: replaying the operator's real capture with every
+        // `id=3554266277` line removed must keep the 16 huge / 14 small split (the audit measured
+        // the SWAPPED 16 small / 14 huge before the fix).
+        var capture = TestRepo.OperatorCapturePath();
+        Assert.True(File.Exists(capture), $"operator capture missing at '{capture}'");
+        var noFeed = File.ReadAllLines(capture).Where(l => !l.Contains("id=3554266277", StringComparison.Ordinal));
+        var shippedMap = File.ReadAllText(TestRepo.CueMapPath());
+
+        var sandbox = TestRepo.Sandbox("t164-operator-nofeed",
+            cueMap: shippedMap,
+            journalName: "Journal.2026-12-19T120000.01.log", loadout: TestRepo.AnacondaOperatorLoadout,
+            tapName: "tap.log", tapLines: noFeed);
+
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        using var runtime = Start(Options(sandbox), engine, sink, new List<string>());
+        StepToEndOfStream(runtime);
+
+        Assert.Equal(16, Plays(sink, "weapon_cannon_huge"));
+        Assert.Equal(14, Plays(sink, "weapon_cannon_small"));
+        Assert.Equal(0, Plays(sink, "weapon_cannon_huge_feed"));
+        Assert.Equal(0, runtime.SizeUnmapped);
+        Assert.Equal(0, runtime.SizeMismatch);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // t_164a891b defect 2: one press must not fire twice when its two layer lines land in different
+    // polls. The collapse window survives drain boundaries; only elapsed TIME (or an explicit
+    // end-of-stream flush) emits.
+    // ---------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void LayerPair_SplitAcrossTwoPolls_CollapsesToOneCommand()
+    {
+        var first = TestRepo.TapLine(1, 1000, 401, 5);
+        var second = TestRepo.TapLine(2, 1000, 402, 5);   // same tick, same object, same family
+        var tap = Path.Combine(TestRepo.TempDir("t164-cross-poll"), "tap.log");
+        Directory.CreateDirectory(Path.GetDirectoryName(tap)!);
+        TestRepo.WriteTapLog(tap, new[] { first });
+        var sandbox = Path.GetDirectoryName(tap)!;
+        File.WriteAllText(Path.Combine(sandbox, "cue-map.json"), TestRepo.CannonPairCueMap);
+        var journalDir = Path.Combine(sandbox, "journal");
+        Directory.CreateDirectory(journalDir);
+        TestRepo.WriteJournal(journalDir, "Journal.2026-12-19T120000.01.log",
+            TestRepo.AnacondaCannonLoadout, DateTime.UtcNow.AddDays(-1));
+
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        using var runtime = Start(Options(sandbox), engine, sink, new List<string>());
+
+        runtime.Step();                                   // poll 1: only the first layer line is on disk
+        Assert.Equal(1, runtime.PendingCollapsed);        // held for its pair - NOT emitted at drain end
+        Assert.Equal(0, runtime.CommandCount);
+        Assert.Empty(sink.Entries);
+
+        File.AppendAllText(tap, second + "\n");           // poll 2: the second layer line arrives
+        runtime.Step();
+        Assert.Equal(1, runtime.PendingCollapsed);        // still ONE group, not two shots
+
+        runtime.FlushPending();                           // end of stream
+        Assert.Equal(1, runtime.CommandCount);            // one press = one impulse
+        Assert.Equal(1, runtime.Collapsed);
+        Assert.Equal(1, sink.Entries.Count(e => e.Action == "play"));
+    }
+
+    [Fact]
+    public void PendingShot_IsNotFlushedByIdlePolls()
+    {
+        // A poll that drains nothing must not count as "the window elapsed" either: the previous bug
+        // was per-drain flushing, so an idle pass would have fired the lone first layer line.
+        var sandbox = TestRepo.Sandbox("t164-idle-polls",
+            cueMap: TestRepo.CannonPairCueMap,
+            journalName: "Journal.2026-12-19T120000.01.log", loadout: TestRepo.AnacondaCannonLoadout,
+            tapName: "tap.log", tapLines: new[] { TestRepo.TapLine(1, 1000, 401, 5) });
+
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        using var runtime = Start(Options(sandbox), engine, sink, new List<string>());
+
+        runtime.Step();
+        runtime.Step();
+        runtime.Step();
+        Assert.Empty(sink.Entries);
+        Assert.Equal(1, runtime.PendingCollapsed);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // t_164a891b: the continuous release path had no test at all (600 ms default, max 3 concurrent).
+    // ---------------------------------------------------------------------------------------------
+
+    private const string ContinuousBeamCueMap = """
+{
+  "game_version": "test-continuous",
+  "source": "derived",
+  "captured_at": "2026-12-20T00:00:00Z",
+  "cues": [
+    { "event_id": 201, "family": "beam", "size": "large", "voice": "weapon_beam_large", "kind": "start", "continuous": true, "magnitude": 0.5, "evidence": "t_164a891b: continuous release" },
+    { "event_id": 202, "family": "beam", "size": "large", "voice": "weapon_beam_large", "kind": "start", "continuous": true, "magnitude": 0.5, "evidence": "t_164a891b: continuous release" },
+    { "event_id": 203, "family": "beam", "size": "large", "voice": "weapon_beam_large", "kind": "start", "continuous": true, "magnitude": 0.5, "evidence": "t_164a891b: continuous release" },
+    { "event_id": 204, "family": "beam", "size": "large", "voice": "weapon_beam_large", "kind": "start", "continuous": true, "magnitude": 0.5, "evidence": "t_164a891b: continuous release" }
+  ],
+  "ignored": []
+}
+""";
+
+    private static CueMap ContinuousCueMap()
+    {
+        var map = new CueMap { GameVersion = "test-continuous" };
+        foreach (var id in new uint[] { 201, 202, 203, 204 })
+            map.Cues.Add(new Cue
+            {
+                EventId = id, Family = "beam", Size = "large", Voice = "weapon_beam_large",
+                Kind = "start", Continuous = true, Magnitude = 0.5,
+            });
+        return map;
+    }
+
+    private static TapEvent Start(uint id, ulong obj, long tick) =>
+        new(id, tick, 0, obj, id, TapEvent.KindStart, 1, 0f, 0f, true);
+
+    /// <summary>
+    /// A held beam re-posts a kind=1 (post) marker every ~500 ms; that is the refresh signal. A second
+    /// kind=2 on a running voice is the game's trigger-release marker (inferred stop), not a refresh.
+    /// </summary>
+    private static TapEvent Refresh(uint id, ulong obj, long tick) =>
+        new(id, tick, 0, obj, id, TapEvent.KindPost, 1, 0f, 0f, true);
+
+    [Fact]
+    public void ContinuousVoice_ReleasesAfterSixHundredMsOfSilence()
+    {
+        // The engine only expires a held voice when asked, so the DEFAULT window must be 600 ms and
+        // the release must be a real hit (not a silent drop).
+        var runtime = new WeaponRuntime(ContinuousCueMap(), fit: null);
+
+        var first = Assert.Single(runtime.Process(Start(201, 7, 1000)));
+        Assert.Equal("fired", first.Disposition);   // the shot started the voice...
+        Assert.Equal("start", first.Kind);          // ...as a continuous start
+
+        Assert.Empty(runtime.ReleaseExpired(1600));      // 600 ms: still inside the window
+        var released = Assert.Single(runtime.ReleaseExpired(1601));  // 601 ms: silence is long enough
+        Assert.Equal("released", released.Disposition);
+        Assert.Equal("stop", released.Kind);
+        Assert.Equal(1, runtime.Engine.Released);
+    }
+
+    [Fact]
+    public void ContinuousVoice_RefreshRestartsTheSilenceWindow()
+    {
+        var runtime = new WeaponRuntime(ContinuousCueMap(), fit: null);
+        runtime.Process(Start(201, 7, 1000));
+        var refresh = Assert.Single(runtime.Process(Refresh(201, 7, 1500)));
+        Assert.Equal("refreshed", refresh.Disposition);   // the held beam, not a second strike
+        Assert.Equal(1, runtime.Engine.Refreshed);
+
+        Assert.Empty(runtime.ReleaseExpired(2000));      // 500 ms since the refresh
+        Assert.Single(runtime.ReleaseExpired(2101));     // 601 ms since the refresh
+    }
+
+    [Fact]
+    public void FourthContinuousVoice_IsRateCapped_ThreeConcurrentMaximum()
+    {
+        var runtime = new WeaponRuntime(ContinuousCueMap(), fit: null);
+        foreach (var id in new uint[] { 201, 202, 203 })
+            Assert.Equal("fired", Assert.Single(runtime.Process(Start(id, id, 1000))).Disposition);
+
+        var fourth = Assert.Single(runtime.Process(Start(204, 204, 1000)));
+        Assert.Equal("rate_capped", fourth.Disposition);
+        Assert.Equal(1, runtime.Engine.RateCapped);
+    }
+
+    [Fact]
+    public void ContinuousVoice_ReleaseReachesTheSink_WithoutAnotherShot()
+    {
+        // End to end: the live loop must notice the silence on its own and send the STOP to the sink,
+        // otherwise the beam keeps buzzing until some other weapon fires.
+        var sandbox = TestRepo.Sandbox("t164-continuous-live",
+            cueMap: ContinuousBeamCueMap,
+            journalName: "Journal.2026-12-19T120000.01.log", loadout: TestRepo.AnacondaMixedLoadout,
+            tapName: "tap.log", tapLines: new[] { TestRepo.TapLine(1, 5000, 201, 7, TapEvent.KindStart) });
+
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        using var runtime = Start(Options(sandbox, manualStep: false), engine, sink, new List<string>());
+
+        WaitFor(() => Plays(sink, "weapon_beam_large") == 1, TimeSpan.FromSeconds(10));
+        WaitFor(() => Stops(sink, "weapon_beam_large") == 1, TimeSpan.FromSeconds(10));
+        // No further tap line was ever written: the STOP can only be the silence timeout.
+        Assert.Equal(1, sink.Entries.Count(e => e.Action == "stop"));
     }
 
     private static void WaitFor(Func<bool> condition, TimeSpan timeout)

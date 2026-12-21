@@ -105,6 +105,7 @@ public class WeaponsPanelRenderTests
         Assert.False(vm.IsActive);
         Assert.True(vm.IsOff);
         Assert.Contains("disabled in config", vm.OffReason);
+        Assert.NotNull(reason);
         Assert.True(reason.IsVisible);
         window.Close();
     }
@@ -133,7 +134,8 @@ public class WeaponsPanelRenderTests
             Assert.Equal("ACTIVE", status.Text);
             Assert.True(vm.IsActive);
             Assert.True(vm.AuditionEnabled);
-            Assert.True(cueMap.Text.Contains("voices"),
+            Assert.NotNull(cueMap);
+            Assert.True(cueMap!.Text?.Contains("voices") == true,
                 $"cue map text missing 'voices': '{cueMap.Text}'"); // cue map path + voice count
             Assert.Contains("pulse", vm.Families);            // live family button set
             Assert.Equal(3, vm.Families.Count);
@@ -196,7 +198,7 @@ public class WeaponsPanelRenderTests
 
             vm.Refresh();
 
-            Assert.Equal("OFF", HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText").Text);
+            Assert.Equal("OFF", HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText")!.Text);
             Assert.False(vm.IsActive);
             Assert.Contains("cue map unreadable", vm.OffReason);
             window.Close();
@@ -225,7 +227,7 @@ public class WeaponsPanelRenderTests
             vm.Refresh();
             await HeadlessUiHarness.SettleAsync();   // let the family buttons realize after Families fills
 
-            Assert.Equal("OFF", HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText").Text);
+            Assert.Equal("OFF", HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsStatusText")!.Text);
             Assert.False(vm.IsActive);
             Assert.False(vm.AuditionEnabled);
             Assert.Equal(3, vm.Families.Count);   // family set is still known after a stop
@@ -234,6 +236,63 @@ public class WeaponsPanelRenderTests
                 .OfType<Button>().Where(b => b.Tag is string { Length: > 0 }).ToList();
             Assert.Equal(3, buttons.Count);
             Assert.All(buttons, b => Assert.False(b.IsEnabled));   // disabled when the pipeline is off
+            window.Close();
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch { } }
+    }
+
+    // t_164a891b defect 4: the W17 mount-binding failure reasons must be VISIBLE in the panel, not
+    // just counted in the runtime. Here a cannon cue names a HUGE hardpoint and the fit carries only
+    // a SMALL one -> one size mismatch, zero unmapped, and the panel line says both.
+    [AvaloniaFact]
+    public async Task WeaponsView_ShowsBindingFailureReason_WhenCueSizeHasNoMatchingHardpoint()
+    {
+        var dir = TempDir("binding");
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "cue-map.json"), """
+            {
+              "cues": [
+                {"event_id": 2451328951, "family": "cannon", "size": "huge", "voice": "weapon_cannon_huge",
+                 "kind": "post", "magnitude": 0.55, "continuous": false, "timeout_ms": 0,
+                 "mount": "cannon-huge", "mount_size": "huge"}
+              ]
+            }
+            """);
+            Directory.CreateDirectory(Path.Combine(dir, "journal"));
+            File.WriteAllText(Path.Combine(dir, "journal", "Journal.2026-12-19T120000.01.log"),
+                """{"timestamp":"2026-12-19T12:00:00Z","event":"Loadout","Ship":"anaconda","ShipName":"DAUNTLESS","ShipIdent":"AAA-111","Modules":[{"Slot":"SmallHardpoint2","Item":"hpt_cannon_gimbal_small"}]}""" + "\n");
+            File.WriteAllText(Path.Combine(dir, "tap.log"),
+                "ev seq=1 tick=1000 id=2451328951 obj=5 kind=1 sem=1 d=0.00 az=0.00 fl=1\n");
+
+            var runtime = StartRuntime(dir, out var sink);
+            runtime.Step();            // drain the tap line + discover the fit
+            runtime.FlushPending();    // end of stream
+
+            Assert.Equal(1, runtime.SizeMismatch);     // the runtime counted it...
+            Assert.Equal(0, runtime.SizeUnmapped);     // ...and it is NOT an unmapped shot
+            Assert.Equal(1, sink.Entries.Count(e => e.Action == "play"));
+
+            var vm = new WeaponsViewModel(() => runtime, () => SharedConfig(true), () => true, _ => { });
+            var view = new WeaponsView { DataContext = vm };
+            var window = new Window { Width = 1200, Height = 800, Content = view };
+            await HeadlessUiHarness.ShowAndSettleAsync(window);
+
+            vm.Refresh();
+            await HeadlessUiHarness.SettleAsync();
+
+            var line = HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsBindingText");
+            Assert.NotNull(line);
+            Assert.True(line.IsVisible, "binding reason line must be visible when a shot could not bind cleanly");
+            Assert.Contains("size mismatch: 1", line!.Text);
+            Assert.Contains("0 unbound", line.Text);
+            Assert.True(vm.HasBindingFailures);
+            Assert.Equal(1, vm.SizeMismatch);
+
+            // And the mirrored "all bound" line is the one shown when nothing went wrong.
+            var ok = HeadlessUiHarness.FindByName<TextBlock>(view, "WeaponsBindingOkText");
+            Assert.NotNull(ok);
+            Assert.False(ok!.IsVisible);
             window.Close();
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch { } }

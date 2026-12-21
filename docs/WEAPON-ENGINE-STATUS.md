@@ -80,17 +80,41 @@ What it corrected in our map:
 What we deliberately did not take: their full id table. With no license in their repo, importing 116
 entries into ours is a legal question for the operator, not a technical one. Ask before vendoring.
 
+## W14/W17 — shot collapse and mount binding (state after the t_164a891b rework)
+
+- `ShotCollapser` (`src/EdMoza.Weapons/ShotCollapse.cs`) merges the LAYER PAIR of one press: same
+  object + same family within 30 ms becomes ONE shot (earliest timestamp, max magnitude — never a
+  sum). `burst`/`pulse` are exempt (they really do fire that fast), a continuous `start` is exempt, and
+  a magazine-feed clunk is a different family so it never merges.
+- **A drain boundary is not a shot boundary.** The tap flushes each layer line with its own
+  `fflush`, so the two halves of one press can land in different 8 ms polls; the collapser now holds a
+  group until its 30 ms window has actually elapsed (`FlushCollapsedDue`). A capture replay, which has
+  no clock to advance, ends on an explicit `FlushPending()` (the CLI `simulate` path does the same).
+- `MountBinder` binds a shot to a journal hardpoint. The cue's `size` is the size of the mount the
+  **capture** was taken on, so on a different hull/fit it cannot identify a mount. A cue that names a
+  physical mount carries `mount` (identity) **and** `mount_size` (that hardpoint's size); the binder
+  takes the fit's slot of exactly that size, in any fire order, whether or not the other ids on the
+  same mount ever fire.
+- **A disagreement is reported, never re-labelled.** If the named mount size is not in the fit, the
+  shot keeps the cue's own voice/size and `SizeMismatch` is incremented (separate from `SizeUnmapped`,
+  which means "no hardpoint at all"). The cue without a `mount_size` keeps the legacy "prefer the
+  size-matching free slot, else the first free slot" behaviour, and that disagreement is counted too.
+- The counters (`NoFitUnmapped`, `NotPairedUnmapped`, `ExhaustedUnmapped`, `SizeMismatch`) reach the
+  operator twice: the CLI `simulate` line **and** the Weapons panel (`StatusSnapshot` → binding line),
+  because a count nobody can see is a silent failure.
+
 ## What is NOT done — do not describe this as finished
 
 - **Event ids are game-stable, object ids are not.** NHOE's table and our captures agree on the same
-  ids for the same family+size, which means the cue map does not need re-learning each launch. What is
-  still missing is the **object-to-hardpoint binding**: at runtime we can say "a plasma fired", not yet
-  "the plasma on the large left mount fired".
+  ids for the same family+size, which means the cue map does not need re-learning each launch.
+  Object→hardpoint binding exists **by mount identity** (a cue's `mount`/`mount_size`), not by
+  observing the object map in memory, so two cannons on the same hull are told apart from the cue map
+  and the journal fit, not from the game's object graph.
 - **No hardware output.** Nothing here touches the Moza base. Voice output, gains and effect encoding
   are the bridge's job and are not wired to this engine.
-- **Size attribution is per-cue, not per-hardpoint.** Cue sizes come from the fitted weapon in the
-  capture. Deciding "this hit came from the huge hardpoint" at runtime needs the journal fit joined to
-  the object map — designed, not built.
+- **Size attribution needs a cue that names its mount.** A cue with no `mount`/`mount_size` still falls
+  back to first-fire-per-object ordering (counted as a `SizeMismatch` when the sizes disagree); the
+  fix is one map entry per physical mount, evidenced from a capture on that mount.
 - **4,623 unmapped events** in the Anaconda capture remain unexplained, led by `3470386858` (682
   events, 3 objects) and several ids that spread over 33-40 objects (ship-wide damage or effects).
   They are reported, not guessed at, and none of them is currently a cue.
