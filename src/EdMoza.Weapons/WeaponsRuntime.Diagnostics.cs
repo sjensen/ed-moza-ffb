@@ -3,8 +3,8 @@
 // WeaponsRuntime.cs only needs to be declared `partial` — nothing in it is rewritten.
 //
 // Every value here is what THIS runtime observed: the cue map it loaded, the game build it probed
-// from the newest journal Fileheader, the fit it loaded (or the reason it has none), and the tap
-// log it tails. Nothing is defaulted into looking healthy.
+// from the newest journal Fileheader, the fit it loaded (or the reason it has none), the tap ring
+// header it read (t_9f673a05) and the tap log it tails. Nothing is defaulted into looking healthy.
 
 using System.IO;
 using EdMoza.Harness.Telemetry;
@@ -22,11 +22,21 @@ public sealed partial class WeaponsRuntime
     private DateTime _gameBuildProbedUtc = DateTime.MinValue;
 
     /// <summary>
-    /// W4 SEAM. When the install state machine lands, return the state it reports from here and the
-    /// whole Diagnostics block follows (TapStateReadout.Read already renders all twelve states).
-    /// Null today = the state machine has not reported a state.
+    /// The tap ring file that carries the live heartbeat. The tap writes it NEXT TO the tap log it
+    /// also writes (%LOCALAPPDATA%\EDMozaTap\{tap.log,tap.bin}), so it is derived from the (already
+    /// resolved, env-expanded) tap log path — an operator who relocated the tap log relocates the
+    /// ring with it. EDMOZA_TAP_RING overrides the derivation explicitly.
     /// </summary>
-    private string? ReportedTapState => null;
+    public string TapRingPath => ResolveTapRing(TapLog);
+
+    /// <summary>The ring path for a given tap log path (see <see cref="TapRingPath"/>).</summary>
+    public static string ResolveTapRing(string tapLogPath)
+    {
+        var env = Environment.GetEnvironmentVariable("EDMOZA_TAP_RING");
+        if (!string.IsNullOrWhiteSpace(env)) return Environment.ExpandEnvironmentVariables(env);
+        var dir = string.IsNullOrWhiteSpace(tapLogPath) ? null : Path.GetDirectoryName(tapLogPath);
+        return string.IsNullOrWhiteSpace(dir) ? "tap.bin" : Path.Combine(dir, "tap.bin");
+    }
 
     /// <summary>The cue map's own version tag (empty when no map loaded — never a constant).</summary>
     public string CueMapVersion => _map?.GameVersion ?? "";
@@ -57,10 +67,12 @@ public sealed partial class WeaponsRuntime
     {
         if (_map is null)
             return JournalFitVerdict.NotReported("weapons runtime inert (cue map unreadable) - no fit evaluated");
-        if (_weaponRuntime is null)
-            return JournalFitVerdict.NotReported("weapons runtime has not evaluated a fit yet");
+        // t_9f673a05: a fit the runtime DID load is reported even when the weapon runtime object is
+        // not up (e.g. after Stop, or between a hot reload) — it is an observed fact either way.
         if (_fit is not null)
             return JournalFitVerdict.FromFit(_fit);
+        if (_weaponRuntime is null)
+            return JournalFitVerdict.NotReported("weapons runtime has not evaluated a fit yet");
 
         var dir = JournalDir;
         if (dir is null || !Directory.Exists(dir))
@@ -85,7 +97,7 @@ public sealed partial class WeaponsRuntime
         return new WeaponsDiagnosticsReport(
             RuntimeReported: _map is not null,
             RuntimeNote: note,
-            Tap: TapStateReadout.Read(CollectTapStateFacts(), now),
+            Tap: TapStateReadout.Read(CollectTapStateFacts(now), now),
             CueMap: CueMapBuildCheck.Compare(CueMapVersion, GameBuild),
             Fit: CurrentFitVerdict())
         {
@@ -96,12 +108,16 @@ public sealed partial class WeaponsRuntime
     }
 
     /// <summary>
-    /// Gather the tap facts this runtime can actually observe. The tap's heartbeat lives in the shared
-    /// ring, which this bridge does not read, so it stays null (rendered "not reported") rather than
-    /// being faked from the last event time.
+    /// Gather the tap facts this runtime can actually observe. The INSTALL STATE and the HEARTBEAT
+    /// come from the live ring header (t_9f673a05) — the only honest source; the tap log's presence
+    /// and last write are added as supporting evidence, never as a substitute for the state.
+    /// One read-only peek per Diagnostics call: the header is 64 bytes and the panel refreshes at
+    /// 500 ms, so no cache is needed (and none can go stale).
     /// </summary>
-    private TapStateFacts CollectTapStateFacts()
+    private TapStateFacts CollectTapStateFacts(DateTime nowUtc)
     {
+        var facts = TapRingProbe.ToFacts(TapRingProbe.Read(TapRingPath), nowUtc);
+
         bool? present = null;
         DateTime? lastWrite = null;
         try
@@ -119,10 +135,6 @@ public sealed partial class WeaponsRuntime
         }
         catch (Exception) { /* unreadable path: leave both unobserved */ }
 
-        return new TapStateFacts(
-            ReportedState: ReportedTapState,
-            TapLogPresent: present,
-            TapLogLastWriteUtc: lastWrite,
-            HeartbeatUtc: null);
+        return facts with { TapLogPresent = present, TapLogLastWriteUtc = lastWrite };
     }
 }

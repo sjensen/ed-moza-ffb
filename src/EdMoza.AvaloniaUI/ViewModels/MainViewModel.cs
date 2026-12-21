@@ -404,6 +404,35 @@ namespace EdMoza.AvaloniaUI.ViewModels
         public bool StopAllForcesEnabled => LiveWeaponsRuntime is { Inert: false };
         public string StopAllReadoutText => DiagnosticsViewModel.StopAllReadoutText;
 
+        // ---- t_9f673a05: WEAPONS diagnostics passthroughs ----------------------------
+        // The Diagnostics view is hosted with `DataContext = this` (MainViewModel), NOT with a
+        // DiagnosticsViewModel — so every bound property must be forwarded here or the binding
+        // resolves to nothing and the block renders BLANK. It forwarded the 26 readouts above but
+        // none of the weapons readouts, which is exactly why the shipped block came up empty.
+        // These are get-only (single source: DiagnosticsViewModel.ApplyWeapons) and every one of
+        // them is re-raised in RaiseDiagnosticsChanged so the panel updates on the refresh tick.
+        public string WeaponsRuntimeNote { get => DiagnosticsViewModel.WeaponsRuntimeNote; }
+        public string TapStateText { get => DiagnosticsViewModel.TapStateText; }
+        public string TapStateBadge { get => DiagnosticsViewModel.TapStateBadge; }
+        public string TapStateDetail { get => DiagnosticsViewModel.TapStateDetail; }
+        public string TapStateAction { get => DiagnosticsViewModel.TapStateAction; }
+        public string TapStateAgeText { get => DiagnosticsViewModel.TapStateAgeText; }
+        public string TapStateHeartbeatText { get => DiagnosticsViewModel.TapStateHeartbeatText; }
+        public string TapStateEvidence { get => DiagnosticsViewModel.TapStateEvidence; }
+        public bool TapStateHealthy { get => DiagnosticsViewModel.TapStateHealthy; }
+        public bool TapStateWarning { get => DiagnosticsViewModel.TapStateWarning; }
+        public bool TapStateError { get => DiagnosticsViewModel.TapStateError; }
+        public bool TapStateUnknown { get => DiagnosticsViewModel.TapStateUnknown; }
+        public string CueMapVersionText { get => DiagnosticsViewModel.CueMapVersionText; }
+        public string GameBuildText { get => DiagnosticsViewModel.GameBuildText; }
+        public string CueMapVerdictText { get => DiagnosticsViewModel.CueMapVerdictText; }
+        public string CueMapDetail { get => DiagnosticsViewModel.CueMapDetail; }
+        public bool CueMapMismatch { get => DiagnosticsViewModel.CueMapMismatch; }
+        public bool CueMapIncomparable { get => DiagnosticsViewModel.CueMapIncomparable; }
+        public string JournalFitVerdictText { get => DiagnosticsViewModel.JournalFitVerdictText; }
+        public string JournalFitDetail { get => DiagnosticsViewModel.JournalFitDetail; }
+        public bool JournalFitHealthy { get => DiagnosticsViewModel.JournalFitHealthy; }
+
         // ---- Live-log visibility (DIAG): filter toggle + line tracking ---------
         public enum LogFilterMode
         {
@@ -1872,7 +1901,9 @@ namespace EdMoza.AvaloniaUI.ViewModels
             }
         }
 
-        private void RaiseDiagnosticsChanged()
+        // t_9f673a05: internal is the headless render-test seam — the production refresh tick calls
+        // this after every diagnostics update, so a render test drives the SAME notification path.
+        internal void RaiseDiagnosticsChanged()
         {
             OnPropertyChanged(nameof(StatusText));
             OnPropertyChanged(nameof(StatusDetails));
@@ -1913,6 +1944,31 @@ namespace EdMoza.AvaloniaUI.ViewModels
             OnPropertyChanged(nameof(BuildIdReadout));
             OnPropertyChanged(nameof(BuildDateReadout));
             OnPropertyChanged(nameof(MozaSdkVersionReadout));
+            // t_9f673a05: the weapons block binds to MainViewModel's get-only forwards, so each of
+            // them MUST be re-raised here or the panel stays frozen at whatever it read when the
+            // view was first realized (the same orphaned-binding defect that froze the SHIP/SRV
+            // indicator). Every forwarded weapons readout, nothing else.
+            OnPropertyChanged(nameof(WeaponsRuntimeNote));
+            OnPropertyChanged(nameof(TapStateText));
+            OnPropertyChanged(nameof(TapStateBadge));
+            OnPropertyChanged(nameof(TapStateDetail));
+            OnPropertyChanged(nameof(TapStateAction));
+            OnPropertyChanged(nameof(TapStateAgeText));
+            OnPropertyChanged(nameof(TapStateHeartbeatText));
+            OnPropertyChanged(nameof(TapStateEvidence));
+            OnPropertyChanged(nameof(TapStateHealthy));
+            OnPropertyChanged(nameof(TapStateWarning));
+            OnPropertyChanged(nameof(TapStateError));
+            OnPropertyChanged(nameof(TapStateUnknown));
+            OnPropertyChanged(nameof(CueMapVersionText));
+            OnPropertyChanged(nameof(GameBuildText));
+            OnPropertyChanged(nameof(CueMapVerdictText));
+            OnPropertyChanged(nameof(CueMapDetail));
+            OnPropertyChanged(nameof(CueMapMismatch));
+            OnPropertyChanged(nameof(CueMapIncomparable));
+            OnPropertyChanged(nameof(JournalFitVerdictText));
+            OnPropertyChanged(nameof(JournalFitDetail));
+            OnPropertyChanged(nameof(JournalFitHealthy));
         }
 
         public void SaveDiagnostics()

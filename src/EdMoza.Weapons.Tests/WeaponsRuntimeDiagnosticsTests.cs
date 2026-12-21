@@ -48,12 +48,158 @@ public class WeaponsRuntimeDiagnosticsTests
         Assert.Equal("anaconda", report.Fit.Ship);
         Assert.Equal(3, report.Fit.Hardpoints);
 
-        // Tap state: W4's state machine has not reported anything yet, so the state is NOT
-        // reported — but the observed tap log age is (evidence, not a guessed state).
-        Assert.Equal(TapStates.NotReported, report.Tap.Tag);
-        Assert.False(report.Tap.IsReported);
+        // Tap state: read from the LIVE ring header. This fixture has a tap log but NO tap.bin, so
+        // the honest state is "not installed here" — reported (not guessed), with the observed tap
+        // log age still shown as evidence.
+        Assert.Equal(TapStates.NotInstalled, report.Tap.Tag);
+        Assert.True(report.Tap.IsReported);
         Assert.NotNull(report.Tap.TapAge);
         Assert.Contains("tap log", report.Tap.Evidence);
+    }
+
+    // ---- t_9f673a05: the tap state is READ FROM THE LIVE RING (tap.bin), not inferred ------------
+    // QA t_cd15fe72 (CRITICAL 2) failed the previous card because the state was hardcoded null and
+    // only the tap log's mtime was consulted: NotInstalled / InstalledNotLoaded / Running were
+    // unreachable and "installed but not loaded" was indistinguishable from "running".
+
+    [Fact]
+    public void Tap_State_Is_NotInstalled_When_No_Ring_File_Exists()
+    {
+        var sandbox = TestRepo.Sandbox("diag-tap-absent", tapName: "tap.log");
+        using var runtime = StartRuntime(Options(sandbox));
+
+        var tap = runtime.Diagnostics().Tap;
+
+        Assert.Equal(TapStates.NotInstalled, tap.Tag);
+        Assert.True(tap.IsReported);
+        Assert.Contains("tap.bin", tap.Evidence);
+        Assert.Contains("absent", tap.Evidence, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Tap_State_Is_InstalledNotLoaded_When_The_Ring_Has_Never_Had_A_Heartbeat()
+    {
+        var sandbox = TestRepo.Sandbox("diag-tap-nobeat", tapName: "tap.log");
+        TestRepo.WriteTapRing(Path.Combine(sandbox, "tap.bin"), heartbeatUtc: null);
+        using var runtime = StartRuntime(Options(sandbox));
+
+        var tap = runtime.Diagnostics().Tap;
+
+        Assert.Equal(TapStates.InstalledNotLoaded, tap.Tag);
+        Assert.True(tap.IsReported);
+        Assert.Null(tap.HeartbeatAge);                     // no heartbeat was ever published
+        Assert.Equal("not reported", tap.HeartbeatText);
+        Assert.Contains("never", tap.Evidence, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Tap_State_Is_Running_When_The_Ring_Heartbeat_Is_Fresh()
+    {
+        var sandbox = TestRepo.Sandbox("diag-tap-running", tapName: "tap.log");
+        TestRepo.WriteTapRing(Path.Combine(sandbox, "tap.bin"), heartbeatUtc: DateTime.UtcNow);
+        using var runtime = StartRuntime(Options(sandbox));
+
+        var tap = runtime.Diagnostics().Tap;
+
+        Assert.Equal(TapStates.Running, tap.Tag);
+        Assert.True(tap.IsReported);
+        Assert.True(tap.IsHealthy);
+        Assert.Equal(DiagnosticsSeverity.Ok, tap.Severity);
+        Assert.NotNull(tap.HeartbeatAge);
+        Assert.True(tap.HeartbeatAge!.Value < TimeSpan.FromSeconds(2),
+            $"a fresh heartbeat must read under 2 s, got {tap.HeartbeatAge}");
+    }
+
+    [Fact]
+    public void Tap_State_Is_Stale_When_The_Heartbeat_Is_Older_Than_Two_Seconds()
+    {
+        var sandbox = TestRepo.Sandbox("diag-tap-stale", tapName: "tap.log");
+        TestRepo.WriteTapRing(Path.Combine(sandbox, "tap.bin"), heartbeatUtc: DateTime.UtcNow.AddSeconds(-30));
+        using var runtime = StartRuntime(Options(sandbox));
+
+        var tap = runtime.Diagnostics().Tap;
+
+        Assert.Equal(TapStates.Stale, tap.Tag);
+        Assert.True(tap.IsReported);
+        Assert.False(tap.IsHealthy);
+        Assert.Equal(DiagnosticsSeverity.Warn, tap.Severity);
+        Assert.True(tap.HeartbeatAge!.Value >= TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
+    public void Tap_State_Is_ProtocolMismatch_For_A_Ring_Written_By_Another_Build()
+    {
+        var sandbox = TestRepo.Sandbox("diag-tap-version", tapName: "tap.log");
+        TestRepo.WriteTapRing(Path.Combine(sandbox, "tap.bin"), heartbeatUtc: DateTime.UtcNow,
+            version: TestRepo.TapRingVersion + 1);
+        using var runtime = StartRuntime(Options(sandbox));
+
+        var tap = runtime.Diagnostics().Tap;
+
+        Assert.Equal(TapStates.ProtocolMismatch, tap.Tag);
+        Assert.True(tap.IsReported);
+        Assert.False(tap.IsHealthy);
+        Assert.Contains("version", tap.Evidence, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Tap_State_Is_ProtocolMismatch_When_The_Ring_Magic_Is_Foreign()
+    {
+        var sandbox = TestRepo.Sandbox("diag-tap-magic", tapName: "tap.log");
+        TestRepo.WriteTapRing(Path.Combine(sandbox, "tap.bin"), heartbeatUtc: DateTime.UtcNow,
+            magic: 0xDEADBEEFu);
+        using var runtime = StartRuntime(Options(sandbox));
+
+        Assert.Equal(TapStates.ProtocolMismatch, runtime.Diagnostics().Tap.Tag);
+    }
+
+    [Fact]
+    public void A_Short_Ring_Header_Stays_NotReported_With_The_Reason_In_The_Evidence()
+    {
+        var sandbox = TestRepo.Sandbox("diag-tap-short", tapName: "tap.log");
+        TestRepo.WriteTapRing(Path.Combine(sandbox, "tap.bin"), heartbeatUtc: DateTime.UtcNow,
+            truncateTo: 32);
+        using var runtime = StartRuntime(Options(sandbox));
+
+        var tap = runtime.Diagnostics().Tap;
+
+        // Never guessed into a state: an unreadable header is not-reported, and the reason is shown.
+        Assert.Equal(TapStates.NotReported, tap.Tag);
+        Assert.False(tap.IsReported);
+        Assert.Contains("short", tap.Evidence, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("32", tap.Evidence);
+    }
+
+    [Fact]
+    public void A_Garbage_Ring_Heartbeat_Is_Reported_Not_Thrown()
+    {
+        var sandbox = TestRepo.Sandbox("diag-tap-garbage", tapName: "tap.log");
+        var ring = Path.Combine(sandbox, "tap.bin");
+        TestRepo.WriteTapRing(ring, heartbeatUtc: DateTime.UtcNow);
+        var buf = File.ReadAllBytes(ring);
+        BitConverter.GetBytes(ulong.MaxValue).CopyTo(buf, TapRingProbe.HeartbeatOffset);
+        File.WriteAllBytes(ring, buf);
+        using var runtime = StartRuntime(Options(sandbox));
+
+        var tap = runtime.Diagnostics().Tap;   // must not throw
+
+        Assert.Equal(TapStates.NotReported, tap.Tag);
+        Assert.False(tap.IsReported);
+        Assert.Contains("not a valid timestamp", tap.Evidence);
+    }
+
+    [Fact]
+    public void An_Empty_Ring_File_Reads_As_Installed_Not_Loaded()
+    {
+        var sandbox = TestRepo.Sandbox("diag-tap-empty", tapName: "tap.log");
+        File.WriteAllBytes(Path.Combine(sandbox, "tap.bin"), Array.Empty<byte>());
+        using var runtime = StartRuntime(Options(sandbox));
+
+        var tap = runtime.Diagnostics().Tap;
+
+        // The tap opened its ring file (installed) but never published a header (never loaded).
+        Assert.Equal(TapStates.InstalledNotLoaded, tap.Tag);
+        Assert.True(tap.IsReported);
     }
 
     [Fact]
@@ -95,7 +241,8 @@ public class WeaponsRuntimeDiagnosticsTests
         Assert.False(report.RuntimeReported);
         Assert.Equal(JournalFitVerdictKind.NotReported, report.Fit.Kind);
         Assert.Contains("inert", report.Fit.Detail, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(TapStates.NotReported, report.Tap.Tag);
+        // t_9f673a05: the tap state is read from the ring, not from the cue map — no ring here.
+        Assert.Equal(TapStates.NotInstalled, report.Tap.Tag);
     }
 
     [Fact]

@@ -1,5 +1,7 @@
+using System.Buffers.Binary;
 using System.Text;
 using EdMoza.Harness.Engine;
+using EdMoza.Weapons.Diagnostics;
 
 namespace EdMoza.Weapons.Tests;
 
@@ -147,6 +149,43 @@ internal static class TestRepo
     /// <summary>A tap log line in the v2 format EdMoza.Tap writes.</summary>
     public static string TapLine(ulong seq, long tick, uint id, ulong obj, ushort kind = TapEvent.KindPost)
         => $"ev seq={seq} tick={tick} id={id} obj={obj} kind={kind} sem=1 d=0.00 az=0.00 fl=1";
+
+    // ---- t_9f673a05: the LIVE ring (tap.bin) fixture ------------------------------------
+    // The tap writes a 64-byte TapHeader at the front of tap.bin (src/EdMoza.Tap/tap.c:29-46):
+    //   magic u32 @0 | version u16 @4 | header_bytes u16 @6 | slot_bytes u16 @8 |
+    //   capacity u16 @10 | game_pid u32 @12 | session_id u64 @16 | write_index u64 @24 |
+    //   heartbeat_ms u64 @32 | overflow_policy u16 @40 | flags u16 @42 | reserved[16] @44
+    public const uint TapRingMagic = 0x454D5450u;   // "EMTP"
+    public const ushort TapRingVersion = 2;
+
+    /// <summary>Write a synthetic tap.bin carrying the same header the tap publishes.
+    /// <paramref name="heartbeatUtc"/> null = heartbeat_ms 0 (present but never loaded);
+    /// <paramref name="truncateTo"/> writes a short header (torn / half-initialized file).</summary>
+    public static void WriteTapRing(string path,
+                                    DateTime? heartbeatUtc = null,
+                                    uint magic = TapRingMagic,
+                                    ushort version = TapRingVersion,
+                                    ushort headerFlags = 1,
+                                    int truncateTo = -1)
+    {
+        var buf = new byte[TapRingProbe.HeaderBytes];
+        BinaryPrimitives.WriteUInt32LittleEndian(buf.AsSpan(0), magic);
+        BinaryPrimitives.WriteUInt16LittleEndian(buf.AsSpan(4), version);
+        BinaryPrimitives.WriteUInt16LittleEndian(buf.AsSpan(6), TapRingProbe.HeaderBytes);
+        BinaryPrimitives.WriteUInt16LittleEndian(buf.AsSpan(8), 64);      // slot_bytes
+        BinaryPrimitives.WriteUInt16LittleEndian(buf.AsSpan(10), 256);    // capacity
+        BinaryPrimitives.WriteUInt32LittleEndian(buf.AsSpan(12), 4242);   // game_pid
+        BinaryPrimitives.WriteUInt64LittleEndian(buf.AsSpan(16), 1);      // session_id
+        BinaryPrimitives.WriteUInt64LittleEndian(buf.AsSpan(24), 0);      // write_index
+        var heartbeatMs = heartbeatUtc is null
+            ? 0UL
+            : (ulong)new DateTimeOffset(heartbeatUtc.Value.ToUniversalTime()).ToUnixTimeMilliseconds();
+        BinaryPrimitives.WriteUInt64LittleEndian(buf.AsSpan(TapRingProbe.HeartbeatOffset), heartbeatMs);
+        BinaryPrimitives.WriteUInt16LittleEndian(buf.AsSpan(40), 1);      // overflow_policy
+        BinaryPrimitives.WriteUInt16LittleEndian(buf.AsSpan(42), headerFlags);
+        if (truncateTo >= 0) buf = buf[..truncateTo];
+        File.WriteAllBytes(path, buf);
+    }
 
     /// <summary>A freshly seeded sandbox: synthetic cue map + journal Loadout + (optional) tap log.</summary>
     public static string Sandbox(
