@@ -327,3 +327,51 @@ public class MemoryVersionGateTests
         finally { host.Stop(); Directory.Delete(dir, true); }
     }
 }
+
+/// <summary>
+/// W13 rework (t_eab859f7) requirement 3: the memscan route must read the REAL live version
+/// (the newest journal's Fileheader), never a hardcoded constant — that hardcoded
+/// "4.4.1.1" is why the CLI route could never report a stale/unknown build.
+/// </summary>
+public class GameVersionProbeTests
+{
+    private static string MakeJournalDir(string version)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "edmoza-gvprobe-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "Journal.2026-12-20T120000.01.log"),
+            $"{{\"timestamp\":\"2026-12-20T12:00:00Z\",\"event\":\"Fileheader\",\"gameversion\":\"{version}\",\"build\":\"r1\",\"language\":\"English/GB\"}}\n");
+        return dir;
+    }
+
+    [Fact]
+    public void Probe_Reads_The_Real_Journal_Version()
+    {
+        var dir = MakeJournalDir("4.6.0.1");
+        try
+        {
+            Assert.Equal("4.6.0.1",
+                EdMoza.Harness.Telemetry.GameVersionProbe.FromNewestJournal(dir));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void Probe_Is_Null_For_A_Missing_Dir_Or_No_Journal()
+    {
+        Assert.Null(EdMoza.Harness.Telemetry.GameVersionProbe.FromNewestJournal(null));
+        Assert.Null(EdMoza.Harness.Telemetry.GameVersionProbe.FromNewestJournal(
+            Path.Combine(Path.GetTempPath(), "edmoza-gvprobe-absent-" + Guid.NewGuid().ToString("N"))));
+        var empty = Path.Combine(Path.GetTempPath(), "edmoza-gvprobe-empty-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(empty);
+        try
+        {
+            Assert.Null(EdMoza.Harness.Telemetry.GameVersionProbe.FromNewestJournal(empty));
+            // Blank live version classifies as Unknown → the bundled set serves, UNVERIFIED
+            // (never-guess); it is not a refusal.
+            Assert.True(OffsetDataCatalog.WillServe(
+                OffsetDataCatalog.Classify(null, OffsetDataCatalog.BundledGameVersion())));
+        }
+        finally { Directory.Delete(empty, true); }
+    }
+}

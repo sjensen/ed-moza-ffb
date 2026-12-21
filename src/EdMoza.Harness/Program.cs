@@ -429,6 +429,31 @@ internal static class Program
         // --verbose / --log-level debug (operator directive 2026-09-29; card t_9428733f).
         log.AttachLogFile(new FileLogSink(bridgeSinkFile, level: MemScanLogLevel(args)));
 
+        // W13 rework (t_eab859f7): the version-matched picker (data-dir → cache → bundled),
+        // the SAME selection the GUI host performs, is run BEFORE the process attach so this
+        // route can never scan a build it has no table for. The old code loaded the bundled
+        // tables directly with a hardcoded GameVersion "4.4.1.1", so a stale/unknown live
+        // build was undetectable here. A live build with no table is FATAL (exit 3), not
+        // "run anyway with the stale set".
+        var picker = new EdMoza.Memory.Offsets.VersionedOffsetPicker(
+            log: m => log.LogLine(m, source: "offsets"));
+        var pick = picker.Select(liveVersion.Length == 0 ? null : liveVersion);
+        var match = EdMoza.Memory.Offsets.OffsetDataCatalog.Classify(liveVersion, pick.TableVersion);
+        log.LogLine($"memscan live-version={(liveVersion.Length == 0 ? "(unknown)" : liveVersion)} " +
+                    $"table={pick.TableVersion} source={pick.Source} verdict={pick.Verdict}",
+            source: "memscan");
+        if (!EdMoza.Memory.Offsets.OffsetDataCatalog.WillServe(match))
+        {
+            log.LogLine(
+                $"memscan FATAL: no offset table for live {liveVersion} (best available {pick.TableVersion}) — " +
+                "refusing to scan with a stale table (it would produce wrong forces); update offsets and retry",
+                source: "memscan", level: "warn");
+            Console.WriteLine($"memscan FATAL: no offset table for live {liveVersion} " +
+                              $"(best available {pick.TableVersion})");
+            Console.WriteLine($"bridge.log written: {bridgeSinkFile}");
+            return 3;
+        }
+
         var engine = new EffectEngine();
         var provider = EdMoza.Harness.LiveConnect.ProcessMemoryViewProvider.Instance();
         var pid = provider.ResolvePid(mem.ProcessName);
@@ -450,26 +475,6 @@ internal static class Program
         // (always the Horizons root), so Odyssey builds 4.4.1.x read the HORIZONS
         // chain and every read went dead. Odyssey is the current live mode here.
         // Select by section name; --mode overrides; auto prefers Odyssey.
-        // The version-matched picker (data-dir → cache → bundled), the SAME selection the GUI
-        // host performs — plus the service classification, which this route must honour too:
-        // a live build with no table is FATAL here, not "run anyway with the stale set".
-        var picker = new EdMoza.Memory.Offsets.VersionedOffsetPicker(
-            log: m => log.LogLine(m, source: "offsets"));
-        var pick = picker.Select(liveVersion.Length == 0 ? null : liveVersion);
-        var match = EdMoza.Memory.Offsets.OffsetDataCatalog.Classify(liveVersion, pick.TableVersion);
-        log.LogLine($"memscan live-version={(liveVersion.Length == 0 ? "(unknown)" : liveVersion)} " +
-                    $"table={pick.TableVersion} source={pick.Source} verdict={pick.Verdict}",
-            source: "memscan");
-        if (!EdMoza.Memory.Offsets.OffsetDataCatalog.WillServe(match))
-        {
-            log.LogLine(
-                $"memscan FATAL: no offset table for live {liveVersion} (best available {pick.TableVersion}) — " +
-                "refusing to scan with a stale table (it would produce wrong forces); update offsets and retry",
-                source: "memscan", level: "warn");
-            Console.WriteLine($"memscan FATAL: no offset table for live {liveVersion}");
-            Console.WriteLine($"bridge.log written: {bridgeSinkFile}");
-            return 3;
-        }
         var tables = pick.Tables.ToList();
         if (tables.Count == 0) { log.LogLine("memscan FATAL: no bundled offset table", source: "memscan"); return 3; }
         // t_4538c22b: ENGINE single-sourced section selection — the SAME seam the GUI host
