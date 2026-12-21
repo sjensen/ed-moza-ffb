@@ -76,7 +76,19 @@ public sealed record MemoryStatus(
     // the Diagnostics pane can show the CURRENT values the engine reads (Yaw/Pitch/Roll/
     // Surge/Sway/Heave/Speed) regardless of the attached process or rung. Null until the
     // first successful read / whenever the bridge has no recent sample.
-    MemorySample? LiveSample = null)
+    MemorySample? LiveSample = null,
+    // W13 rework (t_eab859f7): the version gate must be VISIBLE, not just a warn line. These
+    // carry the live game version the journal reported, the offset table version actually
+    // served/selected, the classification verdict (match / point-drift / assume-latest /
+    // stale), whether that table is verified for this build, and the honest one-line reason
+    // the Diagnostics pane renders (e.g. "no offset table for live 4.6.0.1 — service refused;
+    // restart after updating offsets"). All default null/true so existing construction sites
+    // are untouched.
+    string? LiveGameVersion = null,
+    string? TableVersion = null,
+    string? OffsetsVerdict = null,
+    bool OffsetsVerified = true,
+    string? StatusDetail = null)
 {
     public static MemoryStatus Off() => new(false, "off", "none", 0);
 

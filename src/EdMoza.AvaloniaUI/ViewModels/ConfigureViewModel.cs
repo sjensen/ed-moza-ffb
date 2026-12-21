@@ -2640,7 +2640,12 @@ namespace EdMoza.AvaloniaUI.ViewModels
             MemoryStateRung = RungFor(m);
             MemorySource = m.Source;
             MemorySignals = m.Signals;
-            MemoryDetail = DescribeMemoryDetail(m);
+            // W13 rework (t_eab859f7): when the host supplies an honest StatusDetail (a
+            // refusal reason, or "UNVERIFIED: point drift …"), it REPLACES the generic rung
+            // copy — the operator must see WHY memory is refused, not "may not match".
+            MemoryDetail = m.StatusDetail is { Length: > 0 } detail
+                ? detail
+                : DescribeMemoryDetail(m);
             MemoryStatus = $"Memory: {MemoryDetail}  ·  signals={m.Signals}";
             ApplyLocked(m);
         }

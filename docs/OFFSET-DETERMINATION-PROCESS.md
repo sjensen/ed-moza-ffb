@@ -144,6 +144,30 @@ journal version is "assume latest", NOT a confirmed new version → no autonomou
 explicit discovery tools (memscan / pointerscan) are exempt and keep the once-bounded recovery on
 any NaN. No eager re-scan loop.
 
+### Phase 6b — Service gate on the LIVE version (t_eab859f7 — do not regress this)
+The journal `Fileheader`/`LoadGame` version is the AUTHORITY for whether any offset table may be
+served; the config text box is only the fallback when no journal is readable. One classification of
+(live version, table version) — `OffsetDataCatalog.Classify` — is shared by the picker verdict, the
+host gate, the memscan route and the Diagnostics readout, so they can never disagree:
+
+| Live vs table | Verdict | Service |
+|---|---|---|
+| same build tag (trailing zeros tolerated) | `match` | serve, VERIFIED |
+| same major.minor.patch, trailing segment differs (4.5.0.3 vs 4.5.0.2) | `point-drift` | serve with runtime per-field validation, marked UNVERIFIED in `MemoryStatus` |
+| no usable live version (blank/unparseable journal) | `assume-latest` | serve bundled, marked UNVERIFIED |
+| major/minor/patch differ (4.6.0.1 or 5.0.0.0 vs bundled 4.5.0.2) | `stale` | **REFUSE** — no memory source is constructed (`MemoryStatus` state=`stale`, `Source=none`, `StatusDetail` names the live and rejected table versions) |
+
+A version with no table never gets the stale bundled offsets "because it is all we have": loading it
+produces wrong forces. `autoUpdateOffsets` only schedules ONE bounded background fetch per version; it
+does not lift the refusal, and a fetched table is CACHED — it applies to the NEXT memory start, never
+a running source.
+
+Mid-session, a changed `Fileheader`/`LoadGame` re-runs the pick. A servable table is swapped onto the
+RUNNING `RetryingMemorySource` (`AdoptTable` drops the attach so the next tick re-anchors against the
+new offsets — the next read uses them); a version with no table calls `Refuse`, which stops sampling
+and logs that a RESTART is required after updating offsets. Never log an adoption that was not applied
+to the live source.
+
 ---
 
 ## 3. The judge's bar for "this IS the struct" (all in ONE capture, ONE locked base)

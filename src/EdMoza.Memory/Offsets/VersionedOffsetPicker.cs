@@ -117,7 +117,13 @@ public sealed class VersionedOffsetPicker
 
         // (c) the bundled table — always present, always the fallback.
         var fallback = BundledTables();
-        var verdict = OffsetDataCatalog.VersionsEqual(live, fallback.Tag) ? "match" : "stale";
+        // W13 rework (t_eab859f7): the verdict comes from the ONE service classification
+        // (match / point-drift / stale). "point-drift" means a same-major.minor.patch build
+        // whose trailing segment moved — it may be served with runtime per-field validation
+        // but is UNVERIFIED; "stale" means there is no table for this build at all and the
+        // caller MUST refuse service instead of loading it.
+        var verdict = OffsetDataCatalog.VerdictFor(
+            OffsetDataCatalog.Classify(live, fallback.Tag));
         _log?.Invoke($"offsets live={live} table={fallback.Tag} verdict={verdict}");
         return fallback.Pick(verdict);
     }
@@ -214,7 +220,7 @@ public sealed class VersionedOffsetPicker
                 return null;
             }
 
-            _log?.Invoke($"offsets adopted live={liveGameVersion} table={liveGameVersion} (cached, verified)");
+            _log?.Invoke($"offsets fetched live={liveGameVersion} table={liveGameVersion} (cached, verified sane) — not applied to a running source; loads on the next memory start");
             return new OffsetPick(tables, OffsetSourceKind.Cache, liveGameVersion, "match");
         }
         catch (Exception ex)

@@ -140,6 +140,58 @@ public class MemoryTelemetryDiagnosticsTests
         Assert.Equal(0, vm.MemorySignals);
         Assert.False(vm.MemoryEnabled);
     }
+
+    [Fact]
+    public void Stale_Refusal_Detail_Is_Surfaced_Not_Just_The_Rung()
+    {
+        // W13 rework (t_eab859f7): a refused live version must be visible to the operator —
+        // the rung says "stale", and the detail says WHY (no table for this build) instead
+        // of the generic "pointer set may not match".
+        var vm = new DiagnosticsViewModel();
+        vm.UpdateFrom(Snap(new EdMoza.Harness.Host.MemoryStatus(
+            true, "stale", "none", 0,
+            LiveGameVersion: "4.6.0.1",
+            TableVersion: "4.5.0.2",
+            OffsetsVerdict: "stale",
+            OffsetsVerified: false,
+            StatusDetail: "no offset table for live 4.6.0.1 (bundled 4.5.0.2) — memory service refused; restart after updating offsets")));
+
+        Assert.Equal("stale", vm.MemoryStateRung);
+        Assert.Contains("no offset table", vm.MemoryDetail, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("4.6.0.1", vm.MemoryDetail);
+        Assert.DoesNotContain("may not match this game build", vm.MemoryDetail);
+    }
+
+    [Fact]
+    public void Unverified_Point_Drift_Is_Surfaced_As_Unverified()
+    {
+        var vm = new DiagnosticsViewModel();
+        vm.UpdateFrom(Snap(new EdMoza.Harness.Host.MemoryStatus(
+            true, "no-process", "none", 0,
+            LiveGameVersion: "4.5.0.3",
+            TableVersion: "4.5.0.2",
+            OffsetsVerdict: "point-drift",
+            OffsetsVerified: false,
+            StatusDetail: "offsets UNVERIFIED: point drift live=4.5.0.3 table=4.5.0.2 — runtime per-field validation only")));
+
+        Assert.Contains("unverified", vm.MemoryDetail, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Verified_Match_Keeps_The_Plain_Detail()
+    {
+        var vm = new DiagnosticsViewModel();
+        vm.UpdateFrom(Snap(new EdMoza.Harness.Host.MemoryStatus(
+            true, "on", "live", 5, 4242,
+            LiveGameVersion: "4.5.0.2",
+            TableVersion: "4.5.0.2",
+            OffsetsVerdict: "match",
+            OffsetsVerified: true)));
+
+        Assert.Equal("on-live", vm.MemoryStateRung);
+        Assert.Contains("attached", vm.MemoryDetail, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("unverified", vm.MemoryDetail, StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 public class MainViewModelMemoryRoutingTests
