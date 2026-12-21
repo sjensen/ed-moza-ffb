@@ -68,6 +68,167 @@ public class JournalTailerTests
         finally { Directory.Delete(dir, recursive: true); }
     }
 
+    // ── M1-T1 audit regressions (t_a738e1bf → t_8e580db0) ────────────────────
+    // The journal is written by the game in fixed-size flushes, so a JSON line
+    // can land in two writes. The tailer must keep the unterminated tail in its
+    // buffer and only surface lines terminated by '\n'; the audit proved the C#
+    // port lost such an event permanently (the Python reference buffers across
+    // reads). This probe fails on the pre-fix code (2 fragments, StartJump never
+    // delivered) and passes only when the tail is buffered.
+    [Fact]
+    public void PROBE_T1_Partial_Line_Survives_Two_Write_Flush()
+    {
+        var dir = MakeDir();
+        try
+        {
+            var f = Path.Combine(dir, "Journal.2026-09-22T100000.01.log");
+            // First flush ends mid-line.
+            Write(f, "{\"event\":\"Fileheader\"}\n{\"event\":\"Sta");
+            var t = new JournalTailer(dir);
+            var first = t.Step();
+            // ONLY the terminated line may be emitted; no partial fragment.
+            Assert.Single(first);
+            Assert.Contains("Fileheader", first[0]);
+            Assert.DoesNotContain(first, l => l.Contains("Sta"));
+
+            // Second flush completes the line.
+            using (var sw = File.AppendText(f)) { sw.Write("rtJump\"}\n"); sw.Flush(); }
+            var second = t.Step();
+            Assert.Single(second);
+            Assert.Contains("StartJump", second[0]);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // On in-place truncation/rewrite the tailer must not replay bytes it has
+    // already delivered (no duplicate causes → no duplicate FFB). Pre-fix code
+    // reopened at offset 0 and re-emitted "A".
+    [Fact]
+    public void PROBE_T1_Truncation_Does_Not_Duplicate_Events()
+    {
+        var dir = MakeDir();
+        try
+        {
+            var f = Path.Combine(dir, "Journal.2026-09-22T100000.01.log");
+            Write(f, "{\"event\":\"A\"}\n{\"event\":\"B\"}\n{\"event\":\"C\"}\n");
+            var t = new JournalTailer(dir);
+            Assert.Equal(3, t.Step().Count);
+
+            // Shrink the file below the read watermark (same-name rewrite).
+            Write(f, "{\"event\":\"A\"}\n{\"event\":\"D\"}\n");
+            var after = t.Step();
+            Assert.DoesNotContain(after, l => l.Contains("\"A\""));   // no replay
+            Assert.DoesNotContain(after, l => l.Contains("\"B\""));
+            Assert.DoesNotContain(after, l => l.Contains("\"C\""));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // After a truncation the tailer must still tail forward from the new EOF:
+    // freshly appended lines arrive exactly once, and never a replayed prefix.
+    [Fact]
+    public void Tailer_After_Truncation_Tails_New_Appends_Once()
+    {
+        var dir = MakeDir();
+        try
+        {
+            var f = Path.Combine(dir, "Journal.2026-09-22T100000.01.log");
+            Write(f, "{\"event\":\"A\"}\n{\"event\":\"B\"}\n{\"event\":\"C\"}\n");
+            var t = new JournalTailer(dir);
+            Assert.Equal(3, t.Step().Count);
+
+            Write(f, "{\"event\":\"A\"}\n{\"event\":\"D\"}\n");   // shorter rewrite
+            Assert.Empty(t.Step());                              // nothing replayed
+
+            using (var sw = File.AppendText(f)) { sw.Write("{\"event\":\"E\"}\n"); sw.Flush(); }
+            var live = t.Step();
+            Assert.Single(live);
+            Assert.Contains("\"E\"", live[0]);
+            Assert.Empty(t.Step());                              // and never twice
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // A UTF-8 sequence split across two writes must be decoded once it is whole —
+    // byte-safe buffering, not char-safe, is required for this.
+    [Fact]
+    public void Tailer_Partial_Line_Buffers_Split_Multibyte_Utf8()
+    {
+        var dir = MakeDir();
+        try
+        {
+            var f = Path.Combine(dir, "Journal.2026-09-22T100000.01.log");
+            var bytes = System.Text.Encoding.UTF8.GetBytes(
+                "{\"event\":\"StartJump\",\"Faction\":\"Né\"}\n");
+            int cut = Array.IndexOf(bytes, (byte)0xC3) + 1;   // inside the é codepoint
+            Assert.True(cut > 0 && cut < bytes.Length, "test needs a split inside the multibyte char");
+            File.WriteAllBytes(f, bytes[..cut]);
+
+            var t = new JournalTailer(dir);
+            Assert.Empty(t.Step());                           // no complete line yet
+
+            using (var fs = new FileStream(f, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+            {
+                fs.Write(bytes, cut, bytes.Length - cut);
+                fs.Flush();
+            }
+            var lines = t.Step();
+            Assert.Single(lines);
+            Assert.Contains("StartJump", lines[0]);
+            Assert.Contains("Né", lines[0]);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // Position() is the Stop→Start watermark. It must not sit past buffered,
+    // undelivered bytes: a tailer resuming from it completes the partial line
+    // instead of resuming mid-JSON and losing the event.
+    [Fact]
+    public void Position_Resume_Completes_A_Buffered_Partial_Line()
+    {
+        var dir = MakeDir();
+        try
+        {
+            var f = Path.Combine(dir, "Journal.2026-09-22T100000.01.log");
+            Write(f, "{\"event\":\"A\"}\n{\"event\":\"Sta");
+            var first = new JournalTailer(dir);
+            Assert.Single(first.Step());                      // consumes A only
+            var watermark = first.Position();
+
+            // The engine stops here; on restart the partial line completes.
+            var restarted = new JournalTailer(dir, resumeFrom: watermark);
+            Assert.Empty(restarted.Step());                   // still incomplete
+            using (var sw = File.AppendText(f)) { sw.Write("rtJump\"}\n"); sw.Flush(); }
+            var lines = restarted.Step();
+            Assert.Single(lines);
+            Assert.Contains("StartJump", lines[0]);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // CRLF journals must yield the line without the '\r', and a trailing partial
+    // must never be emitted early.
+    [Fact]
+    public void Tailer_Trims_Cr_And_Holds_Partial_Crlf_Line()
+    {
+        var dir = MakeDir();
+        try
+        {
+            var f = Path.Combine(dir, "Journal.2026-09-22T100000.01.log");
+            Write(f, "{\"event\":\"A\"}\r\n{\"event\":\"B\"}\r");   // B terminated by \r only
+            var t = new JournalTailer(dir);
+            var first = t.Step();
+            Assert.Single(first);
+            Assert.Equal("{\"event\":\"A\"}", first[0]);
+
+            using (var sw = File.AppendText(f)) { sw.Write('\n'); sw.Flush(); }
+            var second = t.Step();
+            Assert.Single(second);
+            Assert.Equal("{\"event\":\"B\"}", second[0]);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
     [Fact]
     public void Tailer_With_No_Journal_Returns_Empty()
     {

@@ -173,9 +173,13 @@ public sealed class JournalTailer : IDisposable
     private FileStream? _fh;
     private string? _fhPath;
     private long _offset;
-    private string _buffer = "";
+    // Unemitted tail of the file: raw BYTES after the last '\n' (t_8e580db0).
+    // The journal is written in fixed-size flushes, so a JSON line can arrive in
+    // two writes; bytes here are kept until their terminating newline lands.
+    // Bytes (not chars) because a flush boundary may split a UTF-8 codepoint.
+    // Invariant: these bytes are the file range [_offset - _pending.Length, _offset).
+    private byte[] _pending = Array.Empty<byte>();
     private double _lastMtime = -1;
-    private readonly System.Text.StringBuilder _lineBuf = new();
 
     public JournalTailer(string logDir, string glob = "Journal*.log",
         TailPosition? resumeFrom = null)
@@ -189,8 +193,10 @@ public sealed class JournalTailer : IDisposable
 
     public string? CurrentSource => _fhPath;
 
-    /// <summary>Current read watermark; hand this to the next tailer to resume.</summary>
-    public TailPosition Position() => new TailPosition(_fhPath, _offset);
+    /// <summary>Current read watermark; hand this to the next tailer to resume.
+    /// Points at the first byte NOT yet delivered as a complete line, so a resume
+    /// re-reads (and can complete) a buffered partial line instead of skipping it.</summary>
+    public TailPosition Position() => new TailPosition(_fhPath, _offset - _pending.Length);
 
     /// <summary>
     /// t_de46df71: the journal event names resident in the file <paramref name="upTo"/>
@@ -277,7 +283,13 @@ public sealed class JournalTailer : IDisposable
 
         if (size < _offset || (size == _offset && _rewritten(mtime)))
         {
-            Open(active, startFrom: 0);
+            // In-place truncation / same-size rewrite (t_8e580db0): reopening at 0
+            // replayed every already-delivered line as fresh causes (duplicate
+            // signals/FFB). Never re-emit bytes below the read watermark: resume at
+            // the new end of file (or the old watermark if it is smaller — the
+            // truncation is not destructive) and drop the buffered partial line,
+            // which belonged to the superseded content.
+            Open(active, Math.Min(size, _offset));
             Drain(lines);
             return lines;
         }
@@ -332,34 +344,58 @@ public sealed class JournalTailer : IDisposable
         if (startFrom > 0) _fh.Seek(startFrom, SeekOrigin.Begin);
         _fhPath = path;
         _offset = startFrom;
-        _buffer = "";
+        _pending = Array.Empty<byte>();
         _lastMtime = new FileInfo(path).LastWriteTimeUtc.Ticks / 10_000_000.0;
     }
 
+    /// <summary>
+    /// Read appended bytes and emit ONLY complete lines (t_8e580db0). The
+    /// unterminated tail is kept in <see cref="_pending"/>; the read watermark
+    /// (<see cref="_offset"/>) still advances to the physical read position, so
+    /// the buffered bytes are re-read from <c>_offset - _pending.Length</c> when
+    /// the line completes (no loss, no double count, no partial fragment).
+    /// </summary>
     private void Drain(List<string> lines)
     {
         if (_fh is null) return;
-        _fh.Seek(_offset, SeekOrigin.Begin);
-        using var reader = new StreamReader(_fh, System.Text.Encoding.UTF8,
-            detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
-        string? remaining = reader.ReadToEnd();
-        _offset = _fh.Position;
 
-        if (string.IsNullOrEmpty(remaining)) return;
-        foreach (var rawLine in remaining.Split('\n'))
+        // Invariant: _pending holds the raw bytes of [_offset - _pending.Length, _offset).
+        // Re-read FROM that start, so the read already includes the buffered tail —
+        // pending must not be concatenated a second time, and re-decoding the raw
+        // bytes (rather than a pre-decoded string) recovers a codepoint that a
+        // previous flush split.
+        long readStart = _offset - _pending.Length;
+        if (readStart < 0) readStart = 0;   // defensive: never seek before the file
+        if (_fh.Seek(readStart, SeekOrigin.Begin) != readStart) return;
+
+        byte[] all;
+        using (var ms = new MemoryStream())
+        {
+            _fh.CopyTo(ms);
+            all = ms.ToArray();
+        }
+        _offset = _fh.Position;   // read watermark: past every byte read, tail included
+        if (all.Length == 0)
+        {
+            _pending = Array.Empty<byte>();   // the buffered bytes are gone from the file
+            return;
+        }
+
+        int lastNl = Array.LastIndexOf(all, (byte)'\n');
+        if (lastNl < 0)
+        {
+            _pending = all;   // still mid-line: hold every byte until '\n' arrives
+            return;
+        }
+
+        var complete = System.Text.Encoding.UTF8.GetString(all, 0, lastNl);
+        _pending = all[(lastNl + 1)..];   // copy of the new unterminated tail
+
+        foreach (var rawLine in complete.Split('\n'))
         {
             var line = rawLine.TrimEnd('\r');
             if (string.IsNullOrWhiteSpace(line)) continue;
-            if (_buffer.Length > 0)
-            {
-                _buffer += line;
-                lines.Add(_buffer);
-                _buffer = "";
-            }
-            else
-            {
-                lines.Add(line);
-            }
+            lines.Add(line);
         }
     }
 
@@ -371,7 +407,7 @@ public sealed class JournalTailer : IDisposable
         _fh = null;
         _fhPath = null;
         _offset = 0;
-        _buffer = "";
+        _pending = Array.Empty<byte>();
         _lastMtime = -1;
     }
 }
