@@ -96,6 +96,7 @@ public sealed class WeaponsRuntime : IDisposable
 
     private long _tapOffset;              // byte watermark into the tap log (complete lines only)
     private DateTime _tapStampUtc;        // last-write stamp at the watermark (replacement detection)
+    private readonly Dictionary<uint, UnmappedReportEntry> _unmapped = new(); // deduped by event id
     private long _lastTickMs;
     private string? _journalSig;          // (newest journal file, length, mtime) change detector
     private int _commandCount;
@@ -152,6 +153,17 @@ public sealed class WeaponsRuntime : IDisposable
 
     /// <summary>Layer events merged into shots this session (the duplicate commands removed).</summary>
     public int Collapsed => _weaponRuntime?.Collapsed ?? 0;
+
+    /// <summary>
+    /// The unmapped-event report: one row per DISTINCT unmapped event id seen live, each with its
+    /// first-seen wall clock, the exact raw tap line that produced the first sighting, and how many
+    /// occurrences the row has folded in since (duplicates update the count, never add a row).
+    /// First-seen order; empty when nothing unmapped has been reported.
+    /// </summary>
+    public IReadOnlyList<UnmappedReportEntry> UnmappedReport => _unmapped.Values
+        .OrderBy(r => r.FirstSeenUtc)
+        .ThenBy(r => r.Id)
+        .ToArray();
 
     /// <summary>Fired shots with no free hardpoint of their family — cue size + counted (unmapped).</summary>
     public int SizeUnmapped => _weaponRuntime?.SizeUnmapped ?? 0;
@@ -213,7 +225,8 @@ public sealed class WeaponsRuntime : IDisposable
         int Suppressed,         // SessionGuard.Suppressed
         int Confirmed,          // SessionGuard.Confirmed
         int Started,            // HapticScheduler.Started
-        int Stopped);           // HapticScheduler.Stopped
+        int Stopped,            // HapticScheduler.Stopped
+        IReadOnlyList<UnmappedReportEntry> UnmappedEvents); // distinct unmapped ids + first-seen + raw line
 
     /// <summary>Build today's status snapshot. Never throws from an inert/stopped runtime.</summary>
     public StatusSnapshot SnapshotStatus()
@@ -240,7 +253,8 @@ public sealed class WeaponsRuntime : IDisposable
             guard?.Suppressed ?? 0,
             guard?.Confirmed ?? 0,
             _scheduler?.Started ?? 0,
-            _scheduler?.Stopped ?? 0);
+            _scheduler?.Stopped ?? 0,
+            UnmappedReport);
     }
 
     /// <summary>Zero the engine, guard, scheduler and runtime command counters (W15 Reset button).</summary>
@@ -251,6 +265,7 @@ public sealed class WeaponsRuntime : IDisposable
         _scheduler?.ResetCounters();
         _commandCount = 0;
         _auditionCount = 0;
+        _unmapped.Clear(); // the report tracks the live session exactly like the counters do
     }
 
     /// <summary>
@@ -472,7 +487,7 @@ public sealed class WeaponsRuntime : IDisposable
     {
         var events = ReadNewEvents();
         if (events is null) return; // missing/unreadable tap log: logged once, keep waiting
-        foreach (var e in events) ProcessEvent(e);
+        foreach (var (e, line) in events) ProcessEvent(e, line);
         // W14 (t_435679a9): shots waiting for a possible layer pair are emitted at the end of the
         // drain, so a lone cannon shot never lags behind its own feed clunk (+3.8 s later).
         foreach (var hit in _weaponRuntime!.FlushCollapsed()) HandleHit(hit, _lastTickMs);
@@ -482,8 +497,10 @@ public sealed class WeaponsRuntime : IDisposable
     /// Read the bytes appended since the watermark, advancing it over COMPLETE lines only so a
     /// partial trailing write is re-read when the writer finishes it. Returns null when the
     /// file is missing/unreadable (one clear log line, then keep polling for it to appear).
+    /// Each entry carries the event AND the exact raw line it was parsed from, so the unmapped
+    /// report can show the tap line without re-reading the log later (t_8f138f68 retention).
     /// </summary>
-    private List<TapEvent>? ReadNewEvents()
+    private List<(TapEvent Event, string Line)>? ReadNewEvents()
     {
         var path = TapLog;
         if (!File.Exists(path))
@@ -500,7 +517,7 @@ public sealed class WeaponsRuntime : IDisposable
             // Nothing new only when BOTH the length is unchanged AND the file was not rewritten:
             // a replaced log of the same byte length is otherwise indistinguishable from a quiet
             // poll and its events would be silently skipped forever.
-            if (len == _tapOffset && stamp == _tapStampUtc) return new List<TapEvent>();
+            if (len == _tapOffset && stamp == _tapStampUtc) return new List<(TapEvent, string)>();
             if (len < _tapOffset || (len == _tapOffset && stamp != _tapStampUtc))
                 _tapOffset = 0; // truncated or rewritten in place: the file is a fresh session, read from its start
             _tapStampUtc = stamp;
@@ -522,15 +539,15 @@ public sealed class WeaponsRuntime : IDisposable
 
             var text = Encoding.UTF8.GetString(bytes);
             int lastNl = text.LastIndexOf('\n');
-            if (lastNl < 0) return new List<TapEvent>(); // only a partial line so far: wait
+            if (lastNl < 0) return new List<(TapEvent, string)>(); // only a partial line so far: wait
             var complete = text[..(lastNl + 1)];
             _tapOffset += Encoding.UTF8.GetByteCount(complete);
 
-            var events = new List<TapEvent>();
+            var events = new List<(TapEvent, string)>();
             foreach (var chunk in complete.Split('\n'))
             {
                 var line = chunk.TrimEnd('\r');
-                if (Replay.TryParseLine(line, out var ev)) events.Add(ev);
+                if (Replay.TryParseLine(line, out var ev)) events.Add((ev, line));
             }
             return events;
         }
@@ -544,14 +561,44 @@ public sealed class WeaponsRuntime : IDisposable
     /// <summary>
     /// The exact per-event pipeline the CLI `simulate` uses, so the live and offline paths
     /// produce identical traffic: scheduler.Tick first, refreshes forwarded without restart,
-    /// only planned commands submitted.
+    /// only planned commands submitted. The raw tap line rides along so an unmapped event
+    /// is captured with the line that produced it (t_8f138f68).
     /// </summary>
-    private void ProcessEvent(TapEvent e)
+    private void ProcessEvent(TapEvent e, string rawLine)
     {
         _lastTickMs = e.TickMs;
         _lastEventWall = DateTime.UtcNow;
         _scheduler!.Tick(e.TickMs);
-        foreach (var hit in _weaponRuntime!.Process(e)) HandleHit(hit, e.TickMs);
+        foreach (var hit in _weaponRuntime!.Process(e))
+        {
+            // Record the unmapped sighting at the point the engine reports it: first sighting pins
+            // the wall clock + raw line, every later one only folds into the count.
+            if (hit.Disposition == "unmapped") RecordUnmapped(e, rawLine, DateTime.UtcNow);
+            HandleHit(hit, e.TickMs);
+        }
+    }
+
+    /// <summary>
+    /// Dedupe one unmapped sighting into the report by event id: a new id becomes a row with its
+    /// first-seen clock and the exact raw tap line; a repeat id only bumps occurrence count and
+    /// last-seen — it never creates a second row. Unmapped events carry no family by definition,
+    /// so the row's family stays empty (the UI reads it as "(unknown)").
+    /// </summary>
+    private void RecordUnmapped(TapEvent e, string rawLine, DateTime seenUtc)
+    {
+        if (_unmapped.TryGetValue(e.EventId, out var existing))
+        {
+            _unmapped[e.EventId] = existing with
+            {
+                Occurrences = existing.Occurrences + 1,
+                LastSeenUtc = seenUtc,
+            };
+        }
+        else
+        {
+            _unmapped[e.EventId] = new UnmappedReportEntry(
+                e.EventId, "", seenUtc, rawLine, 1, seenUtc);
+        }
     }
 
     /// <summary>The shared per-hit pipeline (live events and drain-end collapsed flushes).</summary>

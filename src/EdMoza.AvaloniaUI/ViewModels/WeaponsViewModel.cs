@@ -8,6 +8,14 @@ using EdMoza.Weapons;
 namespace EdMoza.AvaloniaUI.ViewModels
 {
     /// <summary>
+    /// One row of the unmapped-event report, already formatted for display: a summary line
+    /// (id, family, first/last seen, occurrence count) plus the raw tap line that produced
+    /// the first sighting. Built ONLY from what the runtime's own snapshot reported — no
+    /// state can appear here that the runtime did not produce.
+    /// </summary>
+    public sealed record UnmappedReportRow(string Summary, string RawTapLine);
+
+    /// <summary>
     /// W15 (t_e07ce1c5): the Weapons panel. Reads EVERY displayed value from the LIVE
     /// <see cref="WeaponsRuntime"/> (via <see cref="SnapshotStatus"/>) and the shared Config —
     /// never from hardcoded guesses. The panel is read-only w.r.t. the engine: audition ships
@@ -38,6 +46,7 @@ namespace EdMoza.AvaloniaUI.ViewModels
         private int _auditions;
         private int _duplicates;
         private int _unmapped;
+        private IReadOnlyList<UnmappedReportRow> _unmappedReport = Array.Empty<UnmappedReportRow>();
         private int _rateCapped;
         private int _suppressed;
         private int _confirmed;
@@ -86,6 +95,25 @@ namespace EdMoza.AvaloniaUI.ViewModels
         public int Auditions { get => _auditions; private set { if (_auditions != value) { _auditions = value; OnPropertyChanged(); } } }
         public int DuplicatesCollapsed { get => _duplicates; private set { if (_duplicates != value) { _duplicates = value; OnPropertyChanged(); } } }
         public int Unmapped { get => _unmapped; private set { if (_unmapped != value) { _unmapped = value; OnPropertyChanged(); } } }
+
+        /// <summary>
+        /// The unmapped-event report rows (one per distinct unmapped id) or empty. Only the live
+        /// runtime's <see cref="WeaponsRuntime.StatusSnapshot"/> feeds this — the panel can never
+        /// show an unmapped event the runtime did not report.
+        /// </summary>
+        public IReadOnlyList<UnmappedReportRow> UnmappedReport
+        {
+            get => _unmappedReport;
+            private set
+            {
+                if (ReferenceEquals(_unmappedReport, value)) return;
+                _unmappedReport = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasUnmappedReport));
+            }
+        }
+
+        public bool HasUnmappedReport => _unmappedReport.Count > 0;
         public int RateCapped { get => _rateCapped; private set { if (_rateCapped != value) { _rateCapped = value; OnPropertyChanged(); } } }
         public int Suppressed { get => _suppressed; private set { if (_suppressed != value) { _suppressed = value; OnPropertyChanged(); } } }
         public int Confirmed { get => _confirmed; private set { if (_confirmed != value) { _confirmed = value; OnPropertyChanged(); } } }
@@ -188,6 +216,7 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 FitText = "no loadout detected";
                 TapLogText = config.Weapons.TapLog;
                 TapAgeText = "";
+                UnmappedReport = Array.Empty<UnmappedReportRow>();
                 SetCounters(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
                 return;
             }
@@ -208,10 +237,19 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 : snap.FitSummary;
             TapLogText = snap.TapLog;
             TapAgeText = FormatTapAge(snap.LastEventUtc);
+            UnmappedReport = snap.UnmappedEvents.Select(FormatUnmappedRow).ToArray();
 
             SetCounters(snap.ShotsSeen, snap.CommandsEmitted, snap.Auditions,
                 snap.DuplicatesCollapsed, snap.Unmapped, snap.RateCapped, snap.Suppressed,
                 snap.Confirmed, snap.Started, snap.Stopped);
+        }
+
+        private static UnmappedReportRow FormatUnmappedRow(UnmappedReportEntry e)
+        {
+            var family = string.IsNullOrWhiteSpace(e.Family) ? "(unknown)" : e.Family;
+            var summary = $"id={e.Id}  family={family}  first={e.FirstSeenUtc:HH:mm:ss.fff} UTC  " +
+                          $"last={e.LastSeenUtc:HH:mm:ss.fff} UTC  x{e.Occurrences}";
+            return new UnmappedReportRow(summary, e.RawTapLine);
         }
 
         private static string FormatTapAge(DateTime? lastUtc)

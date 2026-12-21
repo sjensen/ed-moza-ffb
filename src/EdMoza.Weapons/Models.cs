@@ -144,6 +144,20 @@ public sealed class CueMap
     }
 }
 
+/// <summary>
+/// One distinct unmapped event id in the live report: its first-seen wall clock, the exact raw
+/// tap line that produced the FIRST sighting, and how many occurrences have been folded into
+/// this row since (duplicate ids never create duplicate rows — later sightings only update
+/// <see cref="Occurrences"/> and <see cref="LastSeenUtc"/>).
+/// </summary>
+public sealed record UnmappedReportEntry(
+    uint Id,
+    string Family,        // "" when the runtime cannot attribute a family (the usual unmapped case)
+    DateTime FirstSeenUtc,
+    string RawTapLine,
+    int Occurrences,
+    DateTime LastSeenUtc);
+
 /// <summary>One classified shot / weapon action produced by the engine.</summary>
 public readonly record struct WeaponHit(
     long AtMs,

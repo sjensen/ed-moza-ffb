@@ -80,6 +80,24 @@
                         <TextBlock Grid.Column="0" Grid.Row="3" Text="Unmapped (unknown object)"/>
                         <TextBlock Grid.Column="1" Grid.Row="3" Text="{Binding Unmapped}" FontFamily="Consolas,Courier New" HorizontalAlignment="Right"/>
                     </Grid>
+
+                    <!-- Unmapped-event report: one row per DISTINCT unmapped id, with first-seen
+                         and the exact raw tap line that produced it. Duplicate ids fold into
+                         their row's xN count instead of adding rows. Hidden until the runtime
+                         reports at least one unmapped event. -->
+                    <TextBlock Text="Unmapped events — first seen (UTC) and the raw tap line for each distinct unmapped id. Repeats of the same id fold into its row; the header count above is the total (including repeats)."
+                               FontSize="11" Foreground="#B8B8B8" TextWrapping="Wrap" IsVisible="{Binding HasUnmappedReport}"/>
+                    <ItemsControl ItemsSource="{Binding UnmappedReport}" IsVisible="{Binding HasUnmappedReport}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,2,0,6">
+                                    <TextBlock Text="{Binding Summary}" FontFamily="Consolas,Courier New" FontSize="11"/>
+                                    <TextBlock Text="{Binding RawTapLine}" FontFamily="Consolas,Courier New" FontSize="10"
+                                               Foreground="#B8B8B8" TextWrapping="Wrap" Margin="12,0,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <TextBlock Text="{Binding RateCapped, StringFormat='Rate-capped:   {0}'}" FontSize="11"/>
                     <TextBlock Text="{Binding Suppressed, StringFormat='Suppressed:    {0}'}" FontSize="11"/>
                     <TextBlock Text="{Binding Confirmed, StringFormat='Confirmed:     {0}'}" FontSize="11"/>
