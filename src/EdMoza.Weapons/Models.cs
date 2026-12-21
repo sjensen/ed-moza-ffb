@@ -54,6 +54,13 @@ public sealed class Cue
     public double Magnitude { get; set; } = 0.5;   // 0..1 after all gains
 
     /// <summary>
+    /// Play only one in every N posts of this id (1 = every post). A weapon with two barrels that
+    /// alternate posts one event per round, so the operator feels two hits per trigger pull; stride 2
+    /// collapses that pair into a single hit without inventing an id the game never posted.
+    /// </summary>
+    public int Stride { get; set; } = 1;
+
+    /// <summary>
     /// Physical-mount identity shared by the ids of ONE hardpoint (W17, t_87c4ee5c). The tap posts one
     /// physical mount on many GameObjects (a cannon shot id fires on 12+ objects), so object-keyed
     /// binding lets every extra object consume a slot and exhaust the fit. When a non-empty mount is

@@ -54,6 +54,8 @@ public sealed class WeaponEngine
 
     private const int StopGraceMs = 150;
     public int IgnoredCount { get; private set; }
+    public int StrideSkipped { get; private set; }
+    private readonly Dictionary<uint, int> _strideCount = new();
     public int Released { get; private set; }
 
     public WeaponEngine(CueMap map, Options? options = null)
@@ -122,6 +124,23 @@ public sealed class WeaponEngine
             hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, cue.Voice,
                 cue.Family, cue.Size, cue.Kind, 0, "deduped"));
             return hits;
+        }
+
+        // Stride: a twin-barrel weapon alternates its barrels, so one trigger pull posts two hits.
+        // Count accepted posts per id and play only every Nth, without inventing an event.
+        if (cue.Stride > 1)
+        {
+            _strideCount.TryGetValue(e.EventId, out var seen);
+            seen++;
+            _strideCount[e.EventId] = seen;
+            if (seen % cue.Stride != 0)
+            {
+                StrideSkipped++;
+                hits.Add(new WeaponHit(e.TickMs, e.EventId, e.GameObject, cue.Voice,
+                    cue.Family, cue.Size, cue.Kind, 0, "stride_skipped"));
+                return hits;
+            }
+            _lastFire[key] = e.TickMs;
         }
 
         // A held beam re-posts every ~500 ms: refresh the running voice, do not re-strike the stick.

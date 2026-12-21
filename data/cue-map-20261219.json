@@ -313,7 +313,8 @@
       "magnitude": 0.75,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "SRV capture 2026-12-20: plasma repeater bursts of 11-12 rounds at 55-59 ms cadence, obj 2206584435328"
+      "evidence": "SRV capture 2026-12-20: plasma repeater bursts of 11-12 rounds at 55-59 ms cadence, obj 2206584435328",
+      "stride": 2
     }
   ],
   "ignored": [
