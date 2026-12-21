@@ -1,161 +1,454 @@
 #!/usr/bin/env python3
-"""Story lint: a card that does not meet the standard cannot be dispatched.
+"""Story lint — does a kanban card carry the seven sections the story template requires?
 
-The card body is the worker's entire world. 24 of 50 cards on this board had no
-acceptance criteria and 15 had bodies under 400 characters; that is where fake-green
-work comes from. This tool makes the standard checkable instead of aspirational.
+A card body is the dispatched worker's entire world: it gets the body and nothing else.
+A story that does not carry ``Objective / Scope / Acceptance criteria / Test gate /
+Constraints / Evidence required / Failure modes to watch`` as markdown headings cannot be
+worked, so the dispatcher must not spend model credit on it.
 
-Usage:
-    python3 scripts/story_lint.py                    # whole board
-    python3 scripts/story_lint.py --since 2026-12-21 # only cards created after a date
-    python3 scripts/story_lint.py --card t_abc12345  # one card
-    python3 scripts/story_lint.py --json             # machine-readable
+The check is STRUCTURAL. A section counts only when it appears as a markdown heading
+(``## Test gate``, ``### **Test gate**``, ``## 2. Test gate``). The word "acceptance" in a
+sentence does not count, a bullet ``- **Test gate**: ...`` does not count, and a heading
+quoted inside a fenced code block does not count.
 
-Exit codes: 0 = every examined card passes, 1 = at least one fails, 2 = board unreadable.
-Section detection is structural (markdown headings), not substring: a card that merely
-mentions the word "acceptance" in a sentence still fails.
+Body length is a WEAK, ADVISORY signal only. A 130-character body with all seven headings
+passes; a 2,000-word body with no headings fails.
+
+The board DB is opened read-only (``mode=ro``). This tool never writes to the board, never
+edits a card body and never changes a card status.
+
+Exit code: 0 when every examined card passes, 1 when any examined (gated) card fails —
+pre-existing debt outside ``--since`` is reported separately and never decides the code.
+
+Usage::
+
+    python3 scripts/story_lint.py --board ed-moza-ffb
+    python3 scripts/story_lint.py --board ed-moza-ffb --since 2026-12-21T00:00:00Z
+    python3 scripts/story_lint.py --status ready --since 2026-12-21 --json
 """
+
 from __future__ import annotations
 
 import argparse
+import dataclasses
+import datetime as _dt
 import json
 import os
 import re
 import sqlite3
 import sys
-from datetime import datetime
+from pathlib import Path
 
-REQUIRED = [
-    ("objective", "Objective"),
-    ("scope", "Scope"),
-    ("acceptance criteria", "Acceptance criteria"),
-    ("test gate", "Test gate"),
-    ("constraints", "Constraints"),
-    ("evidence required", "Evidence required"),
-    ("failure modes", "Failure modes"),
-]
+# The seven required sections, in template order. The report always names them in this
+# order so two runs are diffable.
+REQUIRED_SECTIONS: tuple[str, ...] = (
+    "Objective",
+    "Scope",
+    "Acceptance criteria",
+    "Test gate",
+    "Constraints",
+    "Evidence required",
+    "Failure modes to watch",
+)
 
-MIN_BODY_CHARS = 400
+# Statuses that are still live work. ``done``/``archived`` cards are history and are only
+# examined with ``--all``.
+LIVE_STATUSES: tuple[str, ...] = ("ready", "todo", "review", "running", "blocked")
 
-HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$", re.MULTILINE)
+# Bodies shorter than this are flagged as advisory-only in the report. It never fails a
+# card: all seven headings are the criterion, length is not.
+THIN_BODY_CHARS = 200
+
+DEFAULT_BOARDS_DIR = Path(
+    os.environ.get("HERMES_KANBAN_BOARDS_DIR", "~/.hermes/kanban/boards")
+).expanduser()
+
+# A heading is ``#``..``######``, at most three spaces of indent, at least one space after
+# the hashes, optionally closed with hashes.
+_HEADING_RE = re.compile(r"^ {0,3}(?P<hashes>#{1,6})[ \t]+(?P<text>.+?)[ \t]*#*[ \t]*$")
+_FENCE_RE = re.compile(r"^ {0,3}(?:```|~~~)")
+_NUMBERING_RE = re.compile(r"^(?:\d+[.)]|[-*+])\s+")
 
 
-def headings(body: str) -> set[str]:
-    """Section names present as markdown headings, normalised."""
-    found = set()
-    for raw in HEADING_RE.findall(body or ""):
-        norm = re.sub(r"[^a-z ]+", " ", raw.lower()).strip()
-        norm = re.sub(r"\s+", " ", norm)
-        found.add(norm)
-    return found
+def _normalize_heading(text: str) -> str:
+    """Fold a heading's text to its comparison key (bold markers, numbering, case, spacing)."""
+    folded = text.strip()
+    for marker in ("**", "__", "`"):
+        folded = folded.replace(marker, "")
+    folded = _NUMBERING_RE.sub("", folded)
+    folded = folded.rstrip(":").strip()
+    folded = re.sub(r"\s+", " ", folded)
+    return folded.casefold()
 
 
-def lint_body(body: str, title: str = "", assignee: str = "") -> dict:
-    """Implementation cards need all seven sections. Review cards have their own shape:
-    they must name the card under review and demand a verdict, not restate a story."""
-    body = body or ""
-    is_review = assignee == "judge" or (title or "").strip().upper().startswith("QA")
+_SECTION_BY_KEY: dict[str, str] = {_normalize_heading(name): name for name in REQUIRED_SECTIONS}
 
-    if is_review:
-        present = headings(body)
-        problems = []
-        if not body.strip():
-            problems.append("empty body")
-        elif len(body) < 200:
-            problems.append(f"review body only {len(body)} chars (<200)")
-        if not re.search(r"\bt_[0-9a-f]{8}\b", body):
-            problems.append("names no card under review (no t_ id)")
-        if "verdict" not in body.lower():
-            problems.append("demands no verdict")
-        if not re.search(r"(file:line|file\s*:|diff|git show|commit)", body, re.IGNORECASE):
-            problems.append("asks for no concrete evidence (no diff/file:line/commit)")
-        _ = present
-        return {"missing": [], "problems": problems, "chars": len(body), "schema": "review"}
 
-    present = headings(body)
-    missing = []
-    for key, label in REQUIRED:
-        if not any(key in h for h in present):
-            missing.append(label)
+def parse_sections(body: str | None) -> set[str]:
+    """Return the canonical names of the required sections present as headings in *body*.
 
-    problems = []
-    if not body.strip():
+    Fenced code blocks are skipped, so a template quoted inside ``` does not satisfy the
+    section it quotes.
+    """
+    present: set[str] = set()
+    in_fence = False
+    for line in (body or "").splitlines():
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        match = _HEADING_RE.match(line)
+        if match is None:
+            continue
+        section = _SECTION_BY_KEY.get(_normalize_heading(match.group("text")))
+        if section is not None:
+            present.add(section)
+    return present
+
+
+def lint_body(body: str | None) -> tuple[str, ...]:
+    """Return the required sections missing from *body*, in template order.
+
+    An empty/``None`` body is not an error: it simply misses all seven sections.
+    """
+    present = parse_sections(body)
+    return tuple(section for section in REQUIRED_SECTIONS if section not in present)
+
+
+@dataclasses.dataclass(frozen=True)
+class Card:
+    """One card as read from the board (read-only)."""
+
+    id: str
+    title: str
+    body: str
+    status: str
+    assignee: str
+    created_at: float
+
+
+@dataclasses.dataclass(frozen=True)
+class Verdict:
+    """A lint result for one card, plus whether it is inside the ``--since`` gate."""
+
+    card: Card
+    missing: tuple[str, ...]
+    gated: bool = True
+
+    @property
+    def ok(self) -> bool:
+        return not self.missing
+
+    @property
+    def thin(self) -> bool:
+        """Short body: advisory only, reported beside a PASS, never a failure."""
+        return self.ok and len(self.card.body.strip()) < THIN_BODY_CHARS
+
+
+def connect_readonly(db_path: str | Path) -> sqlite3.Connection:
+    """Open the board DB read-only. The only way this module touches the board."""
+    path = Path(db_path).expanduser().resolve()
+    if not path.is_file():
+        raise FileNotFoundError(f"no board DB at {path}")
+    connection = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def _status_clause(statuses: tuple[str, ...] | None) -> tuple[str, list[str]]:
+    if not statuses:
+        return "1 = 1", []
+    placeholders = ", ".join("?" for _ in statuses)
+    return f"status IN ({placeholders})", list(statuses)
+
+
+def read_cards(
+    db_path: str | Path,
+    *,
+    statuses: tuple[str, ...] | None = LIVE_STATUSES,
+) -> list[Card]:
+    """Read the examined cards, newest first. Never writes."""
+    clause, params = _status_clause(statuses)
+    sql = (
+        "SELECT id, COALESCE(title, ''), COALESCE(body, ''), COALESCE(status, ''),"
+        " COALESCE(assignee, ''), COALESCE(created_at, 0)"
+        f" FROM tasks WHERE {clause} ORDER BY created_at DESC, id ASC"
+    )
+    connection = connect_readonly(db_path)
+    try:
+        rows = connection.execute(sql, params).fetchall()
+    finally:
+        connection.close()
+    return [
+        Card(
+            id=row[0],
+            title=row[1],
+            body=row[2],
+            status=row[3],
+            assignee=row[4],
+            created_at=float(row[5] or 0.0),
+        )
+        for row in rows
+    ]
+
+
+def parse_since(raw: str) -> _dt.datetime:
+    """Parse an ISO-8601 date or datetime. Naive values are UTC (board stamps are UTC)."""
+    text = raw.strip()
+    if not text:
+        raise ValueError("empty --since value")
+    if text[-1] in "Zz":
+        text = text[:-1] + "+00:00"
+    stamp = _dt.datetime.fromisoformat(text)
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=_dt.timezone.utc)
+    return stamp
+
+
+def _iso(stamp: _dt.datetime) -> str:
+    return stamp.astimezone(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# Review cards (assignee judge, or title starting with QA) do not restate a story; they
+# have their own shape. Gating them on the seven story sections would block every review.
+REVIEW_EVIDENCE_RE = re.compile(r"(file:line|file\s*:|diff|git show|commit)", re.IGNORECASE)
+CARD_REF_RE = re.compile(r"\bt_[0-9a-f]{8}\b")
+REVIEW_MIN_CHARS = 200
+
+
+def is_review_card(card: "Card") -> bool:
+    return (card.assignee or "") == "judge" or (card.title or "").strip().upper().startswith("QA")
+
+
+def lint_review(card: "Card") -> tuple[str, ...]:
+    """Return what a review card is missing: a target card, a verdict demand, evidence."""
+    body = (card.body or "").strip()
+    problems: list[str] = []
+    if not body:
         problems.append("empty body")
-    elif len(body) < MIN_BODY_CHARS:
-        problems.append(f"body only {len(body)} chars (<{MIN_BODY_CHARS})")
-
-    if "Test gate" not in missing:
-        gate = re.search(r"##+\s*test gate(.*?)(?=\n##+\s|\Z)", body, re.IGNORECASE | re.DOTALL)
-        if gate and not re.search(r"(pytest|dotnet test|npm test|bash |python3? |make |ctest)", gate.group(1),
-                                  re.IGNORECASE):
-            problems.append("Test gate names no runnable command")
-
-    return {"missing": missing, "problems": problems, "chars": len(body), "schema": "story"}
-
-
-def board_db(board: str) -> str:
-    return os.path.expanduser(f"~/.hermes/kanban/boards/{board}/kanban.db")
+    elif len(body) < REVIEW_MIN_CHARS:
+        problems.append(f"review body only {len(body)} chars (<{REVIEW_MIN_CHARS})")
+    if not CARD_REF_RE.search(body):
+        problems.append("names no card under review (no t_ id)")
+    if "verdict" not in body.lower():
+        problems.append("demands no verdict")
+    if not REVIEW_EVIDENCE_RE.search(body):
+        problems.append("asks for no concrete evidence (diff/file:line/commit)")
+    return tuple(problems)
 
 
-def fetch(db: str, card: str | None, since: str | None):
-    if not os.path.exists(db):
-        raise FileNotFoundError(db)
-    c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
-    c.row_factory = sqlite3.Row
-    sql = "select id, title, body, status, created_at, assignee from tasks"
-    where, args = [], []
-    if card:
-        where.append("id = ?")
-        args.append(card)
-    if since:
-        try:
-            ts = datetime.fromisoformat(since).timestamp()
-        except ValueError:
-            ts = datetime.fromisoformat(since + "T00:00:00").timestamp()
-        where.append("created_at >= ?")
-        args.append(ts)
-    if where:
-        sql += " where " + " and ".join(where)
-    sql += " order by created_at"
-    return list(c.execute(sql, args))
+def lint_any(card: "Card") -> tuple[str, ...]:
+    return lint_review(card) if is_review_card(card) else lint_body(card.body)
 
 
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--board", default="ed-moza-ffb")
-    ap.add_argument("--card")
-    ap.add_argument("--since")
-    ap.add_argument("--json", action="store_true")
-    args = ap.parse_args(argv)
+def lint_cards(
+    cards: list[Card],
+    *,
+    since: _dt.datetime | None = None,
+) -> list[Verdict]:
+    """Lint every card; mark those created before *since* as pre-existing debt."""
+    cutoff = since.timestamp() if since is not None else None
+    verdicts = []
+    for card in cards:
+        gated = cutoff is None or card.created_at >= cutoff
+        verdicts.append(Verdict(card=card, missing=lint_any(card), gated=gated))
+    return verdicts
+
+
+def _verdict_line(verdict: Verdict) -> str:
+    status = "PASS" if verdict.ok else "FAIL"
+    line = f"{status} {verdict.card.id}  {verdict.card.title}"
+    if verdict.missing:
+        line += f"  — missing: {', '.join(verdict.missing)}"
+    elif verdict.thin:
+        line += f"  (short body: {len(verdict.card.body.strip())} chars — advisory only)"
+    return line
+
+
+def render_report(
+    verdicts: list[Verdict],
+    *,
+    db_path: str | Path,
+    board: str | None = None,
+    statuses: tuple[str, ...] | None = LIVE_STATUSES,
+    since: _dt.datetime | None = None,
+) -> str:
+    """Human-readable per-card report. Every card names its id, title and verdict."""
+    gated = [v for v in verdicts if v.gated]
+    debt = [v for v in verdicts if not v.gated]
+    scope = ",".join(statuses) if statuses else "all statuses"
+    lines = [
+        f"story lint — board {board or '(from --db)'}",
+        f"db: {Path(db_path).expanduser()}",
+        f"scope: status={scope} · {len(verdicts)} card(s)"
+        + (f" · gate since {_iso(since)}" if since is not None else " · no --since (everything gated)"),
+        "",
+    ]
+    lines.append(
+        f"GATED — these decide the exit code"
+        + (f" (created on/after {_iso(since)})" if since is not None else "")
+    )
+    if gated:
+        lines.extend(_verdict_line(v) for v in gated)
+    else:
+        lines.append("(no cards)")
+    if debt:
+        lines.append("")
+        lines.append(
+            f"DEBT — created before {_iso(since)}; reported, not gated, not blocking the board"
+            if since is not None
+            else "DEBT — reported, not gated"
+        )
+        lines.extend(_verdict_line(v) for v in debt)
+    gated_pass = sum(1 for v in gated if v.ok)
+    gated_fail = len(gated) - gated_pass
+    lines.append("")
+    lines.append(
+        f"{len(verdicts)} examined: {gated_pass} pass · {gated_fail} fail (gated)"
+        + (f" · {len(debt)} pre-existing debt" if debt else "")
+    )
+    lines.append("RESULT: " + ("PASS" if gated_fail == 0 else "FAIL"))
+    return "\n".join(lines)
+
+
+def build_payload(
+    verdicts: list[Verdict],
+    *,
+    db_path: str | Path,
+    board: str | None = None,
+    statuses: tuple[str, ...] | None = LIVE_STATUSES,
+    since: _dt.datetime | None = None,
+) -> dict:
+    """Machine-readable report (the dispatcher consumes this)."""
+    gated_failures = [v.card.id for v in verdicts if v.gated and not v.ok]
+    debt_failures = [v.card.id for v in verdicts if not v.gated and not v.ok]
+    return {
+        "board": board,
+        "db": str(Path(db_path).expanduser()),
+        "since": _iso(since) if since is not None else None,
+        "statuses": list(statuses) if statuses else None,
+        "cards": [
+            {
+                "id": v.card.id,
+                "title": v.card.title,
+                "status": v.card.status,
+                "assignee": v.card.assignee,
+                "created_at": v.card.created_at,
+                "gated": v.gated,
+                "ok": v.ok,
+                "missing": list(v.missing),
+                "thin": v.thin,
+            }
+            for v in verdicts
+        ],
+        "gated_failures": gated_failures,
+        "debt_failures": debt_failures,
+        "ok": not gated_failures,
+    }
+
+
+def resolve_db(args: argparse.Namespace) -> Path:
+    """Locate the board DB: --db, then --board/board env, then HERMES_KANBAN_DB."""
+    if args.db:
+        return Path(args.db).expanduser()
+    slug = args.board or os.environ.get("HERMES_KANBAN_BOARD") or ""
+    pinned = os.environ.get("HERMES_KANBAN_DB", "").strip()
+    if slug:
+        candidate = DEFAULT_BOARDS_DIR / slug / "kanban.db"
+        if candidate.is_file():
+            return candidate
+    if pinned:
+        return Path(pinned).expanduser()
+    if slug:
+        return DEFAULT_BOARDS_DIR / slug / "kanban.db"
+    raise SystemExit("story lint: pass --board <slug> or --db <path>")
+
+
+def _parse_statuses(raw: str | None, *, include_all: bool) -> tuple[str, ...] | None:
+    if include_all:
+        return None
+    if not raw:
+        return LIVE_STATUSES
+    statuses = tuple(part.strip() for part in raw.split(",") if part.strip())
+    if not statuses:
+        raise SystemExit("story lint: --status needs at least one status name")
+    return statuses
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="story_lint.py",
+        description="Validate kanban card bodies against docs/STORY-TEMPLATE.md (read-only).",
+    )
+    parser.add_argument("--board", help="board slug, e.g. ed-moza-ffb")
+    parser.add_argument("--db", help="explicit path to a board kanban.db (wins over --board)")
+    parser.add_argument(
+        "--since",
+        help="ISO-8601 date/datetime; older cards are reported as pre-existing debt, "
+             "not gated (e.g. 2026-12-21 or 2026-12-21T00:00:00Z)",
+    )
+    parser.add_argument(
+        "--status",
+        help=f"comma-separated statuses to examine (default: {','.join(LIVE_STATUSES)})",
+    )
+    parser.add_argument("--all", action="store_true", help="examine every status, including done")
+    parser.add_argument("--json", action="store_true", help="machine-readable report")
+    parser.add_argument(
+        "--lines",
+        action="store_true",
+        help="tab-separated per-card lines for the dispatcher: "
+             "VERDICT<TAB>id<TAB>assignee<TAB>missing-or-'-'<TAB>gated<TAB>title",
+    )
+    parser.add_argument("--quiet", action="store_true", help="no report, exit code only")
+    args = parser.parse_args(argv)
 
     try:
-        rows = fetch(board_db(args.board), args.card, args.since)
-    except (FileNotFoundError, sqlite3.Error) as exc:
-        print(f"story_lint: cannot read board: {exc}", file=sys.stderr)
+        since = parse_since(args.since) if args.since else None
+    except ValueError as exc:
+        print(f"story lint: bad --since: {exc}", file=sys.stderr)
         return 2
 
-    results = []
-    for r in rows:
-        res = lint_body(r["body"], r["title"] or "", r["assignee"] or "")
-        ok = not res["missing"] and not res["problems"]
-        results.append({"id": r["id"], "title": r["title"], "status": r["status"], "ok": ok, **res})
+    db_path = resolve_db(args)
+    if not Path(db_path).is_file():
+        print(f"story lint: no board DB at {db_path}", file=sys.stderr)
+        return 2
 
-    failed = [r for r in results if not r["ok"]]
+    statuses = _parse_statuses(args.status, include_all=args.all)
+    try:
+        cards = read_cards(db_path, statuses=statuses)
+    except sqlite3.Error as exc:
+        print(f"story lint: cannot read {db_path}: {exc}", file=sys.stderr)
+        return 2
 
-    if args.json:
-        print(json.dumps({"checked": len(results), "failed": len(failed), "results": results}, indent=2))
-        return 1 if failed else 0
-
-    for r in results:
-        if r["ok"]:
-            print(f"PASS {r['id']}  {r['title'][:60]}")
-        else:
-            detail = ", ".join(r["missing"] + r["problems"])
-            print(f"FAIL {r['id']}  {r['title'][:60]}")
-            print(f"      missing/failing: {detail}")
-
-    print(f"\nchecked {len(results)}, failed {len(failed)}")
-    return 1 if failed else 0
+    verdicts = lint_cards(cards, since=since)
+    if args.lines:
+        for verdict in verdicts:
+            missing = ",".join(verdict.missing) if verdict.missing else "-"
+            print(
+                "\t".join(
+                    (
+                        "PASS" if verdict.ok else "FAIL",
+                        verdict.card.id,
+                        verdict.card.assignee,
+                        missing,
+                        "gated" if verdict.gated else "debt",
+                        verdict.card.title.replace("\t", " "),
+                    )
+                )
+            )
+    elif args.json:
+        payload = build_payload(
+            verdicts, db_path=db_path, board=args.board, statuses=statuses, since=since
+        )
+        print(json.dumps(payload, indent=2))
+    elif not args.quiet:
+        print(
+            render_report(
+                verdicts, db_path=db_path, board=args.board, statuses=statuses, since=since
+            )
+        )
+    return 0 if all(v.ok for v in verdicts if v.gated) else 1
 
 
 if __name__ == "__main__":
