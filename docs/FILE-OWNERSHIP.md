@@ -1,6 +1,6 @@
 # File ownership (single-writer map)
 
-> Generated from real git history, not from memory. Window: last 30 days (134 non-merge commits, 53 files touched by more than one card). Re-derive with `python3 scripts/ownership_map.py --check docs/FILE-OWNERSHIP.md`.
+> Generated from real git history, not from memory. Window: last 30 days (136 non-merge commits, 53 files touched by more than one card). Re-derive with `python3 scripts/ownership_map.py --check docs/FILE-OWNERSHIP.md`.
 
 Two cards whose declared `Scope` paths overlap are never allowed to run at the same time. This file records the files that **really** had multiple card writers in the last 30 days and who owns each single-writer area going forward.
 
@@ -27,7 +27,7 @@ Merge commits are excluded. Review/QA cards that did not author commits are excl
 | File | Card ids that touched it | Ownership note |
 |---|---|---|
 | `data/cue-map-20261219.json` | `t_164a891b`, `t_6da02fdb` | Cue map data is single-writer: one card owns the map per pass; change it with scripts/build-cue-map.py, never hand-edit from a non-data card. |
-| `docs/FILE-OWNERSHIP.md` | `t_870dd9b1`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
+| `docs/FILE-OWNERSHIP.md` | `t_870dd9b1`, `t_b3fe07b8`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
 | `docs/STORY-TEMPLATE.md` | `t_4b80baf0`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
 | `docs/TOOLING-AND-ENVIRONMENT.md` | `t_1613ac09`, `t_164a891b`, `t_91b7005a`, `t_d5da28a9`, `t_ea1c11b8` | Shared environment/tooling doc: batch deploy, runtime-path, or tool changes into one card and declare the path. |
 | `docs/WEAPON-ENGINE-STATUS.md` | `t_164a891b`, `t_6da02fdb` | Engine status doc: only the active engine card updates it; other cards add evidence to their own result. |
