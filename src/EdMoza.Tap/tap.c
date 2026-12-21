@@ -63,6 +63,11 @@ typedef unsigned int (*PostEventFn)(uint32_t, uint64_t, uint32_t, void*, void*, 
 typedef unsigned int (*ExecActionFn)(uint32_t, uint32_t, uint64_t, int32_t, uint32_t, uint32_t);
 typedef unsigned int (*SetPositionFn)(uint64_t, const float*);
 typedef unsigned int (*SetDefaultListenersFn)(const uint64_t*, uint32_t);
+/* The NAME-based overloads are separate exported symbols. Frontier's newer ships (the Nomad is
+ * 2026-era) can post weapon audio through these, and the ID-based detour never sees them: the gun is
+ * audible in game and completely invisible to the tap, which reads as "no haptics at all". */
+typedef unsigned int (*PostEventNameFn)(const char*, uint64_t, uint32_t, void*, void*, uint32_t, void*, uint32_t);
+typedef unsigned int (*ExecActionNameFn)(const char*, uint32_t, uint64_t, int32_t, uint32_t, uint32_t);
 
 typedef struct {
     uint64_t id;
@@ -79,6 +84,9 @@ static PostEventFn   g_origPost = NULL;
 static ExecActionFn  g_origAct  = NULL;
 static SetPositionFn g_origPos  = NULL;
 static SetDefaultListenersFn g_origDefListeners = NULL;
+static PostEventNameFn g_origPostName = NULL;
+static ExecActionNameFn g_origActName = NULL;
+static volatile LONG g_namePosts = 0;
 static volatile uint64_t g_seq = 0;
 static char          g_path[MAX_PATH];
 static CRITICAL_SECTION g_lock;
@@ -195,6 +203,45 @@ static unsigned int __cdecl DetourExecuteAction(uint32_t eventId, uint32_t actio
     return r;
 }
 
+/* FNV-1a: a name-based event has no numeric id, so publish a stable 32-bit hash of the name and log
+ * the name next to the hash. The cue map can then key on the hash like any other id. */
+static uint32_t NameHash(const char* s)
+{
+    uint32_t h = 2166136261u;
+    if (!s) return 0;
+    while (*s) { h ^= (uint8_t)*s++; h *= 16777619u; }
+    return h;
+}
+
+static void PublishNamed(uint32_t kind, const char* name, uint64_t gameObject, uint16_t semantic)
+{
+    const uint32_t id = NameHash(name);
+    InterlockedIncrement(&g_namePosts);
+    Publish(kind, id, gameObject, semantic);
+    LogLine("named kind=%u id=%u obj=%llu name=%s", (unsigned)kind, id,
+            (unsigned long long)gameObject, name ? name : "(null)");
+}
+
+static unsigned int __cdecl DetourPostEventName(const char* name, uint64_t gameObjectId, uint32_t flags,
+                                                 void* cb, void* cookie, uint32_t extSrc,
+                                                 void* extInfo, uint32_t playingId)
+{
+    unsigned int r = g_origPostName ? g_origPostName(name, gameObjectId, flags, cb, cookie, extSrc,
+                                                     extInfo, playingId) : 0;
+    PublishNamed(1, name, gameObjectId, 0);
+    return r;
+}
+
+static unsigned int __cdecl DetourExecuteActionName(const char* name, uint32_t actionType,
+                                                     uint64_t gameObjectId, int32_t transition,
+                                                     uint32_t curve, uint32_t playingId)
+{
+    unsigned int r = g_origActName ? g_origActName(name, actionType, gameObjectId, transition, curve,
+                                                   playingId) : 0;
+    PublishNamed(2, name, gameObjectId, (uint16_t)actionType);
+    return r;
+}
+
 static unsigned int __cdecl DetourSetPosition(uint64_t gameObjectId, const float* transform)
 {
     unsigned int r = g_origPos ? g_origPos(gameObjectId, transform) : 0;
@@ -281,9 +328,15 @@ static int OpenRing(void)
 static DWORD WINAPI HeartbeatThread(LPVOID p)
 {
     (void)p;
+    unsigned ticks = 0;
     for (;;) {
         if (g_ring) g_ring->header.heartbeat_ms = NowUnixMs();
         Sleep(500);
+        /* Every ~30 s, prove which hooks are actually receiving calls. If a weapon is audible in game
+           while these counters sit still, the game is calling something we do not hook. */
+        if (++ticks % 60 == 0)
+            LogLine("edmoza-tap: alive seq=%llu name_posts=%ld pos_calls=%ld",
+                    (unsigned long long)g_seq, (long)g_namePosts, (long)g_posCalls);
     }
 }
 
@@ -337,7 +390,20 @@ static DWORD WINAPI InitThread(LPVOID p)
         "?SetDefaultListeners@SoundEngine@AK@@YA?AW4AKRESULT@@PEB_KK@Z",
         (void*)&DetourSetDefaultListeners, (void**)&g_origDefListeners, "SetDefaultListeners");
 
-    LogLine("edmoza-tap: %d/4 hooks installed, publishing", ok);
+    /* Name-based overloads: same Wwise API, separate exports. Missing them is not fatal (older builds
+       may not export them), but a gun that is audible in game and invisible in tap.log is exactly the
+       signature of this gap. */
+    int named = 0;
+    named += HookByName(exe,
+        "?PostEvent@SoundEngine@AK@@YAKPEBD_KKP6AXW4AkCallbackType@@PEAUAkCallbackInfo@@@Z"
+        "PEAXKPEAUAkExternalSourceInfo@@K@Z",
+        (void*)&DetourPostEventName, (void**)&g_origPostName, "PostEvent(name)");
+    named += HookByName(exe,
+        "?ExecuteActionOnEvent@SoundEngine@AK@@YA?AW4AKRESULT@@PEBDW4AkActionOnEventType@12@_KJ"
+        "W4AkCurveInterpolation@@K@Z",
+        (void*)&DetourExecuteActionName, (void**)&g_origActName, "ExecuteActionOnEvent(name)");
+
+    LogLine("edmoza-tap: %d/4 hooks installed (+%d/2 name-based), publishing", ok, named);
     CreateThread(NULL, 0, HeartbeatThread, NULL, 0, NULL);
     return ok ? 0 : 1;
 }
