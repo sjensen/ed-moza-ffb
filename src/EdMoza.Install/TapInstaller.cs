@@ -229,7 +229,12 @@ public sealed class TapInstaller
                 manifest, evidence), now);
         }
 
-        var backup = existingHash is not null;
+        // Only a FOREIGN dinput8.dll this install adopts is a restorable backup. Replacing a tap the
+        // manifest already tracks (an upgrade) must NOT save the old tap as the "backup": uninstall
+        // would then faithfully restore our own previous tap and leave a dinput8.dll behind, which is
+        // exactly the residue §5 forbids. An upgrade carries the existing backup record forward
+        // instead, so an originally adopted third-party dll is still restored on uninstall.
+        var backup = existingHash is not null && !slotIsOurs;
         var attempt = WriteVerified(request, sourceBytes, sourceHash, tapPath, gameDir, existingHash, backup, now, evidence);
 
         if (!attempt.Ok && attempt.Denied)
@@ -291,8 +296,12 @@ public sealed class TapInstaller
                 TapInstallDisposition.Failed, false, attempt.Detail, manifest, evidence), now);
         }
 
+        // A tap the manifest already tracked carries its original backup record forward (there is no
+        // new backup: the slot held our own file). A foreign dll adopted in this install is the backup.
+        var carriedBackupPath = slotIsOurs ? manifest!.BackupPath : attempt.BackupPath;
+        var carriedBackupSha256 = slotIsOurs ? manifest!.BackupSha256 : attempt.PriorHash;
         var newManifest = new TapInstallManifest(gameExe, gameDir, tapPath, sourceHash,
-            TapInstallManifest.CurrentTapVersion, now, attempt.BackupPath, attempt.PriorHash);
+            TapInstallManifest.CurrentTapVersion, now, carriedBackupPath, carriedBackupSha256);
 
         try
         {
@@ -311,13 +320,19 @@ public sealed class TapInstaller
         evidence.Add($"manifest written to '{manifestPath}'");
         if (attempt.BackupPath is not null)
             evidence.Add($"previous dinput8.dll preserved at '{attempt.BackupPath}' (sha256 {attempt.PriorHash})");
+        else if (slotIsOurs)
+            evidence.Add(carriedBackupPath is not null
+                ? $"replaced the tracked tap; the original backup record '{carriedBackupPath}' was kept, no new backup was created"
+                : "replaced the tracked tap; there was no original backup to keep");
 
         return Publish(request.StatusPath, new TapInstallOutcome(TapStates.InstalledNotLoaded,
             slotIsOurs ? TapInstallDisposition.Upgraded : TapInstallDisposition.Installed,
             true,
             existingHash is null
                 ? $"installed and verified '{tapPath}'"
-                : $"replaced the tracked tap at '{tapPath}' (previous bytes preserved)",
+                : slotIsOurs
+                    ? $"replaced the tracked tap at '{tapPath}' (the previous file was an EdMoza tap, so it is not kept as a backup)"
+                    : $"replaced the adopted dinput8.dll at '{tapPath}' (previous bytes preserved)",
             newManifest, evidence), now);
     }
 
@@ -352,10 +367,32 @@ public sealed class TapInstaller
                 environmentOverride: "",
                 recordedDirectory: null);
 
-            if (resolved.Found)
+            if (resolved.Found && _fs.DirectoryExists(resolved.Directory!))
             {
                 directory = resolved.Directory!;
                 evidence.Add($"resolved the game to its new location '{directory}' ({resolved.Source})");
+            }
+            else
+            {
+                if (manifest is null)
+                {
+                    // Nothing was ever recorded: there is no tap this installer could be responsible
+                    // for and no record to lose, so say exactly that rather than claim a removal.
+                    return Publish(request.StatusPath, new TapInstallOutcome(TapStates.NotInstalled,
+                        TapInstallDisposition.Uninstalled, false,
+                        $"the game directory '{directory}' does not exist and no install is recorded: nothing to remove",
+                        null, evidence), now);
+                }
+
+                // The directory is gone AND the game was not found again, so the tap may still be on
+                // disk at a location this process cannot observe. Saying "Uninstalled" and deleting
+                // the manifest here would destroy the only record that could ever find it again
+                // (§5: uninstall still works after the game moved). Report what was observed instead.
+                return Publish(request.StatusPath, new TapInstallOutcome(TapStates.InstallFailed,
+                    TapInstallDisposition.Failed, false,
+                    $"the game directory '{directory}' no longer exists and the game was not found; " +
+                    "the tap was not removed and the install record was kept - pass the game directory so uninstall can finish",
+                    manifest, evidence), now);
             }
         }
 

@@ -225,6 +225,10 @@ The state machine is therefore **twelve** states, all of them operator-visible.
 | `GameVersionUnknown` | journal version unreadable (W13) | offsets assumed latest; warning shown |
 | `SecondInstance` | another bridge already owns the base (W12) | close the other instance |
 
+**Icon caveat (W15/UI):** W4 implements each state's copy (Description + Action + severity) in
+`TapStateReadout`; the card's "own icon" per state is a UI concern and is **not** implemented here —
+the pre-existing UI renders a severity badge. Wiring a distinct icon per state belongs to W15.
+
 ### Acceptance for W4
 
 - install → fly → uninstall leaves **no residue**: no file, no registry, no service, backup restored byte-identical
@@ -234,7 +238,7 @@ The state machine is therefore **twelve** states, all of them operator-visible.
 
 ### W4 as built (2026-12-21)
 
-`src/EdMoza.Install` (library) + `src/EdMoza.Install.Tests` (104 tests), both in
+`src/EdMoza.Install` (library) + `src/EdMoza.Install.Tests` (110 tests), both in
 `EdMozaHarness.sln`:
 
 - `GameInstallLocator` — finds the **exe**, never a folder name: explicit path → `EDMOZA_GAME_DIR` →
@@ -250,10 +254,19 @@ The state machine is therefore **twelve** states, all of them operator-visible.
   (`TapStatePaths`). The manifest carries exe path, directory, tap path/hash, tap protocol version,
   timestamp, and the backup path/hash.
 - Proxy policy: refuse by default (`ProxyConflict`, file untouched). `ProxyPolicy.Adopt` is the
-  explicit operator override that creates the tracked backup and takes the slot. Uninstall deletes
-  only a slot whose hash the manifest recorded, restores the backup byte-identical, verifies
+  explicit operator override that creates the tracked backup and takes the slot. Only a **foreign**
+  dll adopted from the slot is a restorable backup: upgrading a tap the manifest already tracks
+  replaces it without a restorable backup and carries the existing backup path/hash forward, so
+  uninstall never restores our own previous tap (that would leave a `dinput8.dll` behind). Uninstall
+  deletes only a slot whose hash the manifest recorded, restores the backup byte-identical, verifies
   absence, then removes the manifest; the backup is also found beside the slot when the game was
   moved (name preserved).
+- Uninstall after a move it cannot resolve: when the recorded directory is gone and re-resolution
+  finds no game, the tap may still be on disk somewhere this process cannot observe. The installer
+  therefore reports `InstallFailed` ("not removed") and **keeps the manifest** rather than claiming
+  `Uninstalled` and destroying the only record that could find the tap — re-run with the game
+  directory to finish. The manifest is cleared only for an absence that was actually observed
+  (directory exists, tap absent).
 - Elevation is requested only after an `UnauthorizedAccessException` from the file surface, never up
   front; declined/unavailable map to `AccessDenied` with distinct reasons.
 - `Bypassed` is published (`TapStatusFile.WriteBypass`, compact JSON) from the tap's own log line
