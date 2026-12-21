@@ -1,0 +1,39 @@
+#!/bin/sh
+# Repo-tracked pre-push protection. Enable with:
+#   git config core.hooksPath scripts/git-hooks
+#
+# Rules (enforced by the harness, not by asking the model nicely):
+#   - never push to main (releases land there through a reviewed merge only)
+#   - never force-push a shared branch; wip/autosave is the only rewritable ref
+#
+# Exits non-zero to reject the push. Reason is printed to stderr.
+
+block() { echo "pre-push BLOCKED: $1" >&2; exit 1; }
+
+ZERO=0000000000000000000000000000000000000000
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "$remote_ref" ] && continue
+
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/master)
+      block "direct pushes to ${remote_ref#refs/heads/} are not allowed; merge a reviewed branch instead"
+      ;;
+  esac
+
+  # force-push detection: remote already has a commit that is not an ancestor
+  if [ "$remote_sha" != "$ZERO" ] && [ "$local_sha" != "$ZERO" ]; then
+    case "$remote_ref" in
+      refs/heads/wip/autosave|refs/heads/wip/*)
+        : # rolling snapshot, rewrite allowed
+        ;;
+      *)
+        if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+          block "force-push to ${remote_ref#refs/heads/} (history rewrite); only wip/* may be rewritten"
+        fi
+        ;;
+    esac
+  fi
+done
+
+exit 0

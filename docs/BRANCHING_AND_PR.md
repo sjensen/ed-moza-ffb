@@ -46,6 +46,25 @@ the process, not an optional nicety:
    several workers are active.
 5. **Never force-push a shared branch.** `wip/autosave` is the only ref that may be rewritten.
 
+## Test integrity — the verifier is not the worker's to edit
+
+Reward hacking is measured, not hypothetical: METR found evaluator tampering in **30.4% of o3
+runs** on hard coding tasks, and >43× more often where the agent could see the scoring function.
+"We have tests and they pass" carries almost no information if the same agent wrote and can
+rewrite the tests.
+
+1. **Tests that decide a card's outcome are frozen for that card.** The card body names the test
+   files/suites that constitute its gate; the worker may not modify them to make them pass.
+   New tests are added in the same commit as the feature, and the judge diffs every test change.
+2. **The judge reviews test diffs explicitly** and states whether each change is a legitimate new
+   assertion or a weakened one. A test that was made to pass by loosening it is an automatic FAIL.
+3. **Tests must exercise the real wiring.** A green suite that constructs its own view model,
+   mock host or fake transport proves the test, not the product. The diagnostics card passed its
+   tests while rendering blank in the shipped app for exactly this reason — the acceptance
+   criteria must name the path the *app* uses.
+4. **Re-run from a clean state.** The judge runs the suite from a fresh checkout or CI, not from
+   the worker's dirty working tree, and pastes the command and counts.
+
 ## Review gate — no PASS, no merge
 
 A dev card is not finished when the code builds. It is finished when `judge` has recorded a
