@@ -68,15 +68,30 @@ public static class TapCaptureCommand
             ? (Arg(args, "--fit") ?? "(no journal Loadout found)")
             : $"{fit.Ship}|{fit.Summary}";
         var gameBuild = Arg(args, "--game-build") ?? "(unknown)";
+        // Where the marks came from. A hotkey recording and an operator-declared import are both the
+        // operator's; a mark derived from the event stream (scripts/build-tap-fixtures.py) must say so,
+        // because presenting a derived window as an operator-confirmed boundary is exactly the audit
+        // finding (t_8dd1cec9) this container exists to prevent.
+        var markSource = Arg(args, "--mark-source") ?? "operator";
+        if (markSource is not ("operator" or "hotkey" or "derived"))
+        {
+            stderr.WriteLine($"tapcapture: --mark-source must be operator, hotkey or derived (got '{markSource}')");
+            return 2;
+        }
 
         var source = Arg(args, "--source");
+        // --source-label separates "file I read" from "provenance I print": an imported container
+        // must name a path a reader can resolve from the repo, never the temporary input path and
+        // never an absolute path from the importer's machine (audit t_8dd1cec9).
+        var sourceLabel = Arg(args, "--source-label") ?? source ?? Arg(args, "--tap-dir");
         var session = new TapCaptureSession(
             SessionId: Arg(args, "--session") ?? Guid.NewGuid().ToString("N"),
             StartedUtc: DateTimeOffset.UtcNow,
             GameBuild: gameBuild,
             Ship: ship,
             Fit: fitText,
-            Source: source ?? Arg(args, "--tap-dir") ?? "live");
+            Source: sourceLabel ?? "live",
+            Note: Arg(args, "--note") ?? "");
 
         if (source is not null)
         {
@@ -93,7 +108,8 @@ public static class TapCaptureCommand
             session = session with { StartedUtc = first ?? session.StartedUtc };
             // ended defaults to start + the last event's offset, so duration is derivable from the
             // header alone and never from when the import happened to run.
-            TapCaptureImport.Run(source, outPath, session, windows, endedUtc: null, beep: stdout);
+            TapCaptureImport.Run(source, outPath, session, windows, endedUtc: null, beep: stdout,
+                markSource: markSource);
             return 0;
         }
 
@@ -127,6 +143,7 @@ public static class TapCaptureCommand
         stdout.WriteLine($"game_build  {cap.GameBuild}");
         stdout.WriteLine($"ship        {cap.Ship}");
         stdout.WriteLine($"fit         {cap.Fit}");
+        if (!string.IsNullOrWhiteSpace(cap.Note)) stdout.WriteLine($"note        {cap.Note}");
         stdout.WriteLine($"source      {cap.Source}");
         stdout.WriteLine($"hotkeys     {string.Join(' ', cap.Hotkeys)}");
         stdout.WriteLine($"events      {cap.Events}");
@@ -173,7 +190,12 @@ tapcapture --out <file.tapcap> [options]
 
   IMPORT (convert a recorded tap log, deterministically)
     --source <tap.log>       raw capture to convert
-    --mark <from-to[:label]> operator burst window, ms since the first event (repeatable)
+    --source-label <text>    provenance written to the header (default: --source). Use a path a
+                             reader can resolve from the repo, never an absolute build path.
+    --mark <from-to[:label]> burst window, ms since the first event (repeatable)
+    --mark-source <s>        provenance of --mark windows: operator (declared), hotkey (recorded
+                             live) or derived (computed from the event stream by a script)
+    --note <text>            one-line provenance note written as a #note header line
 
   HEADER SOURCES
     --journal <dir|file>     read ship + hardpoint fit from the newest journal Loadout

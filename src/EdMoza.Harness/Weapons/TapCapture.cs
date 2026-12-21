@@ -44,6 +44,11 @@ public sealed class TapCaptureFile
 
     public string Source { get; init; } = "";
 
+    /// <summary>Free-text provenance/derivation note (the <c>#note</c> line). Purely informational:
+    /// readers ignore it, but it is what tells a later reader whether marks were hotkey-recorded,
+    /// operator-declared, or derived from the event stream.</summary>
+    public string Note { get; init; } = "";
+
     public IReadOnlyList<string> Hotkeys { get; init; } = Array.Empty<string>();
 
     public IReadOnlyList<TapCaptureMark> Marks { get; init; } = Array.Empty<TapCaptureMark>();
@@ -61,6 +66,7 @@ public sealed class TapCaptureFile
         string version = "";
         var session = new Dictionary<string, string>(StringComparer.Ordinal);
         string fit = "";
+        string note = "";
         var hotkeys = new List<string>();
         var marks = new List<TapCaptureMark>();
         int events = 0;
@@ -81,6 +87,11 @@ public sealed class TapCaptureFile
             if (line.StartsWith("#fit ", StringComparison.Ordinal))
             {
                 fit = TapCaptureFormat.Unquote(line["#fit ".Length..].Trim());
+                continue;
+            }
+            if (line.StartsWith("#note ", StringComparison.Ordinal))
+            {
+                note = TapCaptureFormat.Unquote(line["#note ".Length..].Trim());
                 continue;
             }
             if (line.StartsWith("#hotkeys ", StringComparison.Ordinal))
@@ -105,6 +116,7 @@ public sealed class TapCaptureFile
             GameBuild = session.GetValueOrDefault("game_build", ""),
             Ship = session.GetValueOrDefault("ship", ""),
             Source = TapCaptureFormat.Unquote(session.GetValueOrDefault("source", "")),
+            Note = note,
             Fit = fit,
             Hotkeys = hotkeys,
             Marks = marks,
@@ -203,7 +215,8 @@ public sealed record TapCaptureSession(
     string GameBuild,
     string Ship,
     string Fit,
-    string Source);
+    string Source,
+    string Note = "");
 
 /// <summary>
 /// Writes a <c>.tapcap</c>. Used by the live recorder (hotkey marks) and by the importer (operator
@@ -232,6 +245,8 @@ public sealed class TapCaptureWriter : IDisposable
             $" ship={TapCaptureFormat.San(_session.Ship)}" +
             $" source={TapCaptureFormat.San(_session.Source)}");
         _out.WriteLine($"#fit {TapCaptureFormat.San(_session.Fit)}");
+        if (!string.IsNullOrWhiteSpace(_session.Note))
+            _out.WriteLine($"#note {TapCaptureFormat.San(_session.Note)}");
         if (hotkeys is { Count: > 0 })
             _out.WriteLine("#hotkeys " + string.Join(' ', hotkeys));
     }
@@ -293,7 +308,8 @@ public static class TapCaptureImport
         TapCaptureSession session,
         IReadOnlyList<TapCaptureWindow> windows,
         DateTimeOffset? endedUtc = null,
-        TextWriter? beep = null)
+        TextWriter? beep = null,
+        string markSource = "operator")
     {
         var events = new List<(string Line, long Tick)>();
         long firstTick = 0;
@@ -331,14 +347,14 @@ public static class TapCaptureImport
             {
                 var m = ordered[next++];
                 writer.WriteMark(m.Tick, m.Kind, m.Label,
-                    session.StartedUtc.AddMilliseconds(m.Tick), "operator");
+                    session.StartedUtc.AddMilliseconds(m.Tick), markSource);
             }
             writer.WriteEvent(line);
         }
         while (next < ordered.Count)
         {
             var m = ordered[next++];
-            writer.WriteMark(m.Tick, m.Kind, m.Label, session.StartedUtc.AddMilliseconds(m.Tick), "operator");
+            writer.WriteMark(m.Tick, m.Kind, m.Label, session.StartedUtc.AddMilliseconds(m.Tick), markSource);
         }
 
         writer.Finish(endedUtc ?? session.StartedUtc.AddMilliseconds(events[^1].Tick));

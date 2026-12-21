@@ -3,7 +3,9 @@
 Sensor: `EdMoza.Tap` v0 (dinput8.dll proxy, `AK::SoundEngine::PostEvent` detour, built with zig +
 MinHook). Ship: Krait Mk II "RIGHTEOUS ANGER" (SJ-08). Flat screen. Solo.
 
-Raw evidence: `evidence/tap-capture-20261219/tap.log` (3,571 events, 146 distinct ids, 539 s).
+Raw evidence: `evidence/tap-capture-20261219/tap.log` (3,571 events, 146 distinct ids, 539 s). The
+raw taps in that directory now ship with the repo (the `.gitignore` un-ignores them), so every cue-map
+row can be checked from a clean checkout instead of citing a file the clone does not have.
 Statistics: `data/tap-stats-20261219.json` (via `scripts/analyze-tap.py`).
 
 ## How a session capture is recorded (`.tapcap`)
@@ -15,23 +17,38 @@ citing files a clean checkout does not have. Captures are therefore wrapped with
 ```
 dotnet run --project src/EdMoza.Harness -- tapcapture --out fixtures/tap/<name>.tapcap
 #   LIVE   : tails the tap log; F9 = mark burst start, F10 = burst end, F12 = finish
-#   IMPORT : --source <tap.log> --mark from-to[:label] ...   (offline, reproducible)
+#   IMPORT : --source <tap.log> --source-label <repo path> --mark from-to[:label] ...   (offline)
 ```
 
 The result is a container, not a log copy: `#tapcap v1`, a `#session` header (id, start time, game
-build, ship and hardpoints from the journal `Loadout`, source), `#fit "<fit as flown>"`, `#hotkeys`,
-one `#mark tick=<ms> wall=<iso> kind=<burst-start|burst-end> label=<name>` row per operator window, the
-`ev` lines byte-for-byte, and `#end events=<n> marks=<n>`. Marking keys use `RegisterHotKey` with
-`MOD_NOREPEAT` and refuse the keys ED flies with (alphanumerics, Escape/Tab/Space/Enter, F1-F4), so a
-capture session cannot take a flight control away mid-fight; a 3-2-1 audio cue warns the operator before
-the window opens. `tapcapture --inspect <file>` prints the header and every mark's offset.
+build, ship and hardpoints from the journal `Loadout`, source), `#fit "<fit as flown>"`, an optional
+`#note` (mark provenance), `#hotkeys`, one
+`#mark tick=<ms> wall=<iso> kind=<burst-start|burst-end> label=<name> source=<hotkey|operator|derived>`
+row per window, the `ev` lines byte-for-byte, and `#end events=<n> marks=<n>`. Marking keys use
+`RegisterHotKey` with `MOD_NOREPEAT` and refuse the keys ED flies with (alphanumerics,
+Escape/Tab/Space/Enter, F1-F4), so a capture session cannot take a flight control away mid-fight; a
+3-2-1 audio cue warns the operator before the window opens. `tapcapture --inspect <file>` prints the
+header and every mark's offset and provenance. `--source-label` keeps the header's `source` a
+repo-relative path rather than the importer's absolute build path.
 
-The three session captures referenced by the map ship this way:
-`fixtures/tap/anaconda-operator-20261220a.tapcap` (24,176 events, 8 marks),
-`fixtures/tap/tap-burst-laser-20261219.tapcap` (3,053 events, 8 marks) and
-`fixtures/tap/anaconda-operator-20261220-evidence.tapcap` (21 events, 2 marks). Each mark's offset is
-the measured window start/end of the burst it names, so a cue row can cite a window this repository can
-show, not a log path it cannot.
+The session captures referenced by the map ship this way:
+
+| fixture | events | marks | mark provenance |
+|---|---|---|---|
+| `fixtures/tap/anaconda-mixed-20261219.tapcap` | 24,176 | 18 | derived burst windows |
+| `fixtures/tap/anaconda-operator-20261220a.tapcap` | 9,796 | 14 | derived burst windows |
+| `fixtures/tap/tap-burst-laser-20261219.tapcap` | 3,053 | 6 | derived burst windows |
+| `fixtures/tap/krait-mc-rail-20261219.tapcap` | 6,851 | 8 | derived burst windows |
+| `fixtures/tap/anaconda-operator-20261220-evidence.tapcap` | 21 | 2 | operator-declared (format example) |
+
+**Marks are provenance-labelled, not assumed.** The big sessions' windows carry `source=derived`: each
+runs from the first to the last shot of the labelled family, measured from the raw capture by
+`scripts/build-tap-fixtures.py`, which refuses to write a window that contains no shot of its label.
+They are not operator hotkey boundaries, and each fixture's `#note` says so. Ship ambience and other
+ignored ids appear between shots inside a window — that is why they are in the map's `ignored` list,
+not a labelling error. The 21-event excerpt keeps one `source=operator` window to demonstrate the
+hotkey/`--mark` path. Every window is therefore a range this repository can show and re-validate, not
+a log path it cannot.
 
 ## Method
 
@@ -140,7 +157,8 @@ attenuation for explosions).
 
 Tap v1, Anaconda *DAUNTLESS*: huge cannon, large beam (thermal vent), large slugshot/frag, large
 plasma accelerator, medium pulse, medium dumbfire missiles, small burst laser, small cannon.
-Evidence: `evidence/tap-capture-20261219/tap-anaconda-mixed.log` (17,010 events, 747 ids, 1,730 s).
+Evidence: `evidence/tap-capture-20261219/tap-anaconda-mixed.log` (24,176 events, 747 ids, 2,412 s;
+shipped as `fixtures/tap/anaconda-mixed-20261219.tapcap`).
 
 Each weapon was fired alone behind a recorded boundary, which is the only reason these are labelled.
 

@@ -25,6 +25,11 @@ cd "$WT" || exit 2
     echo '```'
   done
   echo
+  echo "## 2b. Every fixture window re-validates against its capture"
+  echo '```'
+  python3 scripts/build-tap-fixtures.py --check 2>&1 | tail -8
+  echo '```'
+  echo
   echo "## 3. Hotkey marking (RegisterHotKey + ED conflict refusal)"
   echo '```'
   grep -n "RegisterHotKey\|MOD_NOREPEAT\|ModNoRepeat" src/EdMoza.Harness/Weapons/TapCaptureHotkeys.cs | head -6
@@ -43,13 +48,18 @@ cd "$WT" || exit 2
   grep -n "feature/weapon-haptics" .github/workflows/ci.yml
   echo '```'
   echo
-  echo "## 6. Cue map: beam on the 600 ms default, evidence cites shipped captures"
+  echo "## 6. Cue map: beam on the 600 ms default, every row cites a shipped capture"
   echo '```'
-  python3 - <<'PY' 2>/dev/null || grep -n '"timeout_ms"\|anaconda-operator-20261220a.tapcap' data/cue-map-20261219.json | head -5
-import json
-m=json.load(open('data/cue-map-20261219.json'))
-cues=m.get('cues') or m.get('Cues') or []
-print(f"{len(cues)} cues")
+  python3 - <<'PY'
+import json, os
+m = json.load(open('data/cue-map-20261219.json'))
+cues, ignored = m['cues'], m['ignored']
+rows = cues + ignored
+print(f"{len(cues)} cues, {len(ignored)} ignored ids")
+shipped = {f"fixtures/tap/{f}" for f in os.listdir('fixtures/tap') if f.endswith('.tapcap')}
+bare = [r for r in rows if '.log' in r.get('evidence','') and 'fixtures/tap/' not in r.get('evidence','')]
+print("rows citing a fixture:", sum('fixtures/tap/' in r.get('evidence','') for r in rows), "/", len(rows))
+print("rows citing a raw log without a shipped fixture:", len(bare))
 for c in cues:
     if 'beam' in json.dumps(c).lower():
         print('beam row timeout_ms =', c.get('timeout_ms'))

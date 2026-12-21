@@ -13,7 +13,7 @@
       "magnitude": 0.2,
       "continuous": true,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): single hardpoint, 500 ms refresh while held, stop by silence - so the engine's 600 ms default IS the release rule; the 5000 ms override this row used to carry cannot be defended (a 500 ms refresh never needs 5 s of slack, and it left the stick buzzing after the trigger came up), removed 2026-12-21 per audit t_8dd1cec9"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): id 469651586 occurs 30 times, all on one object, repeating every ~500 ms while held - stop is the absence of the next refresh, so the engine's 600 ms default IS the release rule. The 5000 ms override this row used to carry could not be defended (a 500 ms refresh never needs 5 s of slack, and it left the stick buzzing after the trigger came up), so it was removed and the documented default applies (decision 2026-12-21, audit t_8dd1cec9 / rework t_6da02fdb)."
     },
     {
       "event_id": 1025038093,
@@ -25,7 +25,7 @@
       "magnitude": 0.34,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): 3 shots, same-tick triplet, kind=2 tail at 2.2 s"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): 3 shots, same-tick triplet, kind=2 tail at 2.2 s"
     },
     {
       "event_id": 2728735419,
@@ -37,7 +37,7 @@
       "magnitude": 0.34,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): same-tick triplet part 2"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): same-tick triplet part 2"
     },
     {
       "event_id": 908382807,
@@ -49,7 +49,7 @@
       "magnitude": 0.7,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): 3 shots, single id, 3.25 s reload"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): 3 shots, single id, 3.25 s reload"
     },
     {
       "event_id": 3707292169,
@@ -61,7 +61,7 @@
       "magnitude": 0.55,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): 3 shots, shot layer + 1.0 s tail"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): 3 shots, shot layer + 1.0 s tail"
     },
     {
       "event_id": 3554266277,
@@ -73,7 +73,7 @@
       "magnitude": 0.35,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): magazine feed clunk 3.85 s after each shot"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): magazine feed clunk 3.85 s after each shot"
     },
     {
       "event_id": 4082689140,
@@ -85,7 +85,7 @@
       "magnitude": 0.45,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): 3 s hold, 281 ms cadence (~3.55 Hz)"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): 3 s hold, 281 ms cadence (~3.55 Hz)"
     },
     {
       "event_id": 4054162962,
@@ -97,7 +97,7 @@
       "magnitude": 0.45,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): 3 s hold, paired layer"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): 3 s hold, paired layer"
     },
     {
       "event_id": 2990777456,
@@ -109,7 +109,7 @@
       "magnitude": 0.35,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): 3 s hold, 78/78/450 ms groups"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): 3 s hold, 78/78/450 ms groups"
     },
     {
       "event_id": 2864086673,
@@ -121,7 +121,7 @@
       "magnitude": 0.6,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): launch id; 3737837460 is flight, deliberately ignored"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): launch id; 3737837460 is flight, deliberately ignored"
     },
     {
       "event_id": 42446446,
@@ -132,7 +132,7 @@
       "magnitude": 0.7,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): large MC, 156 ms cadence; size corroborated by NHOE route table (not copied)"
+      "evidence": "krait capture 2026-12-19 (shipped as fixtures/tap/krait-mc-rail-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-mc-rail.log): large MC, 156 ms cadence; size corroborated by NHOE route table (not copied)"
     },
     {
       "event_id": 42446447,
@@ -143,7 +143,7 @@
       "magnitude": 0.7,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): large MC paired layer"
+      "evidence": "krait capture 2026-12-19 (shipped as fixtures/tap/krait-mc-rail-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-mc-rail.log): large MC paired layer"
     },
     {
       "event_id": 608798395,
@@ -154,7 +154,7 @@
       "magnitude": 0.85,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log, shipped as fixtures/tap/tap-burst-laser-20261219.tapcap): huge MC alone, ~250 ms cycle"
+      "evidence": "fer-de-lance capture 2026-12-19 (shipped as fixtures/tap/tap-burst-laser-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-burst-laser.log): huge MC alone, ~250 ms cycle"
     },
     {
       "event_id": 1853915439,
@@ -165,7 +165,7 @@
       "magnitude": 0.85,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log, shipped as fixtures/tap/tap-burst-laser-20261219.tapcap): huge MC alone, paired layer"
+      "evidence": "fer-de-lance capture 2026-12-19 (shipped as fixtures/tap/tap-burst-laser-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-burst-laser.log): huge MC alone, paired layer"
     },
     {
       "event_id": 913527109,
@@ -177,7 +177,7 @@
       "magnitude": 0.55,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log, shipped as fixtures/tap/tap-burst-laser-20261219.tapcap): FG1 mount layer"
+      "evidence": "fer-de-lance capture 2026-12-19 (shipped as fixtures/tap/tap-burst-laser-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-burst-laser.log): FG1 mount layer"
     },
     {
       "event_id": 997540130,
@@ -189,7 +189,7 @@
       "magnitude": 0.55,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log, shipped as fixtures/tap/tap-burst-laser-20261219.tapcap): FG1 mount layer 2"
+      "evidence": "fer-de-lance capture 2026-12-19 (shipped as fixtures/tap/tap-burst-laser-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-burst-laser.log): FG1 mount layer 2"
     },
     {
       "event_id": 1401296365,
@@ -201,7 +201,7 @@
       "magnitude": 0.55,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log, shipped as fixtures/tap/tap-burst-laser-20261219.tapcap): FG1 mount layer 3"
+      "evidence": "fer-de-lance capture 2026-12-19 (shipped as fixtures/tap/tap-burst-laser-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-burst-laser.log): FG1 mount layer 3"
     },
     {
       "event_id": 1548317505,
@@ -213,7 +213,7 @@
       "magnitude": 0.55,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log, shipped as fixtures/tap/tap-burst-laser-20261219.tapcap): second mount layer"
+      "evidence": "fer-de-lance capture 2026-12-19 (shipped as fixtures/tap/tap-burst-laser-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-burst-laser.log): second mount layer"
     },
     {
       "event_id": 1418569944,
@@ -225,7 +225,7 @@
       "magnitude": 0.55,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log, shipped as fixtures/tap/tap-burst-laser-20261219.tapcap): second mount layer 2"
+      "evidence": "fer-de-lance capture 2026-12-19 (shipped as fixtures/tap/tap-burst-laser-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-burst-laser.log): second mount layer 2"
     },
     {
       "event_id": 2451328951,
@@ -236,7 +236,7 @@
       "magnitude": 0.55,
       "continuous": false,
       "timeout_ms": 0,
-      "evidence": "anaconda capture 2026-12-19: second cannon id fires on a different object = the small mount. W17 object-keyed binding assigns its real small size, so the manual size pin is no longer needed; the huge/small split comes from the binder"
+      "evidence": "anaconda capture 2026-12-19 (fixtures/tap/anaconda-mixed-20261219.tapcap): second cannon id fires on a different object = the small mount. W17 object-keyed binding assigns its real small size, so the manual size pin is no longer needed; the huge/small split comes from the binder"
     },
     {
       "event_id": 990000001,
@@ -335,72 +335,72 @@
     {
       "event_id": 2543113820,
       "reason": "shared discharge layer, fires alongside frag and plasma",
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): present on both weapons, same object"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): present on both weapons, same object"
     },
     {
       "event_id": 3002790267,
       "reason": "heat alarm, posted once per module (ship-wide)",
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): 149 events across 9-11 sequential module objects"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): 149 events across 9-11 sequential module objects"
     },
     {
       "event_id": 1571344762,
       "reason": "ship ambience (Anaconda), per-module",
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): 16 objects, periodic"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): 16 objects, periodic"
     },
     {
       "event_id": 1571344765,
       "reason": "ship ambience (Anaconda), per-module",
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): 16 objects, periodic"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): 16 objects, periodic"
     },
     {
       "event_id": 1701277402,
       "reason": "ship ambience (Krait), per-module",
-      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): 12 objects, periodic"
+      "evidence": "krait capture 2026-12-19 (shipped as fixtures/tap/krait-mc-rail-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-mc-rail.log): 12 objects, periodic"
     },
     {
       "event_id": 1701277405,
       "reason": "ship ambience (Krait), per-module",
-      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): 12 objects, periodic"
+      "evidence": "krait capture 2026-12-19 (shipped as fixtures/tap/krait-mc-rail-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-mc-rail.log): 12 objects, periodic"
     },
     {
       "event_id": 3380712348,
       "reason": "ambient loop, periodic",
-      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log)/anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): persistent across sessions"
+      "evidence": "krait capture 2026-12-19 (shipped as fixtures/tap/krait-mc-rail-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-mc-rail.log)/anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): persistent across sessions"
     },
     {
       "event_id": 3744774910,
       "reason": "ambient loop, 3000 ms periodic",
-      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log)/anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): persistent"
+      "evidence": "krait capture 2026-12-19 (shipped as fixtures/tap/krait-mc-rail-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-mc-rail.log)/anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): persistent"
     },
     {
       "event_id": 2350836521,
       "reason": "near-silent ambience",
-      "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): tagged ambience by analyse-tap.py"
+      "evidence": "krait capture 2026-12-19 (shipped as fixtures/tap/krait-mc-rail-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-mc-rail.log): tagged ambience by analyse-tap.py"
     },
     {
       "event_id": 498222243,
       "reason": "UI/cockpit blip",
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): irregular, one object"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): irregular, one object"
     },
     {
       "event_id": 3324657133,
       "reason": "cockpit blip",
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): irregular"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): irregular"
     },
     {
       "event_id": 3158900282,
       "reason": "cockpit blip",
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): irregular"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): irregular"
     },
     {
       "event_id": 1728489293,
       "reason": "laser layer posted on all four mounts regardless of fire group - attribution ambiguous",
-      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log, shipped as fixtures/tap/tap-burst-laser-20261219.tapcap): fired on 4 objects while only 2 were in the active group"
+      "evidence": "fer-de-lance capture 2026-12-19 (shipped as fixtures/tap/tap-burst-laser-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-burst-laser.log): fired on 4 objects while only 2 were in the active group"
     },
     {
       "event_id": 3737837460,
       "reason": "missile flight layer - out of scope (we feel the shot, not the flight)",
-      "evidence": "anaconda capture 2026-12-19 (tap-anaconda-mixed.log, shipped as fixtures/tap/anaconda-operator-20261220a.tapcap): follows launch, closes with kind=2 2.6 s later"
+      "evidence": "anaconda capture 2026-12-19 (shipped as fixtures/tap/anaconda-mixed-20261219.tapcap; raw log evidence/tap-capture-20261219/tap-anaconda-mixed.log): follows launch, closes with kind=2 2.6 s later"
     },
     {
       "event_id": 3709041249,

@@ -1,6 +1,7 @@
 #tapcap v1
-#session id=fer-de-lance-20261219 started=2026-12-19T00:00:00.0000000+00:00 game_build="Elite Dangerous Odyssey 4.33" ship="fer-de-lance" source="/home/scott/projects/ed-moza-ffb/.worktrees/t_91b7005a/evidence/tap-capture-20261219/tap-burst-laser.log"
-#fit "4x medium burst laser (VENGEANCE) - docs/WEAPON-HAPTICS-CAPTURE-2026-12-19.md; marks are declared windows measured from the event stream"
+#session id=fer-de-lance-20261219 started=2026-12-19T00:00:00.0000000+00:00 game_build="Elite Dangerous Odyssey 4.33" ship="fer-de-lance" source="evidence/tap-capture-20261219/tap-burst-laser.log"
+#fit "4x medium burst laser (VENGEANCE) - docs/WEAPON-HAPTICS-CAPTURE-2026-12-19.md"
+#note "Marks are derived burst windows (source=derived): each runs from the first to the last shot of the labelled family in this session. They are NOT operator hotkey boundaries. Ship ambience and other ignored ids occur between shots and are filtered by the cue map. The header start is the capture date; a tap log carries game ticks, not wall time."
 #hotkeys mark=F9 end=F10 finish=F12
 ev seq=1 tick=95883796 id=584727657 obj=1296832659584 kind=1 sem=0 d=-1.0 az=0.0 fl=2
 ev seq=2 tick=95908390 id=523344294 obj=1296832663232 kind=1 sem=0 d=0.0 az=0.0 fl=1
@@ -133,7 +134,6 @@ ev seq=128 tick=95974265 id=669189766 obj=1296832660800 kind=1 sem=0 d=1.5 az=-7
 ev seq=129 tick=95974265 id=2099506165 obj=1302332750272 kind=1 sem=0 d=0.0 az=110.3 fl=1
 ev seq=130 tick=95974265 id=3302622981 obj=1302332732032 kind=1 sem=0 d=0.5 az=90.2 fl=1
 ev seq=131 tick=95974265 id=3302622981 obj=1302332722304 kind=1 sem=0 d=0.5 az=90.2 fl=1
-#mark tick=90513 wall=00:01:30.513 kind=burst-start label=burst-train source=operator
 ev seq=132 tick=95974343 id=1977172498 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.3 fl=1
 ev seq=133 tick=95974343 id=1977172498 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.7 fl=1
 ev seq=134 tick=95974359 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.3 fl=1
@@ -172,7 +172,6 @@ ev seq=166 tick=95975406 id=1701277405 obj=1302332766080 kind=1 sem=0 d=1.4 az=-
 ev seq=167 tick=95975437 id=1701277405 obj=1302332764864 kind=1 sem=0 d=1.4 az=-77.7 fl=1
 ev seq=168 tick=95975437 id=1701277405 obj=1302332768512 kind=1 sem=0 d=1.4 az=-158.8 fl=1
 ev seq=169 tick=95975453 id=1701277402 obj=1302332764864 kind=1 sem=0 d=1.4 az=-77.7 fl=1
-#mark tick=91663 wall=00:01:31.663 kind=burst-end label=burst-train source=operator
 ev seq=170 tick=95975468 id=1701277405 obj=1302332764864 kind=1 sem=0 d=1.4 az=-77.7 fl=1
 ev seq=171 tick=95975468 id=4268479984 obj=1302332750272 kind=2 sem=0 d=0.0 az=2.2 fl=1
 ev seq=172 tick=95975546 id=2350836521 obj=1296832732544 kind=1 sem=0 d=1.7 az=83.3 fl=1
@@ -409,9 +408,9 @@ ev seq=402 tick=95994812 id=3482092770 obj=1302332746624 kind=1 sem=0 d=0.0 az=-
 ev seq=403 tick=95994812 id=3482092770 obj=1302332747840 kind=1 sem=0 d=0.0 az=1.5 fl=1
 ev seq=404 tick=95994812 id=3482092770 obj=1302332745408 kind=1 sem=0 d=0.0 az=1.0 fl=1
 ev seq=405 tick=95994812 id=3482092770 obj=1302332744192 kind=1 sem=0 d=0.0 az=1.7 fl=1
-#mark tick=111060 wall=00:01:51.060 kind=burst-start label=mount-a source=operator
 ev seq=406 tick=95994859 id=3744774910 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.4 fl=1
 ev seq=407 tick=95994859 id=3744774910 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.6 fl=1
+#mark tick=111110 wall=00:01:51.110 kind=burst-start label=burst source=derived
 ev seq=408 tick=95994906 id=2076828221 obj=1296040354880 kind=2 sem=0 d=0.0 az=-0.2 fl=1
 ev seq=409 tick=95994906 id=3475545622 obj=1296040354880 kind=2 sem=0 d=0.0 az=-0.2 fl=1
 ev seq=410 tick=95994906 id=554843660 obj=1296040354880 kind=2 sem=0 d=0.0 az=-0.2 fl=1
@@ -434,6 +433,7 @@ ev seq=426 tick=95994937 id=3671383386 obj=1296040354880 kind=1 sem=0 d=0.0 az=-
 ev seq=427 tick=95994937 id=3671383386 obj=1296040357312 kind=1 sem=0 d=0.0 az=88.6 fl=1
 ev seq=428 tick=95994937 id=3671383386 obj=1296040353664 kind=1 sem=0 d=0.0 az=-0.0 fl=1
 ev seq=429 tick=95994937 id=3671383386 obj=1296040356096 kind=1 sem=0 d=0.0 az=-88.6 fl=1
+#mark tick=111250 wall=00:01:51.250 kind=burst-end label=burst source=derived
 ev seq=430 tick=95995218 id=1701277402 obj=1302332769728 kind=1 sem=0 d=1.1 az=-75.0 fl=1
 ev seq=431 tick=95995218 id=1701277402 obj=1302332766080 kind=1 sem=0 d=1.4 az=-150.7 fl=1
 ev seq=432 tick=95995703 id=1701277402 obj=1302332764864 kind=1 sem=0 d=1.4 az=-77.8 fl=1
@@ -452,7 +452,6 @@ ev seq=444 tick=95995859 id=3380712348 obj=1302332718656 kind=1 sem=0 d=0.2 az=2
 ev seq=445 tick=95995937 id=1701277405 obj=1302332767296 kind=1 sem=0 d=1.4 az=70.7 fl=1
 ev seq=446 tick=95995968 id=1701277402 obj=1302332762432 kind=1 sem=0 d=1.2 az=68.2 fl=1
 ev seq=447 tick=95996000 id=1701277405 obj=1302332762432 kind=1 sem=0 d=1.2 az=68.2 fl=1
-#mark tick=112210 wall=00:01:52.210 kind=burst-end label=mount-a source=operator
 ev seq=448 tick=95996171 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.3 fl=1
 ev seq=449 tick=95996171 id=3380712348 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.7 fl=1
 ev seq=450 tick=95996359 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.3 fl=1
@@ -798,11 +797,11 @@ ev seq=789 tick=96030203 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-
 ev seq=790 tick=96030203 id=3380712348 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.7 fl=1
 ev seq=791 tick=96030390 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.4 fl=1
 ev seq=792 tick=96030390 id=3380712348 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.6 fl=1
-#mark tick=146685 wall=00:02:26.685 kind=burst-start label=four-mount-salvo source=operator
 ev seq=793 tick=96030500 id=3470386858 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.4 fl=1
 ev seq=794 tick=96030500 id=3470386858 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.6 fl=1
 ev seq=795 tick=96030500 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.4 fl=1
 ev seq=796 tick=96030500 id=3380712348 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.6 fl=1
+#mark tick=146735 wall=00:02:26.735 kind=burst-start label=burst source=derived
 ev seq=797 tick=96030531 id=913527109 obj=1296040354880 kind=1 sem=0 d=0.0 az=-1.7 fl=1
 ev seq=798 tick=96030531 id=913527109 obj=1296040357312 kind=1 sem=0 d=0.0 az=1.2 fl=1
 ev seq=799 tick=96030531 id=913527109 obj=1296040353664 kind=1 sem=0 d=0.0 az=0.8 fl=1
@@ -870,6 +869,7 @@ ev seq=860 tick=96031000 id=3380712348 obj=1302332718656 kind=1 sem=0 d=0.2 az=2
 ev seq=861 tick=96031015 id=1701277405 obj=1302332768512 kind=1 sem=0 d=1.4 az=-158.7 fl=1
 ev seq=862 tick=96031015 id=1701277402 obj=1302332762432 kind=1 sem=0 d=1.2 az=68.2 fl=1
 ev seq=863 tick=96031015 id=1701277405 obj=1302332762432 kind=1 sem=0 d=1.2 az=68.2 fl=1
+#mark tick=147250 wall=00:02:27.250 kind=burst-end label=burst source=derived
 ev seq=864 tick=96031046 id=3470386858 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.5 fl=1
 ev seq=865 tick=96031046 id=3470386858 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.5 fl=1
 ev seq=866 tick=96031046 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.5 fl=1
@@ -904,7 +904,6 @@ ev seq=894 tick=96031593 id=3470386858 obj=1302332738112 kind=1 sem=0 d=0.2 az=-
 ev seq=895 tick=96031593 id=3470386858 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.7 fl=1
 ev seq=896 tick=96031593 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.3 fl=1
 ev seq=897 tick=96031593 id=3380712348 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.7 fl=1
-#mark tick=147835 wall=00:02:27.835 kind=burst-end label=four-mount-salvo source=operator
 ev seq=898 tick=96031640 id=3470386858 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.3 fl=1
 ev seq=899 tick=96031640 id=3470386858 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.7 fl=1
 ev seq=900 tick=96031640 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.3 fl=1
@@ -2566,7 +2565,7 @@ ev seq=2555 tick=96124390 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=
 ev seq=2556 tick=96124390 id=3380712348 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.8 fl=1
 ev seq=2557 tick=96124437 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-3.8 fl=1
 ev seq=2558 tick=96124437 id=3380712348 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.9 fl=1
-#mark tick=240700 wall=00:04:00.700 kind=burst-start label=late-salvo source=operator
+#mark tick=240750 wall=00:04:00.750 kind=burst-start label=burst source=derived
 ev seq=2559 tick=96124546 id=913527109 obj=1296040354880 kind=1 sem=0 d=0.0 az=-0.3 fl=1
 ev seq=2560 tick=96124546 id=913527109 obj=1296040357312 kind=1 sem=0 d=0.0 az=0.7 fl=1
 ev seq=2561 tick=96124546 id=913527109 obj=1296040353664 kind=1 sem=0 d=0.0 az=0.5 fl=1
@@ -2623,7 +2622,6 @@ ev seq=2611 tick=96125625 id=1701277405 obj=1302332769728 kind=1 sem=0 d=1.1 az=
 ev seq=2612 tick=96125625 id=1701277405 obj=1302332766080 kind=1 sem=0 d=1.4 az=-150.7 fl=1
 ev seq=2613 tick=96125625 id=1701277405 obj=1302332762432 kind=1 sem=0 d=1.2 az=68.2 fl=1
 ev seq=2614 tick=96125640 id=1701277402 obj=1302332762432 kind=1 sem=0 d=1.2 az=68.2 fl=1
-#mark tick=241850 wall=00:04:01.850 kind=burst-end label=late-salvo source=operator
 ev seq=2615 tick=96125703 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.2 fl=1
 ev seq=2616 tick=96125703 id=3380712348 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.7 fl=1
 ev seq=2617 tick=96125781 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.2 fl=1
@@ -2740,6 +2738,7 @@ ev seq=2727 tick=96127828 id=1548317505 obj=1296040343936 kind=2 sem=0 d=0.0 az=
 ev seq=2728 tick=96127828 id=1548317505 obj=1296040343936 kind=1 sem=0 d=0.0 az=179.9 fl=1
 ev seq=2729 tick=96127828 id=1548317505 obj=1296040345152 kind=2 sem=0 d=0.0 az=92.1 fl=1
 ev seq=2730 tick=96127828 id=1548317505 obj=1296040345152 kind=1 sem=0 d=0.0 az=92.1 fl=1
+#mark tick=244110 wall=00:04:04.110 kind=burst-end label=burst source=derived
 ev seq=2731 tick=96127906 id=1401296365 obj=1296040354880 kind=1 sem=0 d=0.0 az=-179.0 fl=1
 ev seq=2732 tick=96127906 id=1401296365 obj=1296040357312 kind=1 sem=0 d=0.0 az=178.7 fl=1
 ev seq=2733 tick=96127906 id=1401296365 obj=1296040353664 kind=1 sem=0 d=0.0 az=179.0 fl=1
@@ -3063,4 +3062,4 @@ ev seq=3050 tick=96165609 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=
 ev seq=3051 tick=96165609 id=3380712348 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.7 fl=1
 ev seq=3052 tick=96165765 id=3380712348 obj=1302332738112 kind=1 sem=0 d=0.2 az=-4.3 fl=1
 ev seq=3053 tick=96165765 id=3380712348 obj=1302332718656 kind=1 sem=0 d=0.2 az=21.7 fl=1
-#end events=3053 marks=8 ended=2026-12-19T00:04:41.9690000+00:00
+#end events=3053 marks=6 ended=2026-12-19T00:04:41.9690000+00:00

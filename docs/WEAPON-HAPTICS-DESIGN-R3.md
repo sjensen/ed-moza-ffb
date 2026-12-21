@@ -270,15 +270,27 @@ clean checkout; none of them is a comment.
   the burst start, F10 the end, F12 finishes) and IMPORT (`--source --mark from-to[:label]`, so a
   fixture can be rebuilt offline). It writes `.tapcap` v1: `#tapcap v1`,
   `#session id=… started=… game_build=… ship=… source=…` (ship and hardpoints from the journal
-  `Loadout` when the journal is available), `#fit "…"`, `#hotkeys mark=F9 end=F10 finish=F12`,
-  `#mark tick=… wall=… kind=… label=…` rows, every `ev` line byte-for-byte, `#end events=… marks=…`.
+  `Loadout` when the journal is available), `#fit "…"`, `#note "…"` when provenance needs stating,
+  `#hotkeys mark=F9 end=F10 finish=F12`, `#mark tick=… wall=… kind=… label=… source=…` rows, every
+  `ev` line byte-for-byte, `#end events=… marks=…`. `--source-label` keeps the header's provenance a
+  repo-relative path a reader can resolve, never the importer's absolute build path.
   Marking uses `RegisterHotKey` with `MOD_NOREPEAT` and refuses the keys ED flies with (alphanumerics,
   Escape/Tab/Space/Enter, F1–F4), so a capture session cannot steal a flight control; a 3-2-1 audio cue
   gives the operator a beat before the window opens. `tapcapture --inspect <file>` prints the header and
-  every mark with its ms offset. The three shipped fixtures under `fixtures/tap/` were written by this
-  command — `anaconda-operator-20261220a.tapcap` (8 marks), `tap-burst-laser-20261219.tapcap` (8 marks),
-  `anaconda-operator-20261220-evidence.tapcap` (2 marks) — and `TapCaptureTests` pins the header fields,
-  the mark round-trip, and that replay still parses every event line.
+  every mark with its ms offset and provenance.
+  The shipped fixtures under `fixtures/tap/` were written by this command:
+  `anaconda-mixed-20261219.tapcap` (24,176 events, 18 marks), `anaconda-operator-20261220a.tapcap`
+  (9,796 events, 14 marks), `tap-burst-laser-20261219.tapcap` (3,053 events, 6 marks),
+  `krait-mc-rail-20261219.tapcap` (6,851 events, 8 marks) and `anaconda-operator-20261220-evidence.tapcap`
+  (21 events, 2 marks — the operator-mark format example).
+  **Mark provenance is stated, not implied (rework t_6da02fdb).** The big sessions' windows are
+  `source=derived`: each runs from the first to the last shot of the labelled family, measured from the
+  capture by `scripts/build-tap-fixtures.py`, which re-validates that every window contains the labelled
+  family before writing. They are *not* operator hotkey boundaries and the `#note` header says so; the
+  raw taps (`evidence/tap-capture-20261219/*.log`) also ship, so a row can be checked from the checkout.
+  The 21-event excerpt keeps one `source=operator` window to demonstrate the hotkey/`--mark` path.
+  `TapCaptureTests` pins the header fields, the mark round-trip, and that replay still parses every
+  event line.
 - **W3 — engine limits.** The four limits are pinned by `WeaponEngineLimitsTests`: dedupe on both sides
   of 8 ms (7 ms deduped, 8 ms fired), 40 starts in one second then a capped 41st, then a start at
   +1001 ms that fires; five continuous cues at one tick → exactly 3 fired / 2 rate_capped; a continuous

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using EdMoza.Harness.Weapons;
 
 namespace EdMoza.Weapons.Tests;
@@ -170,6 +172,70 @@ public class TapCaptureTests
             Assert.False(string.IsNullOrWhiteSpace(cap.Fit), $"{name}: journal fit");
             Assert.NotEmpty(cap.Marks);                 // operator marks, not inferred gaps
             Assert.True(cap.Events > 0, $"{name}: events");
+        }
+    }
+
+    [Fact]
+    public void ShippedFixture_MarksBracketTheLabelledFamily_NotUniformSyntheticWindows()
+    {
+        // Review finding (rework t_6da02fdb): the fixtures used to carry eight marks that were all
+        // exactly 1,150 ms long and whose labels did not match the events inside them. This test
+        // pins the fix: a derived window (source=derived) must contain at least one shot of the
+        // family it names, and a fixture with several windows must not repeat one battery duration.
+        var mapPath = Path.Combine(TestRepo.RepoRoot(), "data", "cue-map-20261219.json");
+        var families = new Dictionary<long, string>();
+        using (var doc = JsonDocument.Parse(File.ReadAllText(mapPath)))
+        {
+            foreach (var cue in doc.RootElement.GetProperty("cues").EnumerateArray())
+                families[cue.GetProperty("event_id").GetInt64()] = cue.GetProperty("family").GetString()!;
+        }
+
+        var dir = Path.Combine(TestRepo.RepoRoot(), "fixtures", "tap");
+        foreach (var file in Directory.GetFiles(dir, "*.tapcap"))
+        {
+            var name = Path.GetFileName(file);
+            var cap = TapCaptureFile.Read(file);
+            Assert.False(string.IsNullOrWhiteSpace(cap.Note), $"{name}: marks need a provenance #note");
+
+            var events = new List<(long Tick, long Id)>();
+            foreach (var line in File.ReadLines(file))
+            {
+                var m = Regex.Match(line, @"^ev .*?\btick=(\d+).*?\bid=(\d+)");
+                if (m.Success)
+                    events.Add((long.Parse(m.Groups[1].Value), long.Parse(m.Groups[2].Value)));
+            }
+            long firstTick = events[0].Tick;
+
+            var windows = new List<(long From, long To, string Label, string Source)>();
+            var open = new List<TapCaptureMark>();
+            foreach (var mark in cap.Marks)
+            {
+                if (mark.Kind == "burst-start") open.Add(mark);
+                else if (mark.Kind == "burst-end" && open.Count > 0)
+                {
+                    var start = open[^1];
+                    open.RemoveAt(open.Count - 1);
+                    windows.Add((start.TickMs, mark.TickMs, start.Label, start.Source));
+                }
+            }
+            Assert.NotEmpty(windows);
+
+            foreach (var w in windows)
+            {
+                if (w.Source != "derived") continue;   // the operator format example is exempt
+                Assert.Contains(w.Label, families.Values);
+                bool holdsFamily = events.Any(e =>
+                    e.Tick - firstTick >= w.From && e.Tick - firstTick <= w.To &&
+                    families.TryGetValue(e.Id, out var fam) && fam == w.Label);
+                Assert.True(holdsFamily,
+                    $"{name}: window {w.From}..{w.To} labelled '{w.Label}' contains no {w.Label} shot");
+            }
+
+            var derivedDurations = windows.Where(w => w.Source == "derived")
+                .Select(w => w.To - w.From).Distinct().Count();
+            if (windows.Count(w => w.Source == "derived") > 1)
+                Assert.True(derivedDurations > 1,
+                    $"{name}: every derived window is the same length - synthetic marks are back");
         }
     }
 
