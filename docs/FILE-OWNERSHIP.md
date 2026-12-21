@@ -108,7 +108,29 @@ Rules enforced by `scripts/path_conflict.py`:
 
 ## Dispatcher wiring
 
-`~/.hermes/profiles/chief/scripts/edmoza-dispatch.sh` calls `scripts/path_conflict.py` before `hermes kanban dispatch`, logs every `SKIP` line to the dispatcher log, and caps the spawn count to the allowed cards. If the board DB is unreadable (or the check script fails), the dispatcher logs a `WARNING: path_conflict: ... allowing dispatch` line and dispatches normally — degradation is allow, never block-all.
+`~/.hermes/profiles/chief/scripts/edmoza-dispatch.sh` calls `scripts/path_conflict.py` before `hermes kanban dispatch`, logs every `SKIP` line to the dispatcher log, caps the spawn count to the allowed cards, and (when a skipped card would sort ahead of an allowed one) demotes it for the duration of the pass. If the board DB is unreadable (or the check script fails), the dispatcher logs a `WARNING: path_conflict: ... allowing dispatch` line and dispatches normally — degradation is allow, never block-all.
+
+### Known enforcement gap (observed live, 2026-12-21 11:13:29)
+
+The wrapper is **not the only spawner**. The Hermes gateway runs its own embedded dispatcher
+(`gateway.run: kanban dispatcher [<board>]: spawned=N`, gated by `kanban.dispatch_in_gateway`,
+default **on**) which sweeps every board each tick and calls `kanban_db.dispatch_once` directly. It
+never runs `scripts/path_conflict.py`, so a wrapper-side SKIP is advisory only.
+
+Evidence: an isolated test board holding exactly this card's overlap fixture
+(`src/EdMoza.Weapons/WeaponsRuntime.cs` vs `./src/EdMoza.Weapons/WeaponsRuntime.cs`) was ticked by the
+embedded dispatcher and it spawned **both** cards in the same pass:
+
+```
+2026-12-21 11:13:29,356 INFO gateway.run: kanban dispatcher [s3-overlap-demo]: spawned=2 ...
+```
+
+The same hole applies to the S1 story gate (`scripts/gate-ready-cards.sh`), which is also invoked only
+from the wrapper. Until the gate moves into the spawn path itself — a pre-spawn hook in
+`hermes_cli`/`gateway`, or a durable "parked, waiting for the writer" card state that the wrapper
+maintains — treat this map as the declaration standard plus a wrapper-side guard, not as an
+enforced invariant. `kanban.dispatch_in_gateway: false` closes the hole for this board but is
+machine-global: it would starve every other board the gateway dispatches.
 
 ## Spot-check against real history
 
