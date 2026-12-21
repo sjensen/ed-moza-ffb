@@ -11,6 +11,21 @@ using System.Linq;
 
 namespace EdMoza.Memory.Offsets;
 
+/// <summary>Service policy for a (live game version, offset table version) pair — see
+/// <see cref="OffsetDataCatalog.Classify"/>. Only <see cref="NoTable"/> refuses service.</summary>
+public enum OffsetVersionMatch
+{
+    /// <summary>Exact build match (trailing zeros tolerated) — serve, verified.</summary>
+    Match,
+    /// <summary>Same major.minor.patch, only trailing segments differ — may serve with
+    /// runtime per-field validation, unverified.</summary>
+    PointDrift,
+    /// <summary>No usable live version (blank/unparseable) — serve bundled, never guess.</summary>
+    Unknown,
+    /// <summary>No table exists for this live build — REFUSE service.</summary>
+    NoTable,
+}
+
 public static class OffsetDataCatalog
 {
     // The ED game build the VENDORED Wagnard set (Offsets/Data/*.xml) was measured
@@ -123,6 +138,64 @@ public static class OffsetDataCatalog
         int mb = MajorValue(BundledVersion);
         return ma >= 0 && mb >= 0 && ma != mb;
     }
+
+    /// <summary>
+    /// THE service policy for a (live game version, offset table version) pair — the ONE
+    /// classification the host gate, the picker verdict and the diagnostics readout share
+    /// (W13 rework t_eab859f7). The audit's failure class was that ONLY the config text box
+    /// gated service: a live journal version with no matching table still got the stale
+    /// bundled table and the live memory source was constructed anyway.
+    /// <list type="bullet">
+    /// <item><see cref="OffsetVersionMatch.Match"/> — same build tag (trailing zeros
+    /// tolerated): serve, verified.</item>
+    /// <item><see cref="OffsetVersionMatch.PointDrift"/> — same major.minor.patch, only
+    /// trailing build segments differ (4.5.0.3 vs 4.5.0.2, 4.4.1.1 vs 4.4.1.0): MAY serve
+    /// with runtime per-field validation, but is NOT verified — the operator/status must say
+    /// so.</item>
+    /// <item><see cref="OffsetVersionMatch.Unknown"/> — no usable live version (blank or
+    /// unparseable): serve the bundled set per the never-guess rule (assume latest); NOT
+    /// verified.</item>
+    /// <item><see cref="OffsetVersionMatch.NoTable"/> — the live version differs in major,
+    /// minor or patch: there is no table for this build. Service MUST be refused; loading a
+    /// stale table would produce wrong forces.</item>
+    /// </list>
+    /// </summary>
+    public static OffsetVersionMatch Classify(string? liveGameVersion, string? tableVersion)
+    {
+        if (string.IsNullOrWhiteSpace(liveGameVersion)) return OffsetVersionMatch.Unknown;
+        var live = ParseVersion(liveGameVersion!.Trim());
+        if (live is null) return OffsetVersionMatch.Unknown;     // unparseable → never guess
+        var table = tableVersion is null ? null : ParseVersion(tableVersion.Trim());
+        if (table is null) return OffsetVersionMatch.NoTable;    // no usable tag → no table
+        if (SameVersion(live, table)) return OffsetVersionMatch.Match;
+        // Same major.minor.patch ⇒ only trailing (point/build) segments moved.
+        for (var i = 0; i < 3; i++)
+        {
+            var a = i < live.Length ? live[i] : 0;
+            var b = i < table.Length ? table[i] : 0;
+            if (a != b) return OffsetVersionMatch.NoTable;
+        }
+        return OffsetVersionMatch.PointDrift;
+    }
+
+    /// <summary>True when a table may be loaded under this classification. NoTable is the
+    /// only refusal: there is no table at all for that build, so any table served would be
+    /// stale and would produce wrong forces.</summary>
+    public static bool WillServe(OffsetVersionMatch match) => match != OffsetVersionMatch.NoTable;
+
+    /// <summary>True only for an exact build match — the only classification that may be
+    /// reported to the operator as VERIFIED. Point drift and unknown both serve unverified.</summary>
+    public static bool IsVerified(OffsetVersionMatch match) => match == OffsetVersionMatch.Match;
+
+    /// <summary>The verdict string the picker logs and the diagnostics readout carries, so
+    /// the two can never drift: match / point-drift / assume-latest / stale.</summary>
+    public static string VerdictFor(OffsetVersionMatch match) => match switch
+    {
+        OffsetVersionMatch.Match => "match",
+        OffsetVersionMatch.PointDrift => "point-drift",
+        OffsetVersionMatch.Unknown => "assume-latest",
+        _ => "stale",
+    };
 
     /// <summary>Parse a dotted numeric build tag into its integer components, or null when
     /// the tag is not entirely numeric (so an unparseable tag is never a stale-flag).</summary>

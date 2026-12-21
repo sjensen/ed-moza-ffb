@@ -221,17 +221,36 @@ public class OffsetValidationWiringTests
     [Fact]
     public void Host_Point_Release_Is_Served_With_Validation_Not_Hard_Refused()
     {
-        // A point release (4.4.1.1 vs bundled 4.4.1.0) is NOT a major drift: it must not
-        // brick the memory path with a hard "stale" refusal. It proceeds to the live
-        // attach (validateOffsets enabled upstream), here degraded to "no-process"
-        // because no live process is attached in a headless test.
+        // A POINT release (4.5.0.3 vs bundled 4.5.0.2 — same major.minor.patch) is NOT a
+        // version with no table: it must not brick the memory path with a hard "stale"
+        // refusal. It proceeds to the live attach (validateOffsets enabled upstream), here
+        // degraded to "no-process" because no live process is attached in a headless test,
+        // and the status marks the served table UNVERIFIED (W13 rework t_eab859f7).
         var host = new HarnessHost();   // default NoMemoryView
         try
         {
-            var err = host.StartLive(Cfg(Mem("Surge", gameVersion: "4.4.1.1")));
+            var err = host.StartLive(Cfg(Mem("Surge", gameVersion: "4.5.0.3")));
             Assert.Null(err);
             Assert.NotEqual("stale", host.MemoryStatus.State);
             Assert.Equal("no-process", host.MemoryStatus.State);
+            Assert.Equal("point-drift", host.MemoryStatus.OffsetsVerdict);
+            Assert.False(host.MemoryStatus.OffsetsVerified);
+        }
+        finally { host.Stop(); }
+    }
+
+    [Fact]
+    public void Host_Minor_Drift_With_No_Table_Hard_Refuses_Service()
+    {
+        // The audit's critical case: a live version that moved MINOR (4.4.1.1 vs the bundled
+        // 4.5.0.2) has no known table, so service is refused rather than reading a stale set.
+        var host = new HarnessHost();
+        try
+        {
+            var err = host.StartLive(Cfg(Mem("Surge", gameVersion: "4.6.0.1")));
+            Assert.Null(err);
+            Assert.Equal("stale", host.MemoryStatus.State);
+            Assert.Equal("none", host.MemoryStatus.Source);
         }
         finally { host.Stop(); }
     }

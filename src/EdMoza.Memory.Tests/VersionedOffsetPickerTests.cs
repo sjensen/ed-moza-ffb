@@ -139,7 +139,10 @@ public class VersionedOffsetPickerTests
             Assert.Equal("4.6.0.1", pick.TableVersion);
             Assert.Equal("match", pick.Verdict);
             Assert.NotNull(Written(cacheDir, "4.6.0.1", "EliteDangerous64_Offsets.xml"));
-            Assert.Contains(logs, l => l.Contains("adopted"));
+            Assert.Contains(logs, l => l.Contains("cached", StringComparison.Ordinal));
+            // W13 rework (t_eab859f7): the fetch caches a table — it must NOT claim it was
+            // applied to a running source (the running reader keeps its table until reload).
+            Assert.DoesNotContain(logs, l => l.Contains("applied to the live source", StringComparison.Ordinal));
             Assert.Equal(1, fetcher.Calls);                  // bounded: one attempt
         }
         finally { Directory.Delete(dir, recursive: true); }

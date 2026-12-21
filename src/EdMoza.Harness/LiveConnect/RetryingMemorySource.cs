@@ -31,7 +31,12 @@ public sealed class RetryingMemorySource : MemorySampleSource
     private readonly object _lock = new();
     private readonly MemoryViewProvider _provider;
     private readonly string _processName;
-    private readonly OffsetTable _table;
+    // W13 rework (t_eab859f7): the served table is SWAPPABLE. A mid-session ED update
+    // re-picks a table for the new live version; AdoptTable replaces this reference and
+    // drops the attach so the next tick rebuilds the motion source against the NEW table
+    // (before this, the re-picked version was recorded and never consumed, so the engine
+    // kept reading the old offsets while the host logged "adopted").
+    private OffsetTable _table;
     private readonly Func<VehicleMode> _modeProvider;
     private readonly Func<double> _clock;
     private readonly double _retryIntervalSec;
@@ -49,8 +54,12 @@ public sealed class RetryingMemorySource : MemorySampleSource
     private readonly Func<long, string, ModuleImage?> _moduleResolver;
     // t_b97cc78a Phase 6 version-gated cache: the authoritative journal game-version and
     // whether the live router should gate the recovery re-scan behind a VersionGatedCache.
-    private readonly string? _gameVersion;
+    private string? _gameVersion;
     private readonly bool _versionGated;
+    // Adopted-in-session bookkeeping (diagnostics + honest logging).
+    private bool _adoptedInSession;
+    private bool _refused;
+    private string? _refusalReason;
 
     public RetryingMemorySource(MemoryViewProvider provider, string processName,
         OffsetTable table, Func<VehicleMode> modeProvider, EventLog log,
@@ -97,11 +106,66 @@ public sealed class RetryingMemorySource : MemorySampleSource
 
     public EventLog Log { get; }
 
-    /// <summary>True once the live attach has succeeded (memory on/live).</summary>
-    public bool Attached { get { lock (_lock) return _inner is not null; } }
+    /// <summary>True once the live attach has succeeded (memory on/live). A refused source
+    /// always reads false: its attach was deliberately dropped.</summary>
+    public bool Attached { get { lock (_lock) return _inner is not null && !_refused; } }
 
     /// <summary>The OS pid of the attached process, once attached (diagnostics).</summary>
-    public long? Pid { get { lock (_lock) return _pid; } }
+    public long? Pid { get { lock (_lock) return _refused ? null : _pid; } }
+
+    /// <summary>The game version of the table currently served (diagnostics + the host's
+    /// mid-session honesty check).</summary>
+    public string ServedTableVersion { get { lock (_lock) return _table.GameVersion; } }
+
+    /// <summary>True when a mid-session <see cref="AdoptTable"/> swapped the table the live
+    /// source reads with (the host logs "applied to the live source" only when this holds).</summary>
+    public bool AdoptedInSession { get { lock (_lock) return _adoptedInSession; } }
+
+    /// <summary>True when service was refused (no table for the live build): the source
+    /// attaches nothing and samples null until a table is adopted.</summary>
+    public bool Refused { get { lock (_lock) return _refused; } }
+
+    /// <summary>Why service was refused, for the diagnostics readout (null when serving).</summary>
+    public string? RefusalReason { get { lock (_lock) return _refusalReason; } }
+
+    /// <summary>
+    /// W13 rework (t_eab859f7): APPLY a newly selected table to the RUNNING source. The
+    /// table reference is replaced and the current attach is dropped, so the next sampling
+    /// tick rebuilds the motion source (and its module anchor + version gate) against the new
+    /// table. This is what makes a mid-session adoption real: the next read comes from the
+    /// new offsets. Also clears a previous refusal, so a source refused for "no table" starts
+    /// serving as soon as a table for that build exists.
+    /// </summary>
+    public void AdoptTable(OffsetTable table, string? gameVersion)
+    {
+        if (table is null) throw new ArgumentNullException(nameof(table));
+        lock (_lock)
+        {
+            _table = table;
+            if (!string.IsNullOrWhiteSpace(gameVersion)) _gameVersion = gameVersion;
+            _inner = null;             // rebuild against the new table on the next tick
+            _nextAttemptAt = 0;        // no backoff wait for an explicit adoption
+            _loggedFailure = false;
+            _adoptedInSession = true;
+            _refused = false;
+            _refusalReason = null;
+        }
+    }
+
+    /// <summary>
+    /// W13 rework (t_eab859f7): REFUSE service — the live version has no known table. The
+    /// attach is dropped and every later sample is null, so the engine reads no-signal rather
+    /// than wrong forces from a stale table. <see cref="AdoptTable"/> resumes service.
+    /// </summary>
+    public void Refuse(string reason)
+    {
+        lock (_lock)
+        {
+            _refused = true;
+            _refusalReason = reason;
+            _inner = null;
+        }
+    }
 
     public MemorySample? Sample(double nowSec)
     {
@@ -110,13 +174,19 @@ public sealed class RetryingMemorySource : MemorySampleSource
     }
 
     /// <summary>Attempts the attach (or returns the already-attached source),
-    /// honouring the backoff gate. Public so tests can drive attach deterministically.</summary>
+    /// honouring the backoff gate. Public so tests can drive attach deterministically.
+    /// Returns null when service is refused (no table for the live build).</summary>
     public MotionMemSource? EnsureAttached(double nowSec)
     {
+        OffsetTable table;
+        string? gameVersion;
         lock (_lock)
         {
+            if (_refused) return null;
             if (_inner is not null) return _inner;
             if (nowSec < _nextAttemptAt) return null;   // backoff not elapsed
+            table = _table;                             // stable snapshot for this attempt
+            gameVersion = _gameVersion;
         }
 
         var pid = _provider.ResolvePid(_processName);
@@ -139,7 +209,7 @@ public sealed class RetryingMemorySource : MemorySampleSource
                 // the live struct. Reads that still fail sanity are caught by the SANITY gate +
                 // the ONE-bounded recovery re-scan (the NaN / version-drift backstop).
                 var module = _moduleResolver(pid.Value, _processName);
-                OffsetTable anchored = module is not null ? _table.WithBase(module.Value.BaseAddress) : _table;
+                OffsetTable anchored = module is not null ? table.WithBase(module.Value.BaseAddress) : table;
                 // t_b97cc78a Phase 6: the version-gated cache is built once at attach, seeded
                 // with the module-anchored (known/primary) chain keyed to the authoritative
                 // journal game-version. The live router then serves the known chain as the
@@ -149,8 +219,8 @@ public sealed class RetryingMemorySource : MemorySampleSource
                 VersionGatedCache? versionGate = null;
                 if (_versionGated)
                 {
-                    versionGate = new VersionGatedCache(anchored, _gameVersion);
-                    Log.AddCause("mem", $"version-gated cache key={(_gameVersion is { Length: > 0 } ? _gameVersion : "(blank/latest)")}");
+                    versionGate = new VersionGatedCache(anchored, gameVersion);
+                    Log.AddCause("mem", $"version-gated cache key={(gameVersion is { Length: > 0 } ? gameVersion : "(blank/latest)")}");
                 }
                 built = new MotionMemSource(view, anchored, _modeProvider,
                     validateOffsets: _validateOffsets, refreshOffsets: _refreshOffsets,

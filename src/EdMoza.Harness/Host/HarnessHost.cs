@@ -76,8 +76,14 @@ public sealed class HarnessHost : IDisposable
     private readonly IOffsetFetcher? _offsetsFetcher;
     private VersionedOffsetPicker? _offsetPicker;
     private string? _liveGameVersion;       // journal Fileheader authority (null = unknown)
-    private string? _servedTableVersion;    // the table version actually served
+    private string? _selectedTableVersion;  // the picker's selected table (rejected candidate when refused)
     private MemoryRuntimeConfig? _liveMemConfig;   // snapshot for the mid-session hook
+    // W13 rework (t_eab859f7): the version-gate outcome carried into MemoryStatus so the
+    // refusal/unverified state is VISIBLE to the operator (a warn line was not enough).
+    private string? _liveOffsetsVerdict;    // match / point-drift / assume-latest / stale / replay
+    private bool _liveOffsetsVerified = true;
+    private string? _liveOffsetsDetail;     // honest one-line reason for the Diagnostics readout
+    private OffsetVersionMatch _servedOffsetsMatch = OffsetVersionMatch.Unknown;
 
     public HarnessHost(EffectEngine? engine = null, EventLog? log = null,
         MemorySampleSource? memorySourceOverride = null,
@@ -142,20 +148,39 @@ public sealed class HarnessHost : IDisposable
                 // specific mem address set via SurfaceLockedCandidates surfaces for the
                 // Diagnostics pane regardless of the attach rung.
                 var retry = _retrySource;
+                var liveVersion = _liveGameVersion ?? _liveMemConfig?.GameVersion;
+                var tableVersion = retry is not null && retry.ServedTableVersion is { Length: > 0 } served
+                    ? served
+                    : _selectedTableVersion;
+                var verdict = _liveOffsetsVerdict;
+                var verified = _liveOffsetsVerified;
+                var detail = _liveOffsetsDetail;
+                if (retry is not null && _memoryBridge is not null && retry.Refused)
+                    // W13 rework (t_eab859f7): service was refused — either at start (no table
+                    // for the live build) or mid-session (a version change with no table). No
+                    // source is attached, and the reason is the retry source's when it has one.
+                    return new MemoryStatus(true, "stale", "none", 0, null,
+                        _lockedBase, _candidateReadout, _gameState,
+                        _memoryBridge.LastSample,
+                        liveVersion, _selectedTableVersion, "stale", false,
+                        retry.RefusalReason ?? detail);
                 if (retry is not null && _memoryBridge is not null && retry.Attached)
                     return new MemoryStatus(true, "on", "live",
                         _memoryBridge.Signals,
                         retry.Pid is long pid ? (int?)pid : null,
                         _lockedBase, _candidateReadout, _gameState,
-                        _memoryBridge.LastSample);
+                        _memoryBridge.LastSample,
+                        liveVersion, tableVersion, verdict, verified, detail);
                 if (retry is not null && _memoryBridge is not null)
                     return new MemoryStatus(true, "no-process", "none", 0, null,
                         _lockedBase, _candidateReadout, _gameState,
-                        _memoryBridge.LastSample);
+                        _memoryBridge.LastSample,
+                        liveVersion, tableVersion, verdict, verified, detail);
                 return new MemoryStatus(_memoryStatus.Enabled, _memoryStatus.State,
                     _memoryStatus.Source, _memoryStatus.Signals, _memoryStatus.AttachedPid,
                     _lockedBase, _candidateReadout, _gameState,
-                    _memoryBridge is null ? null : _memoryBridge.LastSample);
+                    _memoryBridge is null ? null : _memoryBridge.LastSample,
+                    liveVersion, tableVersion, verdict, verified, detail);
             }
         }
     }
@@ -292,21 +317,16 @@ public sealed class HarnessHost : IDisposable
                 bridge.Start();
                 status = new MemoryStatus(true, "on", "replay", 0);
             }
-            else if (OffsetDataCatalog.IsMajorDrift(mem.GameVersion))
-            {
-                // A genuine MAJOR version jump is the only hard staleness that refuses
-                // service: the pointer set genuinely needs re-importing, so it reads as
-                // no-signal (never garbage). A point-release/minor drift (e.g. 4.4.1.1 vs
-                // bundled 4.4.1.0) is NOT refused here — the live path below serves it with
-                // runtime per-field validation enabled, because a live trace proved a point
-                // release moved the Surge base pointer (PRD §8: a moved game reads as
-                // no-signal, never garbage, but a point drift must be caught by misread).
-                status = new MemoryStatus(true, "stale", "none", 0);
-            }
             else
             {
+                // W13 rework (t_eab859f7): gate service on the LIVE version + the picker
+                // verdict. The LIVE version is the journal Fileheader (startup probe and every
+                // drained Fileheader/LoadGame); the config text box is only the fallback when
+                // no journal is readable — gating on the config alone was the audit's critical
+                // failure (a live 4.6.0.1 was served the stale bundled 4.5.0.2 table).
+                var liveGameVersion = _liveGameVersion ?? mem.GameVersion;
                 // The overlap map is the authority on which channels the motion path
-                // samples (PRD §7): an unknown channel is refused before any attach.
+                // samples (PRD §7): an unknown channel is refused before any attach or pick.
                 overlap = OverlapMap.ResolveChannel(mem.Force.Channel);
                 if (overlap is null)
                 {
@@ -314,23 +334,25 @@ public sealed class HarnessHost : IDisposable
                 }
                 else
                 {
-                    // The overlap map is the authority on which channels the
-                    // motion path samples (PRD §7): an unknown channel is
-                    // refused before any attach.
-                    overlap = OverlapMap.ResolveChannel(mem.Force.Channel);
-                    if (overlap is null)
+                    var plan = PlanOffsets(mem, liveGameVersion);
+                    if (!OffsetDataCatalog.WillServe(plan.Match))
                     {
-                        status = new MemoryStatus(true, "no-overlap", "none", 0);
+                        // CRITICAL (t_eab859f7): a live version with NO known table must NOT be
+                        // served the stale bundled table. Refuse: no live memory source is
+                        // constructed, so the engine can never read wrong forces, and the refusal
+                        // is VISIBLE through MemoryStatus (state=stale + live/table version +
+                        // honest StatusDetail) instead of a warn line alone.
+                        Log.LogLine("mem: " + plan.Detail, source: "mem", level: "warn");
+                        status = new MemoryStatus(true, "stale", "none", 0);
                     }
                     else
                     {
-                        // Build the live source with RETRY: Elite Dangerous can
-                        // boot after the engine. The retrying source keeps the
-                        // bridge running and re-attempts attach on a backoff,
-                        // flipping no-process → on/live the moment the process
-                        // appears — no app restart required (scope-add: attach
-                        // MUST RETRY while enabled).
-                        var table = PickOffsetTable(mem);
+                        var table = plan.Table;
+                        // A servABLE but UNVERIFIED table (point drift, or no live version
+                        // observed) must SAY so: the operator is never told a drifted table is
+                        // a verified match (W13 requirement 2).
+                        if (plan.Match != OffsetVersionMatch.Match && plan.Detail is not null)
+                            Log.LogLine("mem: " + plan.Detail, source: "mem", level: "warn");
                         if (table is null)
                         {
                             // W12 (t_ea1c11b8): a missing bundled XML is the same silent
@@ -364,7 +386,7 @@ public sealed class HarnessHost : IDisposable
                                 // t_6bd03ec5: the LIVE version is the journal Fileheader
                                 // read, never the config text box — the union with the
                                 // version-matched picker selection.
-                                gameVersion: _liveGameVersion ?? mem.GameVersion,
+                                gameVersion: liveGameVersion,
                                 versionGated: true);           // t_b97cc78a Phase 6: gate the recovery re-scan behind VersionGatedCache
                             lock (_lock) _retrySource = retry;
                             // t_f8ea1ddd: the LIVE memory path nulls the motion output to 0 while the
@@ -389,6 +411,13 @@ public sealed class HarnessHost : IDisposable
                             status = new MemoryStatus(true, "no-process", "none", 0);
                         }
                     }
+                    // t_6bd03ec5 / W13 rework (t_eab859f7): a live build with NO table + the
+                    // operator's autoUpdateOffsets → BOUNDED background fetch: one attempt per
+                    // version per picker session, off the UI thread, verified (sane live read)
+                    // BEFORE caching. The fetch only CACHES a table — it never claims the
+                    // refused start was served or that a running source was re-pointed.
+                    if (plan.Match == OffsetVersionMatch.NoTable && mem.AutoUpdateOffsets)
+                        ScheduleBoundedFetch(liveGameVersion, mem);
                 }
             }
         }
@@ -400,32 +429,71 @@ public sealed class HarnessHost : IDisposable
         }
     }
 
-    private OffsetTable? PickOffsetTable(MemoryRuntimeConfig mem)
+    /// <summary>The outcome of one version-matched selection: the pick, its service
+    /// classification, the game-mode table to serve (null when nothing may be served) and the
+    /// honest one-line detail for the Diagnostics readout.</summary>
+    private sealed record OffsetServicePlan(
+        OffsetPick Pick, OffsetVersionMatch Match, OffsetTable? Table, string? Detail);
+
+    /// <summary>
+    /// W13 rework (t_eab859f7): select a table for the LIVE game version, classify it against
+    /// that version, and record the outcome for <see cref="MemoryStatus"/>. Selection order
+    /// stays (a) data-dir beside the exe → (b) local-app-data cache → (c) bundled fallback,
+    /// with the picker logging exactly ONE verdict line. The CLASSIFICATION is what gates
+    /// service: <see cref="OffsetVersionMatch.NoTable"/> yields a null table, so the caller
+    /// refuses instead of constructing a live source on the stale bundled set.
+    /// </summary>
+    private OffsetServicePlan PlanOffsets(MemoryRuntimeConfig mem, string? liveGameVersion)
     {
-        // t_6bd03ec5 / W13-DEV: selection order (a) data-dir beside the exe →
-        // (b) local-app-data cache → (c) bundled fallback. The picker logs exactly
-        // ONE verdict line ("offsets live=… table=… verdict=…") into bridge.log.
-        var liveVersion = _liveGameVersion ?? mem.GameVersion;
-        var pick = OffsetPicker(mem).Select(liveVersion);
+        var pick = OffsetPicker(mem).Select(liveGameVersion);
+        var match = OffsetDataCatalog.Classify(liveGameVersion, pick.TableVersion);
+        string? detail;
+        OffsetTable? table = null;
+        if (!OffsetDataCatalog.WillServe(match))
+        {
+            detail = string.IsNullOrWhiteSpace(liveGameVersion)
+                ? $"no usable offset table (best available {pick.TableVersion}) — memory service refused"
+                : $"no offset table for live {liveGameVersion} (best available {pick.TableVersion}) — " +
+                  "memory service refused (a stale table would produce wrong forces); update offsets and restart";
+        }
+        else
+        {
+            // t_4538c22b: the engine's SINGLE source of the game-mode SECTION selection stays
+            // intact — the picker supplies the candidate TABLES (by version), but this one
+            // decision picks the SECTION; the module-base anchor is applied at ATTACH inside
+            // RetryingMemorySource (single-sourced too).
+            table = OffsetDataCatalog.SelectGameModeTable(pick.Tables);
+            if (table is null)
+            {
+                detail = "offsets NONE — bundled table missing (Offsets/Data/EliteDangerous64_Offsets.xml)";
+            }
+            else if (match == OffsetVersionMatch.PointDrift)
+            {
+                detail = $"offsets UNVERIFIED: point drift live={liveGameVersion} table={pick.TableVersion} " +
+                         "— served with runtime per-field validation only";
+            }
+            else if (match == OffsetVersionMatch.Unknown)
+            {
+                detail = $"offsets UNVERIFIED: no live ED version observed — bundled table {pick.TableVersion} assumed latest";
+            }
+            else
+            {
+                detail = null;   // exact build match: verified
+            }
+        }
         lock (_lock)
         {
-            _servedTableVersion = pick.TableVersion;
+            // _selectedTableVersion names the table the picker chose — for a refused start that
+            // is the REJECTED candidate (surfaced so the operator sees what was rejected);
+            // MemoryStatus.State/Source/OffsetsVerdict say whether it is actually served.
+            _selectedTableVersion = pick.TableVersion;
             _liveMemConfig = mem;   // mid-session re-selection authority
+            _liveOffsetsVerdict = OffsetDataCatalog.VerdictFor(match);
+            _liveOffsetsVerified = OffsetDataCatalog.IsVerified(match);
+            _liveOffsetsDetail = detail;
+            _servedOffsetsMatch = match;
         }
-        // t_4538c22b: the engine's SINGLE source of the game-mode SECTION selection stays
-        // intact — the picker supplies the candidate TABLES (by version), but this one
-        // decision picks the SECTION. The old code picked the first table carrying the
-        // config channel (always Horizons) and never anchored the module base — the
-        // production divergence that read the dead/frozen chain; the module-base anchor
-        // is applied at ATTACH inside RetryingMemorySource (single-sourced too).
-        var table = OffsetDataCatalog.SelectGameModeTable(pick.Tables);
-        if (table is null) return null;
-        // t_6bd03ec5: stale + autoUpdateOffsets → BOUNDED background fetch: one
-        // attempt per version per picker session, off the UI thread, never blocking
-        // startup, verified (sane live read) BEFORE adoption, never throws/hangs.
-        if (pick.Verdict == "stale" && mem.AutoUpdateOffsets)
-            ScheduleBoundedFetch(liveVersion, mem);
-        return table;
+        return new OffsetServicePlan(pick, match, table, detail);
     }
 
     /// <summary>Lazy, shared (per host session) picker — the bounded fetch set lives on
@@ -516,7 +584,12 @@ public sealed class HarnessHost : IDisposable
             {
                 var adopted = picker.FetchAndAdopt(liveVersion, verify);
                 if (adopted is not null)
-                    Log.LogLine($"offsets adopted live={liveVersion} table={adopted.TableVersion} (cached, verified)",
+                    // W13 rework (t_eab859f7): honest wording — the fetch CACHES a table; it is
+                    // not applied to any running source. Service for the current build stays
+                    // refused until the cached table is loaded by a memory (re)start.
+                    Log.LogLine(
+                        $"offsets fetched live={liveVersion} table={adopted.TableVersion} (cached, verified sane) " +
+                        "— NOT applied to the running source; applies on the next memory start",
                         "offsets", "lifecycle", "info");
             }
             catch (Exception ex)
@@ -527,10 +600,22 @@ public sealed class HarnessHost : IDisposable
     }
 
     /// <summary>
-    /// t_6bd03ec5: mid-session LoadGame/Fileheader carried a CHANGED game version —
-    /// re-run the version-matched selection and, when stale + autoUpdate, the bounded
-    /// fetch for the new version. Runs on the journal reactor thread; takes this
-    /// host's lock only for the version fields, never engine locks (t_6f00a5e7).
+    /// t_6bd03ec5: mid-session LoadGame/Fileheader carried a CHANGED game version — re-run the
+    /// version-matched selection and, when stale + autoUpdate, the bounded fetch for the new
+    /// version. Runs on the journal reactor thread; takes this host's lock only for the version
+    /// fields, never engine locks (t_6f00a5e7).
+    ///
+    /// W13 rework (t_eab859f7): the re-selection now ACTUALLY APPLIES. The old code recorded
+    /// `_servedTableVersion` (which no one read) and logged "adopted" while the running
+    /// RetryingMemorySource kept reading the OLD offsets. Now:
+    /// <list type="bullet">
+    /// <item>a servable table for the new version is swapped onto the live source
+    /// (<see cref="RetryingMemorySource.AdoptTable"/>) and the log says it was applied to the
+    /// live source — the next read uses the new offsets;</item>
+    /// <item>a version with NO table REFUSES service (<see cref="RetryingMemorySource.Refuse"/>)
+    /// and the log says plainly that a restart is required after updating offsets — it never
+    /// claims an adoption that did not happen.</item>
+    /// </list>
     /// </summary>
     private void OnJournalGameVersion(string? gv)
     {
@@ -545,9 +630,37 @@ public sealed class HarnessHost : IDisposable
         if (mem is null || !mem.Enabled) return;
         try
         {
-            var pick = OffsetPicker(mem).Select(gv);   // logs the verdict line itself
-            lock (_lock) _servedTableVersion = pick.TableVersion;
-            if (pick.Verdict == "stale" && mem.AutoUpdateOffsets)
+            var plan = PlanOffsets(mem, gv);   // logs the verdict line itself
+            RetryingMemorySource? retry;
+            lock (_lock) retry = _retrySource;
+            if (retry is not null && _memoryBridge is not null)
+            {
+                if (OffsetDataCatalog.WillServe(plan.Match) && plan.Table is not null)
+                {
+                    // APPLY: swap the table the running source reads with and rebuild its
+                    // attach. The next sample goes through the new offsets — this is what
+                    // makes the word "adopted" true.
+                    retry.AdoptTable(plan.Table, gv);
+                    Log.LogLine(
+                        $"offsets adopted live={gv} table={plan.Table.GameVersion} — applied to the live source " +
+                        $"(verdict={OffsetDataCatalog.VerdictFor(plan.Match)}; no restart needed)",
+                        "offsets", "lifecycle", "info");
+                }
+                else
+                {
+                    // No table for this build: stop reading rather than serve stale offsets,
+                    // and say exactly what the operator must do.
+                    var reason = plan.Detail ??
+                        $"no offset table for live {gv} — memory service refused";
+                    retry.Refuse(reason);
+                    Log.LogLine(
+                        $"offsets live={gv} has NO table (best available {plan.Pick.TableVersion}) — " +
+                        "memory service refused; RESTART required after updating offsets " +
+                        "(the stale table is NOT applied)",
+                        "offsets", "lifecycle", "warn");
+                }
+            }
+            if (!OffsetDataCatalog.WillServe(plan.Match) && mem.AutoUpdateOffsets)
                 ScheduleBoundedFetch(gv, mem);
         }
         catch (Exception) { /* reactor thread must never die on a logging failure */ }
