@@ -1,0 +1,44 @@
+#!/bin/sh
+# Repo-tracked commit-msg guard: the verifier is not the worker's to edit.
+#
+# Blocks a commit that MODIFIES or DELETES an existing test file, unless the commit
+# message carries an explicit escape hatch:
+#
+#     allow-test-change: <reason>
+#
+# New test files are always allowed (adding tests is how you prove a feature).
+# Rationale: METR measured evaluator tampering in 30.4% of o3 runs on hard coding
+# tasks, >43x more often where the agent can see the scoring function. A green suite
+# the author can rewrite is not evidence.
+#
+# Enable once per clone: git config core.hooksPath scripts/git-hooks
+
+MSG_FILE="$1"   # commit-msg receives the message file path
+TEST_RE='(^|/)(tests?|__tests__)/|(^|/)test_[^/]*\.py$|_test\.py$|[Tt]ests?\.(cs|fs)$|[Tt]est\.(cs|fs)$|\.(test|spec)\.(ts|tsx|js|jsx)$'
+
+CHANGED=$(git diff --cached --name-only --diff-filter=MD 2>/dev/null | grep -Ei "$TEST_RE" || true)
+[ -z "$CHANGED" ] && exit 0
+
+if grep -qiE '^[[:space:]]*allow-test-change:[[:space:]]*[^[:space:]]' "$MSG_FILE" 2>/dev/null; then
+  echo "pre-commit: test change allowed by trailer:" >&2
+  printf '%s\n' "$CHANGED" | sed 's/^/  /' >&2
+  exit 0
+fi
+
+echo "pre-commit BLOCKED: this commit modifies or deletes test files:" >&2
+printf '%s\n' "$CHANGED" | sed 's/^/  /' >&2
+cat >&2 <<'EOF'
+
+Tests that decide a card's outcome are FROZEN for that card. Making a test pass by
+loosening it is the failure mode this guard exists to stop.
+
+Legitimate reasons to change a test:
+  - the test was wrong about the spec (say why)
+  - the behaviour intentionally changed and the card says so
+Do it in a separate commit with a trailer, so it is visible in review:
+
+  git commit -m "test(scope): correct X
+
+  allow-test-change: <reason>"
+EOF
+exit 1
