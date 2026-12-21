@@ -22,6 +22,12 @@
 #      contain the degradation marker `weapon haptics off` (which covers both
 #      the "enabled but no EdMoza.Weapons.dll found" and "cue map unreadable"
 #      degradation lines named in W11-DEV).
+#   5. OFFSETS RELEASE GATE (t_1613ac09): scripts/verify-release-package.py —
+#      BOTH gui/Offsets/Data/ and cli/Offsets/Data/ must carry the repo-current
+#      offset table (byte-identical + matching Offset_0 roots). The table is a
+#      CONTENT asset, so a DLL-only refresh leaves the dead one beside the exe
+#      (the 2026-12-20 4.5.0.2 incident). This check is why calling
+#      verify-package.sh directly can no longer ship a stale table.
 #
 # The script needs no arguments beyond the package dir; --seconds overrides the
 # default ~6 s smoke run. DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 is exported
@@ -41,6 +47,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 PKG="$(cd "$PKG" && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$HERE/.." && pwd)"
 GUI="$PKG/gui"
 CLI="$PKG/cli"
 MANIFEST="$PKG/manifest.json"
@@ -150,8 +158,20 @@ pass "no 'weapon haptics off' degradation line in the packaged output"
 fi
 
 echo ""
+echo "== Check 5: bundled offset table is repo-current in BOTH gui/ and cli/ =="
+GATE="$HERE/verify-release-package.py"
+[[ -f "$GATE" ]] || fail "offsets release gate missing: $GATE (cannot prove the shipped table is current)"
+# The gate prints its own per-copy OK/MISSING/STALE lines. It fails the package
+# (exit 1) when either copy is absent/stale, and `set -e` + this guard keep the
+# release from being reported ready off a dead offset table.
+if ! python3 "$GATE" --repo "$REPO_ROOT" "$PKG"; then
+  fail "bundled offset table missing or stale — this package would read a dead/absent offsets table beside the exe"
+fi
+pass "gui/ AND cli/ offset tables are byte-identical to the repo source"
+
+echo ""
 if [[ -n "$SMOKE_SKIPPED" ]]; then
-  echo "verify-package: CHECKS 1-3 PASSED, LIVE SMOKE SKIPPED (Windows-only artifact on $(uname -s)) — $PKG file layout is weapons-complete, the apphost smoke must be run on Windows"
+  echo "verify-package: CHECKS 1-3 + 5 PASSED, LIVE SMOKE SKIPPED (Windows-only artifact on $(uname -s)) — $PKG file layout is weapons-complete, the apphost smoke must be run on Windows"
 else
   echo "verify-package: ALL CHECKS PASSED — $PKG is weapons-complete"
 fi

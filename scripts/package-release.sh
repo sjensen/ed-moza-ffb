@@ -10,7 +10,10 @@
 # publishes GUI + CLI + EdMoza.Weapons, stages the cue map into gui/data/ and
 # cli/data/, ships MOZA_SDK.dll into gui/ (byte-identical to the on-disk SDK
 # source), writes a minimal weapons-enabled gui/config.json + a manifest, then
-# runs scripts/verify-package.sh against the PACKAGED output. It does not change
+# runs scripts/verify-package.sh against the PACKAGED output, then runs the
+# bundled-offsets release gate (scripts/verify-release-package.py) on that same
+# output, so a missing/stale gui/ or cli/ Offsets/Data table aborts the release
+# (t_1613ac09 — the gate existed but nothing called it). It does not change
 # runtime behaviour, the cue map, or EffectEngine.cs.
 #
 # USAGE (from the repo root):
@@ -163,9 +166,20 @@ json.dump(m, open(man,'w'), indent=2)
 print(f"  wrote {man} (moza sdk sha256 {m['moza_sdk_sha256']})")
 PY
 
-# --- 10. run the verification gate on the packaged output --------------------
+# --- 10. run the verification gates on the packaged output -------------------
 echo ""
 echo "== Running the packaging verification gate =="
 "$REPO_ROOT/scripts/verify-package.sh" "$OUT"
+
+# --- 11. offsets release gate on the SAME packaged output (W12, t_1613ac09) --
+# Offsets/Data/*.xml is a CONTENT asset: a DLL-only deploy leaves the OLD table
+# beside the exe and the "fixed" build keeps reading a dead table (the
+# 2026-12-20 4.5.0.2 incident). The gate proves BOTH the gui/ and cli/ copies
+# are byte-identical to the repo source; `set -e` means a stale/absent table
+# aborts the release instead of producing a package. verify-package.sh runs it
+# too (Check 5) so the gate cannot be bypassed by calling that script directly.
+echo ""
+echo "== Running the bundled-offsets release gate (gui/ + cli/) =="
+python3 "$REPO_ROOT/scripts/verify-release-package.py" --repo "$REPO_ROOT" "$OUT"
 echo ""
 echo "RELEASE READY (weapons-complete): $OUT"

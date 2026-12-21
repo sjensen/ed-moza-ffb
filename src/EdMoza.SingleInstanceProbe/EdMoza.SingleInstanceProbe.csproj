@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- W12 cross-process guard probe (t_1613ac09). A tiny CONSOLE exe the test
+       suite spawns as a real SECOND PROCESS: it constructs the production
+       SingleInstanceGuard from EdMoza.AvaloniaUI (ProjectReference, so the exact
+       shipped type is exercised) and prints whether it became the first
+       instance. Without this the suite could only prove the contract in-process
+       and would never notice a platform where the named Mutex stops excluding
+       across processes. Never shipped in a release package. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>EdMoza.SingleInstanceProbe</AssemblyName>
+    <RootNamespace>EdMoza.SingleInstanceProbe</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EdMoza.AvaloniaUI\EdMoza.AvaloniaUI.csproj" />
+  </ItemGroup>
+
+</Project>

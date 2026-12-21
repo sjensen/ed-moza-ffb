@@ -23,6 +23,10 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="EdMoza.AvaloniaUI.Tests" />
+    <!-- t_1613ac09: the cross-process probe drives Program.EntryPoint (the real
+         single-instance decision seam) so a refused launch can be observed from a
+         second process / a real Windows run, not only in-process. -->
+    <InternalsVisibleTo Include="EdMoza.SingleInstanceProbe" />
   </ItemGroup>
 
   <ItemGroup>

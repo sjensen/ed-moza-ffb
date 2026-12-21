@@ -15,6 +15,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EdMoza.AvaloniaUI", "EdMoza
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EdMoza.AvaloniaUI.Tests", "EdMoza.AvaloniaUI.Tests\EdMoza.AvaloniaUI.Tests.csproj", "{9FF1ADF6-4CDA-42B1-ABEF-2B8DF71A8148}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EdMoza.SingleInstanceProbe", "EdMoza.SingleInstanceProbe\EdMoza.SingleInstanceProbe.csproj", "{A7B3ED71-FD28-44D9-BB69-1159D8CFB0F8}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -48,5 +50,9 @@ Global
 		{9FF1ADF6-4CDA-42B1-ABEF-2B8DF71A8148}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{9FF1ADF6-4CDA-42B1-ABEF-2B8DF71A8148}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{9FF1ADF6-4CDA-42B1-ABEF-2B8DF71A8148}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A7B3ED71-FD28-44D9-BB69-1159D8CFB0F8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A7B3ED71-FD28-44D9-BB69-1159D8CFB0F8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A7B3ED71-FD28-44D9-BB69-1159D8CFB0F8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A7B3ED71-FD28-44D9-BB69-1159D8CFB0F8}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

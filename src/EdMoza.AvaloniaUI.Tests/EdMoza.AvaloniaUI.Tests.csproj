@@ -25,6 +25,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\EdMoza.AvaloniaUI\EdMoza.AvaloniaUI.csproj" />
+    <!-- t_1613ac09: the cross-process probe. Building the tests builds it, so the
+         guard's cross-process contract is testable from a real second process. -->
+    <ProjectReference Include="..\EdMoza.SingleInstanceProbe\EdMoza.SingleInstanceProbe.csproj" />
   </ItemGroup>
 
 </Project>

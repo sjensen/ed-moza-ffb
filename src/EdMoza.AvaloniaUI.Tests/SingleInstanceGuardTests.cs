@@ -43,9 +43,15 @@ public class SingleInstanceGuardTests
         Assert.Equal(7, Program.EntryPoint(first, () => { appRuns++; return 7; }));
         Assert.Equal(1, appRuns);
 
+        // Injected reporter: the refusal surface is asserted in LaunchRefusalTests;
+        // here it must simply never reach a real dialog or leave the app running.
+        var shown = new System.Collections.Generic.List<string>();
+        var logPath = System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(), "edmoza-refusal-" + Guid.NewGuid().ToString("N") + ".log");
         using var second = new SingleInstanceGuard(name);
         Assert.False(second.IsFirstInstance, "a second launch must not hold the guard");
-        Assert.Equal(0, Program.EntryPoint(second, () => { appRuns++; return 9; }));
+        Assert.Equal(0, Program.EntryPoint(second, () => { appRuns++; return 9; },
+                                           new LaunchRefusalReporter(logPath, shown.Add)));
         Assert.Equal(1, appRuns);   // the second start never ran the app -> no second engine
     }
 
