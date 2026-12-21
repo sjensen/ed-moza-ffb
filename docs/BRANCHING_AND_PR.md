@@ -16,6 +16,26 @@ feature/config-schema ──┼────────────────�
 feature/sdk-adapter ────┤                 └────────────┘
 ```
 
+## Review gate — no PASS, no merge
+
+A dev card is not finished when the code builds. It is finished when `judge` has recorded a
+**PASS with evidence** for it. Concretely:
+
+1. **Every dev card gets a judge child card**, created at the same time as the dev card and
+   linked with `--parent <dev-id>` so it cannot start before the work completes. The QA card
+   states its criteria and demands `file:line` evidence plus the exact test commands and counts.
+   A QA card whose body is only a title is not a review — it is paperwork (the M1 gates were
+   exactly that: 85 characters each, no criteria, no evidence).
+2. **The worker calls `hermes kanban request-review --reviewer judge <task>
+   --summary "<what changed, commit sha>"` instead of marking itself done** when the work is
+   code that will be merged. Self-assessment is not review.
+3. **Merging requires the judge PASS on the review card.** No PASS, no merge — including
+   merges performed by the orchestrator. Cite the review card id in the merge commit.
+4. **A FAIL creates a rework card**, linked to the review, assigned back to the dev profile.
+   Fixing in place and re-declaring success is not allowed.
+5. **Retroactive rule:** already-merged work that never got a PASS carries review debt. It is
+   audited by a judge audit card rather than assumed good.
+
 ## Creating work
 
 1. Branch from `develop`: `git checkout develop && git pull && git checkout -b feature/<name>`
