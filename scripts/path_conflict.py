@@ -259,7 +259,7 @@ def _load_board_rows(
         running = [
             dict(r)
             for r in conn.execute(
-                "select id, body, status, priority, created_at, claim_expires, "
+                "select id, title, assignee, body, status, priority, created_at, claim_expires, "
                 "last_heartbeat_at, worker_pid, started_at from tasks "
                 "where status = 'running' "
                 "order by coalesce(started_at, created_at, 0) asc, id asc"
@@ -268,7 +268,7 @@ def _load_board_rows(
         ready = [
             dict(r)
             for r in conn.execute(
-                "select id, body, status, priority, created_at from tasks "
+                "select id, title, assignee, body, status, priority, created_at from tasks "
                 "where status = 'ready' "
                 "order by priority desc, created_at asc, id asc"
             ).fetchall()
@@ -276,6 +276,17 @@ def _load_board_rows(
     finally:
         conn.close()
     return running, ready
+
+
+def is_read_only(row: Mapping[str, Any]) -> bool:
+    """Review work reads the repo; it never writes paths, so it neither conflicts nor blocks.
+
+    Without this, every judge card counts as "unknown scope" and the whole review queue
+    serialises to one card at a time (observed 2026-12-21: 5 reviews skipped in one pass).
+    """
+    assignee = str(row.get("assignee") or "").strip().lower()
+    title = str(row.get("title") or "").strip().upper()
+    return assignee == "judge" or title.startswith("QA") or title.startswith("RE-REVIEW")
 
 
 def check_board(
@@ -299,11 +310,15 @@ def check_board(
 
     active: list[tuple[str, list[str]]] = []
     for row in running_rows:
+        if is_read_only(row):
+            continue
         if is_active_running(row, now):
             active.append((str(row["id"]), parse_scope_paths(row["body"])))
 
     decisions: list[Decision] = []
     for row in ready_rows:
+        if is_read_only(row):
+            continue
         card_id = str(row["id"])
         paths = parse_scope_paths(row["body"])
         conflict: Decision | None = None
