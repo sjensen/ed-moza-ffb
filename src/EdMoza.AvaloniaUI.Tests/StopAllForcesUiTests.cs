@@ -148,6 +148,49 @@ public class StopAllForcesUiTests
         }
     }
 
+    // ---- end-to-end: the press really reaches the base through the bridge's write path -------
+
+    [Fact]
+    public void Press_With_The_Bridge_Write_Path_Sends_FfbControl_StopAll_On_The_Base()
+    {
+        var fake = new FakeWriteNativeMoza();
+        var host = new HarnessHost();
+        var vm = new MainViewModel(host, fake);
+        var sandbox = WeaponsSandbox();
+        vm.Config.TelemetryDir = Path.GetTempPath();
+        vm.Config.Logging = new LoggingConfig(
+            Path.Combine(Path.GetTempPath(), "edmoza-stopall-" + Guid.NewGuid().ToString("N") + ".log"),
+            "info", 1048576, 3);
+        vm.Config.Weapons = new WeaponsConfig(
+            Enabled: true,
+            TapLog: Path.Combine(sandbox, "tap.log"),
+            JournalDir: Path.Combine(sandbox, "journal"),
+            CueMap: Path.Combine(sandbox, "cue-map.json"));
+
+        var cfgDir = Path.Combine(Path.GetTempPath(), "edmoza-stopall-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(cfgDir);
+        try
+        {
+            Assert.True(vm.Start(Path.Combine(cfgDir, "config.json")), vm.ErrorMessage);
+            Assert.True(vm.StopAllForcesEnabled, "the weapons runtime must be live after Start");
+
+            // Ignore the write path's own startup traffic (Reset/Start control ops).
+            fake.SentCommandIds.Clear();
+
+            vm.StopAllForces();
+
+            Assert.Contains(EdMoza.Sdk.Models.FfbCommandIds.Control, fake.SentCommandIds);
+            Assert.Contains("FfbControl(StopAll) sent", vm.StatusBarText);
+            Assert.Equal(1, vm.LiveWeaponsRuntime!.Diagnostics().StopAll!.PressCount);
+            Assert.True(vm.LiveWeaponsRuntime!.Diagnostics().StopAll!.LastControlSent);
+        }
+        finally
+        {
+            vm.Stop();
+            try { Directory.Delete(cfgDir, recursive: true); } catch { }
+        }
+    }
+
     // ---- the always-visible toolbar control (rendered, not just bound) ----------------------
 
     [AvaloniaFact]
