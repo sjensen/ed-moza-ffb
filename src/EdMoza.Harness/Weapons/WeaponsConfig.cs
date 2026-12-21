@@ -22,4 +22,7 @@ public sealed record WeaponsConfig(
     [property: JsonPropertyName("tapLog")] string TapLog = "",
     [property: JsonPropertyName("journalDir")] string JournalDir = "",
     [property: JsonPropertyName("cueMap")] string CueMap = "data/cue-map-20261219.json",
-    [property: JsonPropertyName("voicesFile")] string VoicesFile = "data/weapons-voices.json");
+    [property: JsonPropertyName("voicesFile")] string VoicesFile = "data/weapons-voices.json",
+    // t_e279e9ee: mirrors the GUI's weapons section — R2.1 §1's local attribution radius
+    // (default 30 m, configurable). Nonsense values fall back to 30 in the runtime.
+    [property: JsonPropertyName("localRadiusM")] float LocalRadiusM = 30f);

@@ -40,6 +40,35 @@ validated at run time. Right vector = `Top × Front` (left-handed frame); azimut
 Absent any of those the event is published with `LocalVerified=0` and a reason code, and the
 bridge does not fire a weapon voice. **Fallback is silence, never assumption.**
 
+### R2.1 as-built notes (2026-12-21, t_e279e9ee)
+
+The shipping bridge evaluates this predicate itself (the tap only publishes the raw fields), and
+four points are settled here so code and spec cannot drift apart:
+
+- **Predicate #1 is deliberately lenient.** The bridge refuses `NO_SPATIAL` only when the tap
+  reports no listener / no spatial sample (tap flags bit1 or bit6). `distance_m < 0` *alone*
+  does **not** refuse: 33 events in the operator capture carry `d=-1` with `fl=0`, and the
+  established replay baselines fire them. Refusing them would change what the stick does, and
+  diagnostics must never do that. A strict `distance_m >= 0` gate is therefore *not* what
+  ships; this paragraph is the record of that decision (pinned by
+  `AttributionSemanticsTests.OperatorCapture_Legacy_NoSpatial_Leniency_Is_Deliberate_And_Unchanged`).
+- **`localRadiusM` is configurable.** `weapons.localRadiusM` (config.json, both the GUI and the
+  harness read the same section) sets it; the default stays 30 m. Zero, negative, NaN or
+  infinite values fall back to 30 (`AttributionGate.RadiusOrDefault`). The tap's own far flag
+  (> 200 m) remains authoritative above whatever radius is configured.
+- **`LocalVerified` is derived, not the flag word.** It means "the tap positioned this emitter
+  (bit0) AND every predicate above holds at the effective radius". The tap flag word is a
+  bitfield, so `fl=2` ("no listener") must read as *not* verified — the pre-t_e279e9ee parser
+  treated any non-zero word as true and could show `NO_SPATIAL … yes`.
+- **Classification bits 3..5 have no producer in this repo yet.** Bit 3 NPC, bit 4 duplicate,
+  bit 5 stale are the protocol contract for the external tap's object registry. The bridge
+  consumes them and every code renders in the reasons view, but until the tap publishes those
+  bits the field counters for `NPC` / `DUPLICATE` / `STALE` read zero; real data today can only
+  reach `FAR` and `NO_SPATIAL`. They are exercised end-to-end by tests with synthetic flag
+  words, so the day the tap publishes them nothing else needs to change.
+- **The reasons view's count chips are window-scoped.** Rows and chips both come from the same
+  retained last-50 buffer, so the caption says so; the chips are not lifetime totals.
+
 Consequence: FR-2's honesty statement changes from "hooks exactly one audio symbol" to
 "hooks the audio engine's PostEvent plus the position/listener calls required for spatial
 attribution, and patches code bytes in those prologues; it writes no game data structures."

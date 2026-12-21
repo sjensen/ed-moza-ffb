@@ -162,6 +162,14 @@ namespace EdMoza.AvaloniaUI.ViewModels
         public string RefusalSummaryText => _refusalRows.Count == 0
             ? "no refusals recorded"
             : $"{_refusalRows.Count} of last {RefusalLog.Capacity} refused events";
+
+        /// <summary>
+        /// t_e279e9ee: the counts are aggregated from the SAME retained last-N buffer as the
+        /// rows, so the chips are window-scoped - never lifetime totals. The caption says so, or
+        /// an operator could read a full chip as the whole session.
+        /// </summary>
+        public string RefusalCountsCaption =>
+            $"counts by reason code, over the same last {RefusalLog.Capacity} refused events";
         public int RateCapped { get => _rateCapped; private set { if (_rateCapped != value) { _rateCapped = value; OnPropertyChanged(); } } }
         public int Suppressed { get => _suppressed; private set { if (_suppressed != value) { _suppressed = value; OnPropertyChanged(); } } }
         public int Confirmed { get => _confirmed; private set { if (_confirmed != value) { _confirmed = value; OnPropertyChanged(); } } }

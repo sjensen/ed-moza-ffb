@@ -34,6 +34,8 @@ public static class Replay
             ev = default;
             return false;
         }
+        var flags = (uint)Int(m.Groups["fl"], 1);
+        var distanceM = Float(m.Groups["d"], 0f);
         ev = new TapEvent(
             Seq: ulong.Parse(m.Groups["seq"].Value, CultureInfo.InvariantCulture),
             TickMs: long.Parse(m.Groups["tick"].Value, CultureInfo.InvariantCulture),
@@ -41,10 +43,13 @@ public static class Replay
             GameObject: ulong.Parse(m.Groups["obj"].Value, CultureInfo.InvariantCulture),
             EventId: uint.Parse(m.Groups["id"].Value, CultureInfo.InvariantCulture),
             Kind: (ushort)Int(m.Groups["kind"], TapEvent.KindPost),
-            Flags: (uint)Int(m.Groups["fl"], 1),
-            DistanceM: Float(m.Groups["d"], 0f),
+            Flags: flags,
+            DistanceM: distanceM,
             AzimuthDeg: Float(m.Groups["az"], 0f),
-            LocalVerified: Int(m.Groups["fl"], 1) != 0);
+            // t_e279e9ee: fl is a BITFIELD (bit0 positioned, bit1 no listener, bit2 far), not a
+            // boolean - fl=2 means "no listener", which is the opposite of local-verified. Derive
+            // the verdict from the same predicate the live gate uses, so replay/analysis agree.
+            LocalVerified: AttributionGate.IsLocalVerified(flags, distanceM));
         return true;
     }
 

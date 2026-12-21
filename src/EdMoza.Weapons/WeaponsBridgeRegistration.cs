@@ -28,6 +28,7 @@ public static class WeaponsBridgeRegistration
         JournalDir = section.JournalDir,
         CueMapPath = section.CueMap,
         TablePath = section.VoicesFile,
+        LocalRadiusM = section.LocalRadiusM,
     };
 
     private static WeaponsStartStatus? ToStatus(WeaponsConfig section, WeaponsRuntime? runtime)

@@ -60,6 +60,14 @@ public sealed class WeaponsRuntimeOptions
     /// An invalid save keeps the previous table running and logs the reason.
     /// </summary>
     public string TablePath { get; init; } = "data/weapons-voices.json";
+
+    /// <summary>
+    /// t_e279e9ee: R2.1 local attribution radius in metres (default 30, configurable via
+    /// <c>weapons.localRadiusM</c>). Nonsense values (zero, negative, NaN, infinity) fall back to
+    /// the default in <see cref="AttributionGate.RadiusOrDefault"/>; the tap's far flag
+    /// (&gt;200 m) stays authoritative above it.
+    /// </summary>
+    public float LocalRadiusM { get; init; } = AttributionGate.LocalRadiusM;
 }
 
 /// <summary>
@@ -702,7 +710,7 @@ public sealed partial class WeaponsRuntime : IDisposable
         // changes the next fired command's gain without rebuilding the engine.
         _weaponRuntime = new WeaponRuntime(_map!, _fit,
             new WeaponEngine.Options { ProfileGain = (family, size) => _table.Resolve(family, size)?.Gain },
-            _log, _refusals);
+            _log, _refusals, _options.LocalRadiusM);
         _scheduler = new HapticScheduler(_sink);
         _lastTickMs = 0;
     }

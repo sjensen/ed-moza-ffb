@@ -94,7 +94,8 @@ public sealed class WeaponRuntime
     public int ExhaustedUnmapped => Binder.ExhaustedUnmapped;
 
     public WeaponRuntime(CueMap map, JournalFit? fit, WeaponEngine.Options? options = null,
-        Action<string>? log = null, RefusalLog? refusals = null)
+        Action<string>? log = null, RefusalLog? refusals = null,
+        float localRadiusM = AttributionGate.LocalRadiusM)
     {
         Engine = new WeaponEngine(map, options);
         Guard = new SessionGuard(fit);
@@ -102,9 +103,13 @@ public sealed class WeaponRuntime
         Collapser = new ShotCollapser();
         Binder = new MountBinder(fit, log, map);
         _refusals = refusals;
+        _localRadiusM = AttributionGate.RadiusOrDefault(localRadiusM);
     }
 
     private readonly RefusalLog? _refusals;
+
+    /// <summary>R2.1 local attribution radius in metres, sanitized once at construction.</summary>
+    private readonly float _localRadiusM = AttributionGate.LocalRadiusM;
 
     private static RefusalCode? RefusalForDisposition(string disposition) => disposition switch
     {
@@ -122,26 +127,29 @@ public sealed class WeaponRuntime
     public IReadOnlyList<WeaponHit> Process(TapEvent e)
     {
         // R2.1 attribution gate: a non-local-verified event is refused with its reason code and
-        // fires nothing at all (fallback is silence, never assumption).
-        if (AttributionGate.ReasonFor(e) is { } gateCode)
+        // fires nothing at all (fallback is silence, never assumption). LocalVerified is derived
+        // at the SAME radius the predicate just used, so a refused row can never read "yes".
+        if (AttributionGate.ReasonFor(e, _localRadiusM) is { } gateCode)
         {
             var family = Engine.TryGetCue(e.EventId, out var cue) ? cue.Family : "";
             _refusals?.Record(new RefusalEntry(
-                e.EventId, family, gateCode, e.DistanceM, e.TickMs, e.LocalVerified));
+                e.EventId, family, gateCode, e.DistanceM, e.TickMs,
+                AttributionGate.IsLocalVerified(e, _localRadiusM)));
             return Array.Empty<WeaponHit>();
         }
 
+        var localVerified = AttributionGate.IsLocalVerified(e, _localRadiusM);
         var allowed = new List<WeaponHit>(2);
         foreach (var hit in Engine.Process(e))
         {
             // Every engine disposition that refused the shot is explained, not discarded.
             if (RefusalForDisposition(hit.Disposition) is { } dispCode)
                 _refusals?.Record(new RefusalEntry(
-                    e.EventId, hit.Family, dispCode, e.DistanceM, e.TickMs, e.LocalVerified));
+                    e.EventId, hit.Family, dispCode, e.DistanceM, e.TickMs, localVerified));
             if (!Guard.Evaluate(hit).Allowed)
             {
                 _refusals?.Record(new RefusalEntry(
-                    e.EventId, hit.Family, RefusalCode.FamilyNotCarried, e.DistanceM, e.TickMs, e.LocalVerified));
+                    e.EventId, hit.Family, RefusalCode.FamilyNotCarried, e.DistanceM, e.TickMs, localVerified));
                 continue;
             }
             if (hit.Disposition == "fired")

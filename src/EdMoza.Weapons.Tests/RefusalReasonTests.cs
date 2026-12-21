@@ -152,7 +152,9 @@ public class RefusalReasonTests
         Assert.Equal("plasma", far.Family);
         Assert.Equal(45.0f, far.DistanceM, 3);
         Assert.Equal(4000, far.TickMs);
-        Assert.True(far.LocalVerified);
+        // t_e279e9ee: LocalVerified is the derived R2.1 verdict. A FAR event failed predicate #2,
+        // so it is NOT local-verified even though the tap positioned it (fl bit0 set).
+        Assert.False(far.LocalVerified);
 
         var stale = Assert.Single(snap.Refusals, r => r.Code == RefusalCode.Stale);
         Assert.Equal("plasma", stale.Family);

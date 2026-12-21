@@ -38,14 +38,19 @@ public class WeaponsBridgeRegistrationTests
     public void ToOptions_MapsSectionVerbatim()
     {
         var opts = WeaponsBridgeRegistration.ToOptions(new WeaponsConfig(
-            Enabled: true, TapLog: @"C:\tap\tap.log", JournalDir: @"C:\journal", CueMap: "data/custom.json"));
+            Enabled: true, TapLog: @"C:\tap\tap.log", JournalDir: @"C:\journal", CueMap: "data/custom.json",
+            LocalRadiusM: 12f));
 
         Assert.True(opts.Enabled);
         Assert.Equal(@"C:\tap\tap.log", opts.TapLogPath);
         Assert.Equal(@"C:\journal", opts.JournalDir);
         Assert.Equal("data/custom.json", opts.CueMapPath);
+        Assert.Equal(12f, opts.LocalRadiusM); // t_e279e9ee: R2.1 radius is configurable
         Assert.True(opts.StartAtTail);       // live default: never replay pre-bridge history
         Assert.False(opts.ManualStep);       // the live reactor runs, not manual stepping
+        // Default when the section omits it stays the documented R2.1 value.
+        Assert.Equal(AttributionGate.LocalRadiusM,
+            WeaponsBridgeRegistration.ToOptions(new WeaponsConfig(Enabled: true)).LocalRadiusM);
     }
 
     [Fact]

@@ -4,6 +4,9 @@ namespace EdMoza.Weapons;
 /// One tap record, as written by EdMoza.Tap.dll into the shared ring and, unchanged, into a
 /// capture file. Field types are fixed by the protocol: event_id is unsigned and can exceed
 /// int.MaxValue (e.g. 3203014093), so it is uint everywhere.
+/// <c>LocalVerified</c> is the DERIVED attribution verdict
+/// (<see cref="AttributionGate.IsLocalVerified(TapEvent)"/> over <c>Flags</c>/<c>DistanceM</c>),
+/// never the raw flag word — the flag word is a bitfield, so "non-zero" does not mean verified.
 /// </summary>
 public readonly record struct TapEvent(
     ulong Seq,

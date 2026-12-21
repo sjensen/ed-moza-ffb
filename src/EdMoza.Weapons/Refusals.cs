@@ -11,11 +11,11 @@ namespace EdMoza.Weapons;
 public enum RefusalCode
 {
     // R2.1 attribution predicate failures (evaluated in this order).
-    NoSpatial,          // #1 no spatial sample (distance_m < 0)
-    Far,                // #2 distance > local radius (or the tap's far flag)
-    Npc,                // #3 emitter flagged NPC / other player
-    Duplicate,          // #4 duplicate within the dedup window for the same emitter
-    Stale,              // #5 event not fresh relative to the position sample
+    NoSpatial,          // #1 no spatial sample (tap says no listener/no sample; d<0 alone is lenient)
+    Far,                // #2 distance > local radius (configurable, default 30 m) or the tap's far flag
+    Npc,                // #3 emitter flagged NPC / other player (tap registry bit 3)
+    Duplicate,          // #4 duplicate within the dedup window for the same emitter (tap bit 4)
+    Stale,              // #5 event not fresh relative to the position sample (tap bit 5)
 
     // Mapping and runtime gates.
     NotInMap,           // event id absent from the cue map
@@ -109,12 +109,21 @@ public sealed class RefusalLog
 /// condition holds; absent any, the bridge records the reason code and fires nothing (fallback
 /// is silence, never assumption).
 ///
-/// The as-built tap publishes flags: bit0 positioned, bit1 no listener, bit2 far (&gt;200 m).
-/// The NPC/other-player, duplicate, stale and no-spatial classifications are part of the R2.1
-/// predicate; reserved bits 3..6 let the tap class an emitter with a reason code. Legacy events
-/// that carry none of these classification bits (including fl=0 events the established replay
-/// baselines fired) are left to the engine's existing gates, so turning diagnostics on never
-/// changes what the stick does.
+/// The as-built tap publishes a FLAG WORD, not a boolean: bit0 positioned, bit1 no listener,
+/// bit2 far (&gt;200 m). Legacy v1 lines carry no flag field and default to bit0, exactly as the
+/// captures the baselines were measured on.
+///
+/// As-built notes (t_e279e9ee), each pinned by a test:
+/// - Predicate #1 is deliberately LENIENT. The bridge refuses NoSpatial only when the tap says
+///   no listener / no spatial sample (bit1 or bit6); <c>distance_m &lt; 0</c> ALONE does not
+///   refuse. 33 events in the operator capture carry fl=0 / d=-1 and the established baselines
+///   fire them, so refusing them here would change what the stick does. R2.1 §1's stricter
+///   reading is recorded in docs/WEAPON-HAPTICS-DESIGN-R2.md.
+/// - <see cref="TapEvent.LocalVerified"/> is DERIVED (<see cref="IsLocalVerified(TapEvent)"/>), never
+///   the truthiness of the whole flag word, so a refused row can never claim verification.
+/// - Bits 3..5 are the protocol contract for the external tap's object registry (NPC /
+///   duplicate / stale). The bridge consumes them; nothing in this repo's tap produces them
+///   yet, so those counters read zero in the field until the tap publishes them.
 /// </summary>
 public static class AttributionGate
 {
@@ -132,15 +141,50 @@ public static class AttributionGate
     public const uint FlagStale = 1u << 5;
     public const uint FlagNoSpatial = 1u << 6;
 
+    /// <summary>
+    /// The configured radius, or the documented 30 m default when the config carries a
+    /// nonsense value (zero, negative, NaN, infinity). One place, so the live runtime and the
+    /// offline paths can never disagree about what "in range" means.
+    /// </summary>
+    public static float RadiusOrDefault(float configured)
+        => float.IsFinite(configured) && configured > 0f ? configured : LocalRadiusM;
+
     /// <summary>The reason this event must be refused, or null when no predicate fails.</summary>
-    public static RefusalCode? ReasonFor(TapEvent e)
+    public static RefusalCode? ReasonFor(TapEvent e) => ReasonFor(e, LocalRadiusM);
+
+    /// <summary>The reason this event must be refused at a configured local radius, or null.</summary>
+    public static RefusalCode? ReasonFor(TapEvent e, float localRadiusM)
+        => ReasonFor(e.Flags, e.DistanceM, localRadiusM);
+
+    /// <summary>
+    /// The predicate itself, over the raw fields the tap publishes. Evaluated in R2.1's order so
+    /// the recorded reason is always the FIRST failure (no spatial sample, far, NPC, duplicate,
+    /// stale).
+    /// </summary>
+    public static RefusalCode? ReasonFor(uint flags, float distanceM, float localRadiusM = LocalRadiusM)
     {
-        if ((e.Flags & FlagNoSpatial) != 0 || (e.DistanceM < 0f && (e.Flags & FlagNoListener) != 0))
+        var radius = RadiusOrDefault(localRadiusM);
+        if ((flags & FlagNoSpatial) != 0 || (distanceM < 0f && (flags & FlagNoListener) != 0))
             return RefusalCode.NoSpatial;
-        if ((e.Flags & FlagFar) != 0 || e.DistanceM > LocalRadiusM) return RefusalCode.Far;
-        if ((e.Flags & FlagNpc) != 0) return RefusalCode.Npc;
-        if ((e.Flags & FlagDuplicate) != 0) return RefusalCode.Duplicate;
-        if ((e.Flags & FlagStale) != 0) return RefusalCode.Stale;
+        if ((flags & FlagFar) != 0 || distanceM > radius) return RefusalCode.Far;
+        if ((flags & FlagNpc) != 0) return RefusalCode.Npc;
+        if ((flags & FlagDuplicate) != 0) return RefusalCode.Duplicate;
+        if ((flags & FlagStale) != 0) return RefusalCode.Stale;
         return null;
     }
+
+    /// <summary>
+    /// The ONE derivation of the LocalVerified verdict the refusal view shows: the tap positioned
+    /// the emitter AND every R2.1 predicate holds at the effective radius. A refused row is
+    /// therefore always "no"; only events refused by a later gate (map, fit, dedup) stay "yes".
+    /// </summary>
+    public static bool IsLocalVerified(TapEvent e) => IsLocalVerified(e, LocalRadiusM);
+
+    /// <summary>LocalVerified at a configured radius (the live runtime's effective radius).</summary>
+    public static bool IsLocalVerified(TapEvent e, float localRadiusM)
+        => IsLocalVerified(e.Flags, e.DistanceM, localRadiusM);
+
+    /// <summary>LocalVerified from the raw tap fields (used by the replay parser).</summary>
+    public static bool IsLocalVerified(uint flags, float distanceM, float localRadiusM = LocalRadiusM)
+        => (flags & FlagPositioned) != 0 && ReasonFor(flags, distanceM, localRadiusM) is null;
 }

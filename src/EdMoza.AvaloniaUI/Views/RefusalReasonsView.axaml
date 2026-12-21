@@ -17,6 +17,8 @@
                 IsEnabled="{Binding HasRefusals}"/>
       </StackPanel>
 
+      <TextBlock Name="AttributionReasonCountsCaption" Text="{Binding RefusalCountsCaption}"
+                 FontSize="11" Foreground="#B0B0B0"/>
       <ItemsControl Name="AttributionReasonCounts" ItemsSource="{Binding RefusalCounts}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>

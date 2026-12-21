@@ -66,9 +66,9 @@ public class RefusalReasonsViewTests
         Line(1, 1000, 999, 1, 0f, 1),                               // NOT_IN_MAP
         Line(2, 2000, 101, 2, 0f, 1),                               // pulse fires
         Line(3, 2001, 101, 2, 0f, 1),                               // DUPLICATE
-        Line(4, 3000, 301, 3, 45f, 1),                              // FAR (fl=1 -> local_verified yes)
+        Line(4, 3000, 301, 3, 45f, 1),                              // FAR (positioned, but predicate #2 fails)
         Line(5, 4000, 301, 4, 5f, 1 | AttributionGate.FlagStale),   // STALE
-        Line(6, 5000, 301, 5, -1f, AttributionGate.FlagNoListener), // NO_SPATIAL (fl=2 -> parsed flag yes)
+        Line(6, 5000, 301, 5, -1f, AttributionGate.FlagNoListener), // NO_SPATIAL (fl=2: no listener, NOT local-verified)
         Line(7, 6000, 301, 6, 0f, 1 | AttributionGate.FlagNpc),     // NPC
         Line(8, 7000, 301, 7, 55f, 0),                              // FAR with LocalVerified=false
     };
@@ -96,7 +96,9 @@ public class RefusalReasonsViewTests
             Assert.Equal("plasma", far.Family);
             Assert.Equal("45.0 m", far.Distance);
             Assert.Equal("3000 ms", far.Timestamp);
-            Assert.Equal("yes", far.LocalVerified);
+            // t_e279e9ee: a FAR event failed R2.1 predicate #2, so the row must say "no" - the
+            // column can never contradict the reason code beside it.
+            Assert.Equal("no", far.LocalVerified);
 
             var farUnverified = vm.RefusalRows.Last(r => r.Code == "FAR");
             Assert.Equal("55.0 m", farUnverified.Distance);
@@ -105,12 +107,20 @@ public class RefusalReasonsViewTests
             var stale = vm.RefusalRows.Single(r => r.Code == "STALE");
             Assert.Equal("301", stale.EventId);
             Assert.Equal("5.0 m", stale.Distance);
+            Assert.Equal("no", stale.LocalVerified);
 
             var unmapped = vm.RefusalRows.Single(r => r.Code == "NOT_IN_MAP");
             Assert.Equal("(unknown)", unmapped.Family);
+            // NOT_IN_MAP is a later gate: the event itself WAS locally verified.
+            Assert.Equal("yes", unmapped.LocalVerified);
 
             var noSpatial = vm.RefusalRows.Single(r => r.Code == "NO_SPATIAL");
             Assert.Equal("no sample", noSpatial.Distance);
+            // fl=2 is the tap's no-listener bit, not "verified" (the pre-t_e279e9ee bug).
+            Assert.Equal("no", noSpatial.LocalVerified);
+
+            // Counts are explicitly window-scoped, like the rows they summarize.
+            Assert.Contains("last 50", vm.RefusalCountsCaption);
 
             // Counts enumerate the RefusalCode type: every code has exactly one row.
             var enumCodes = System.Enum.GetValues<RefusalCode>().Select(RefusalCodes.Code).ToArray();
@@ -201,6 +211,12 @@ public class RefusalReasonsViewTests
                 .OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
             foreach (var code in System.Enum.GetValues<RefusalCode>().Select(RefusalCodes.Code))
                 Assert.Contains(code, countTexts);
+
+            // The counts block says it is window-scoped, so a chip can never be read as a
+            // lifetime total (t_e279e9ee).
+            var countsCaption = HeadlessUiHarness.FindByName<TextBlock>(view, "AttributionReasonCountsCaption");
+            Assert.NotNull(countsCaption);
+            Assert.Contains($"last {RefusalLog.Capacity}", countsCaption!.Text);
 
             // Rows: realized columns carry the refused events' code / id / family / flag.
             var list = HeadlessUiHarness.FindByName<ItemsControl>(view, "AttributionReasonList");

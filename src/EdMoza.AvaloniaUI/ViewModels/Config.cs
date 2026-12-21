@@ -364,7 +364,11 @@ namespace EdMoza.AvaloniaUI.ViewModels
         [property: JsonPropertyName("tapLog")] string TapLog = "",
         [property: JsonPropertyName("journalDir")] string JournalDir = "",
         [property: JsonPropertyName("cueMap")] string CueMap = "data/cue-map-20261219.json",
-        [property: JsonPropertyName("voicesFile")] string VoicesFile = "data/weapons-voices.json");
+        [property: JsonPropertyName("voicesFile")] string VoicesFile = "data/weapons-voices.json",
+        // t_e279e9ee: R2.1 §1's local attribution radius ("default 30 m, configurable"). Values
+        // that are not positive-and-finite fall back to 30 in AttributionGate.RadiusOrDefault;
+        // the tap's own far flag (>200 m) stays authoritative above it.
+        [property: JsonPropertyName("localRadiusM")] float LocalRadiusM = 30f);
 
     /// <summary>SDD-8 top-level bridge configuration.</summary>
     public record Config
