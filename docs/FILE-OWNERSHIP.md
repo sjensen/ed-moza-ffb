@@ -26,6 +26,7 @@ Merge commits are excluded. Review/QA cards that did not author commits are excl
 
 | File | Card ids that touched it | Ownership note |
 |---|---|---|
+| `.github/workflows/ci.yml` | `t_6da02fdb`, `t_b3fe07b8` | Shared CI workflow: batch edits into one card, declare the path, and keep the ownership-map drift job green. |
 | `data/cue-map-20261219.json` | `t_164a891b`, `t_6da02fdb` | Cue map data is single-writer: one card owns the map per pass; change it with scripts/build-cue-map.py, never hand-edit from a non-data card. |
 | `docs/FILE-OWNERSHIP.md` | `t_870dd9b1`, `t_b3fe07b8`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
 | `docs/STORY-TEMPLATE.md` | `t_4b80baf0`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
