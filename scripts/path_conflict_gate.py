@@ -38,6 +38,7 @@ try:  # imported as a module (tests, dispatcher helper) or executed as a script
         default_db_path,
         find_overlap,
         is_active_running,
+        is_read_only,
         parse_scope_paths,
     )
 except ImportError:  # pragma: no cover - script-relative import fallback
@@ -48,6 +49,7 @@ except ImportError:  # pragma: no cover - script-relative import fallback
         default_db_path,
         find_overlap,
         is_active_running,
+        is_read_only,
         parse_scope_paths,
     )
 
@@ -135,7 +137,7 @@ def load_active_cards(
     """Running cards other than *task_id* that still hold a writer slot."""
     placeholders = ",".join("?" for _ in ACTIVE_STATUSES)
     rows = conn.execute(
-        "select id, body, status, claim_expires, last_heartbeat_at, started_at, created_at "
+        "select id, title, assignee, body, status, claim_expires, last_heartbeat_at, started_at, created_at "
         f"from tasks where status in ({placeholders}) and id != ? "
         "order by coalesce(started_at, created_at, 0) asc, id asc",
         (*ACTIVE_STATUSES, task_id),
@@ -143,13 +145,17 @@ def load_active_cards(
     active: list[tuple[str, list[str]]] = []
     for row in rows:
         data = dict(row)
+        if is_read_only(data):
+            continue
         if is_active_running(data, now):
             active.append((str(data["id"]), parse_scope_paths(data.get("body"))))
     return active
 
 
-def judge(task_id: str, paths: Sequence[str], active: Sequence[tuple[str, list[str]]]) -> Decision:
+def judge(task_id: str, paths: Sequence[str], active: Sequence[tuple[str, list[str]]], card: Mapping[str, Any] | None = None) -> Decision:
     """Decide one candidate against the active writers (pure, no I/O)."""
+    if card is not None and is_read_only(card):
+        return Decision(card_id=task_id, allowed=True, reason="ok", line=f"ALLOW {task_id} (read-only review)")
     for other_id, other_paths in active:
         kind = card_scope_conflict(paths, other_paths)
         if kind is None:
@@ -222,7 +228,7 @@ def evaluate(
         return None, f"WARNING: path_conflict_gate: board read failed ({exc}); allowing spawn"
     finally:
         conn.close()
-    return judge(task_id, paths, active), None
+    return judge(task_id, paths, active, card), None
 
 
 def resolve_board_db(board: str, explicit: str | None = None) -> tuple[Path, str | None]:
