@@ -49,9 +49,17 @@ namespace EdMoza.AvaloniaUI.ViewModels
                     if (ovSpec is not null) effects.Add(ovSpec);
                     continue;
                 }
+                // Direction MUST ride the config path: the AB6 only engages the X motor when a
+                // valid lateral corner (9000 left / 27000 right) is on the wire, so a
+                // direction-less X effect is silently dead. Dropping it here is why the locked
+                // DockingDenied recipe (square 0.05 / x / dirX 9000) could not be felt and got
+                // "fixed" by moving it to Y at 9x the magnitude (operator: wrong voice, 2026-12-22).
+                var dir = e.Direction ?? Array.Empty<int>();
                 var spec = HarnessEffectBuilder.Build(
                     e.Id, e.Enabled, e.Type.ToString(), e.Mag, e.DurationMs, e.Axis.ToString(),
-                    e.FrequencyHz);
+                    e.FrequencyHz,
+                    directionX: dir.Length > 0 ? dir[0] : 0,
+                    directionY: dir.Length > 1 ? dir[1] : 0);
                 if (spec is not null) effects.Add(spec);
             }
 
