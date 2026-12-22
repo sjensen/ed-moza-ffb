@@ -110,13 +110,47 @@ def test_removed_row_at_any_position_is_reported_as_drift(tmp_path: Path, where:
 def test_every_documented_row_is_reproducible_from_history():
     """No row may be kept alive only by an attribution gap.
 
-    A row the derivation cannot reproduce is a row whose deletion the guard
-    could never see, so the guard must not report one.
+    A row the derivation cannot reproduce is a row whose deletion the plain
+    history comparison could never see, so the guard must not report one.
+    Where an environment genuinely cannot reproduce a row (merged branches whose
+    refs the remote has since pruned) the guard must say so instead of passing
+    silently, and the removal check must still catch the deletion.
     """
     proc = run_check(DOC)
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "cannot reproduce" not in proc.stderr, proc.stderr
-    assert "OK: ownership table matches git history" in proc.stdout
+    if "cannot reproduce" in proc.stderr:
+        reported = {line.split(":")[0].strip() for line in proc.stderr.splitlines() if line.startswith("  ")}
+        documented = {line.split("|")[1].strip().strip("`") for line in DOC.read_text(encoding="utf-8").splitlines()
+                      if line.startswith("| `")}
+        assert reported <= documented, "the unreproducible report must only name real rows"
+    else:
+        assert "OK: ownership table matches git history" in proc.stdout
+
+
+def test_row_history_cannot_attribute_is_still_protected(tmp_path: Path):
+    """The removal check must not depend on the derivation seeing the row.
+
+    Pick a row whose card history cannot reproduce in this environment - that is
+    exactly the row a history-only guard would let vanish - and delete it.
+    """
+    proc = run_check(DOC)
+    unreproducible = [line.split(":")[0].strip() for line in proc.stderr.splitlines()
+                      if line.startswith("  ")]
+    lines = DOC.read_text(encoding="utf-8").splitlines()
+    candidates = [i for i in _data_row_indexes(lines)
+                  if lines[i].split("|")[1].strip().strip("`") in unreproducible]
+    if not candidates:
+        pytest.skip("every row is reproducible from history in this checkout")
+
+    idx = candidates[0]
+    dropped_path = lines[idx].split("|")[1].strip().strip("`")
+    altered = tmp_path / "FILE-OWNERSHIP.md"
+    altered.write_text("\n".join(lines[:idx] + lines[idx + 1 :]) + "\n", encoding="utf-8")
+
+    proc = run_check(altered)
+    assert proc.returncode == 1, proc.stdout
+    assert "MISSING FILES" in proc.stdout
+    assert dropped_path in proc.stdout
 
 
 def test_hardcoded_header_counts_must_match_the_checker(tmp_path: Path):

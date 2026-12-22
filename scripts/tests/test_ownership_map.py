@@ -215,3 +215,76 @@ def test_merge_of_a_non_card_branch_attributes_nothing(repo: Path):
     assert derived.merge_attributed_commits == 0
     assert "a.txt" not in derived.multi_card()
 
+
+BASELINE = """
+| File | Card ids that touched it | Ownership note |
+|---|---|---|
+| `a.txt` | `t_aaaaaaaa`, `t_bbbbbbbb` | note |
+| `old.txt` | `t_aaaaaaaa`, `t_bbbbbbbb` | note |
+"""
+
+
+def test_removal_drift_reports_a_deleted_row_that_is_still_touched():
+    documented = {"a.txt": ["t_aaaaaaaa", "t_bbbbbbbb"]}
+    gone, cards, aged = om.removal_drift(BASELINE, documented, {}, {"a.txt", "old.txt"})
+    assert gone == ["old.txt"]
+    assert cards == {}
+    assert aged == []
+
+
+def test_removal_drift_allows_a_row_nothing_touched_any_more():
+    documented = {"a.txt": ["t_aaaaaaaa", "t_bbbbbbbb"]}
+    gone, _, aged = om.removal_drift(BASELINE, documented, {}, {"a.txt"})
+    assert gone == []
+    assert aged == ["old.txt"]
+
+
+def test_removal_drift_reports_a_dropped_card_id():
+    documented = {"a.txt": ["t_aaaaaaaa"]}
+    gone, cards, _ = om.removal_drift(BASELINE, documented, {}, {"a.txt"})
+    assert gone == []
+    assert cards == {"a.txt": ["t_bbbbbbbb"]}
+
+
+def test_removal_drift_allows_a_declared_retirement():
+    doc = "| File | Card ids that touched it | Ownership note |\n|---|---|---|\n" \
+          "| `a.txt` | `t_aaaaaaaa` | retired: t_bbbbbbbb |\n"
+    documented = om.parse_doc(doc)
+    retired = om.parse_retired(doc)
+    assert retired == {"a.txt": {"t_bbbbbbbb"}}
+    gone, cards, _ = om.removal_drift(BASELINE, documented, retired, {"a.txt"})
+    assert gone == []
+    assert cards == {}
+
+
+def test_cli_catches_a_deleted_row_history_cannot_attribute(repo: Path, tmp_path: Path):
+    """The committed map protects a row the derivation cannot see."""
+    commit(repo, "a.txt", "feat: one (t_aaaaaaaa)")
+    commit(repo, "a.txt", "feat: two (t_bbbbbbbb)")
+    commit(repo, "ghost.txt", "chore: maintenance")
+    row = "| `a.txt` | `t_aaaaaaaa`, `t_bbbbbbbb` | note |\n"
+    ghost = "| `ghost.txt` | `t_aaaaaaaa`, `t_bbbbbbbb` | note |\n"
+    head = "| File | Card ids that touched it | Ownership note |\n|---|---|---|\n"
+    commit(repo, "docs/FILE-OWNERSHIP.md", "docs: map", head + row + ghost)
+
+    doc = tmp_path / "map.md"
+    doc.write_text(head + row + ghost, "utf-8")
+    clean = subprocess.run(
+        [sys.executable, str(SCRIPT), "--repo", str(repo), "--since", "10 years ago",
+         "--base", "main", "--check", str(doc)],
+        capture_output=True, text=True, timeout=120,
+    )
+    assert clean.returncode == 0, clean.stdout + clean.stderr
+
+    # ghost.txt is touched in the window but no commit attributes it to a card,
+    # so only the committed baseline can notice that the row vanished.
+    doc.write_text(head + row, "utf-8")
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "--repo", str(repo), "--since", "10 years ago",
+         "--base", "main", "--check", str(doc)],
+        capture_output=True, text=True, timeout=120,
+    )
+    assert proc.returncode == 1, proc.stdout
+    assert "MISSING FILES" in proc.stdout
+    assert "ghost.txt" in proc.stdout
+
