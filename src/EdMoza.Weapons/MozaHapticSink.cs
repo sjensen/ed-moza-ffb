@@ -19,7 +19,7 @@ public sealed class MozaHapticSink : IHapticSink
     // refresh advances the variant. Both sit at the approved 30 ms pitch with a deliberately small
     // offset so the two emitters are distinguishable without either one reading as 'too low'
     // (operator 2026-12-22: 45 ms was too low, 30 ms alone had no difference to feel).
-    private static readonly int[] BeamPeriods = { 30, 34 };
+    private static readonly int[] BeamPeriods = { 30, 38 };
     private readonly Dictionary<string, int> _variant = new();
     private readonly Dictionary<string, double> _lastGain = new();
 
