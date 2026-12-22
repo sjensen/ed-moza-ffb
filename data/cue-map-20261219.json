@@ -329,6 +329,18 @@
       "continuous": false,
       "timeout_ms": 0,
       "evidence": "F63 Condor shot id: one pull = one pair (two projectiles). No burst gate: the id only posts on real pulls, and holding the trigger must give a thump per round"
+    },
+    {
+      "event_id": 2195309462,
+      "family": "rail",
+      "size": "medium",
+      "voice": "weapon_rail_fire",
+      "mount": "medium",
+      "kind": "post",
+      "magnitude": 0.75,
+      "continuous": false,
+      "timeout_ms": 0,
+      "evidence": "live tap capture 2026-12-22 (tap.log, 3 completed fires): stage4 2195309462 posts +500 ticks after charge_3 on release; absent on 3 aborted fires (which post charge_2 only). Operator felt buzz on stage2, push on stage3, nothing on stage4."
     }
   ],
   "ignored": [
