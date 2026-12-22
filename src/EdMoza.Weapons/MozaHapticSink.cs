@@ -16,10 +16,10 @@ namespace EdMoza.Weapons;
 public sealed class MozaHapticSink : IHapticSink
 {
     // Two buzz variants for the beam's two emitters: the tap cannot say which emitter is live, so each
-    // refresh advances the variant. Both emitters now run the SAME period (operator 2026-12-22: the
-    // 45 ms variant read as 'just a bit too low'; the 30 ms one was approved, so the alternation is
-    // kept as a mechanism but no longer changes the pitch).
-    private static readonly int[] BeamPeriods = { 30, 30 };
+    // refresh advances the variant. Both sit at the approved 30 ms pitch with a deliberately small
+    // offset so the two emitters are distinguishable without either one reading as 'too low'
+    // (operator 2026-12-22: 45 ms was too low, 30 ms alone had no difference to feel).
+    private static readonly int[] BeamPeriods = { 30, 34 };
     private readonly Dictionary<string, int> _variant = new();
     private readonly Dictionary<string, double> _lastGain = new();
 
