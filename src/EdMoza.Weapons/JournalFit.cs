@@ -33,7 +33,7 @@ public sealed class JournalFit
         if (i.Contains("plasmaaccelerator")) return "plasma";
         if (i.Contains("slugshot") || i.Contains("fragmentcannon")) return "frag";
         if (i.Contains("cannon")) return "cannon";
-        if (i.Contains("missilerack") || i.Contains("torpedo")) return "missile";
+        if (i.Contains("missilerack") || i.Contains("torpedo") || i.Contains("torppylon")) return "missile";
         if (i.Contains("mininglaser")) return "mining";
         return "other";
     }
