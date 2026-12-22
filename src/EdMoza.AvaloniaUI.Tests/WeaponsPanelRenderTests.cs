@@ -122,7 +122,13 @@ public class WeaponsPanelRenderTests
             var cfg = SharedConfig(true);
             var vm = new WeaponsViewModel(() => runtime, () => cfg, () => true, _ => { });
             var view = new WeaponsView { DataContext = vm };
-            var window = new Window { Width = 1200, Height = 800, Content = view };
+            // The family audition buttons moved to the Voices & FFB surface; the status block
+            // stayed on Diagnostics. Mount both, as the two tabs now do.
+            var settings = new WeaponsSettingsView { DataContext = vm };
+            var host = new StackPanel();
+            host.Children.Add(view);
+            host.Children.Add(settings);
+            var window = new Window { Width = 1200, Height = 800, Content = host };
             await HeadlessUiHarness.ShowAndSettleAsync(window);
 
             vm.Refresh();
@@ -142,7 +148,7 @@ public class WeaponsPanelRenderTests
             Assert.Equal(3, vm.Families.Count);
 
             // When ACTIVE the realized audition buttons are rendered AND enabled (finding #3).
-            var auditionButtons = HeadlessUiHarness.Descendants(view)
+            var auditionButtons = HeadlessUiHarness.Descendants(settings)
                 .OfType<Button>().Where(b => b.Tag is string { Length: > 0 }).ToList();
             Assert.Equal(3, auditionButtons.Count);
             Assert.All(auditionButtons, b => Assert.True(b.IsEnabled));
@@ -224,7 +230,11 @@ public class WeaponsPanelRenderTests
 
             var vm = new WeaponsViewModel(() => runtime, () => SharedConfig(true), () => true, _ => { });
             var view = new WeaponsView { DataContext = vm };
-            var window = new Window { Width = 1200, Height = 800, Content = view };
+            var settings = new WeaponsSettingsView { DataContext = vm };
+            var host = new StackPanel();
+            host.Children.Add(view);
+            host.Children.Add(settings);
+            var window = new Window { Width = 1200, Height = 800, Content = host };
             await HeadlessUiHarness.ShowAndSettleAsync(window);
 
             vm.Refresh();
@@ -237,7 +247,7 @@ public class WeaponsPanelRenderTests
             Assert.False(vm.AuditionEnabled);
             Assert.Equal(3, vm.Families.Count);   // family set is still known after a stop
 
-            var buttons = HeadlessUiHarness.Descendants(view)
+            var buttons = HeadlessUiHarness.Descendants(settings)
                 .OfType<Button>().Where(b => b.Tag is string { Length: > 0 }).ToList();
             Assert.Equal(3, buttons.Count);
             Assert.All(buttons, b => Assert.False(b.IsEnabled));   // disabled when the pipeline is off

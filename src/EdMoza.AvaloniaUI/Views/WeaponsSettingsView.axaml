@@ -1,0 +1,127 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="EdMoza.AvaloniaUI.Views.WeaponsSettingsView">
+    <!-- Voices & FFB tab: the weapon voice surface moved out of the removed Weapons tab.
+         It is hosted INSIDE the VoicesFfbView page (which owns the bounded root ScrollViewer),
+         so this control is a plain StackPanel: nesting another ScrollViewer here would measure
+         the page unbounded and break scrolling (the established t_aca9621f pitfall).
+
+         Two sections:
+           HARD POINTS          - the ship's fitted hardpoints, slot/item/family/size, live.
+           PER-WEAPON SETTINGS  - one row per family x size in the live voice profile table:
+                                  voice id (read-only), Level (editable), Test (auditions it).
+
+         Every value comes from the live WeaponsRuntime through the WeaponsViewModel; nothing is
+         hardcoded here. Gold headers, navy page, #C8C8C8 body text per the app theme. -->
+    <StackPanel Spacing="12" Margin="0,0,0,12">
+
+        <!-- ===== Hard points ===== -->
+        <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Hard Points" FontWeight="Bold" Foreground="#D9B462"/>
+                <TextBlock Text="The ship's fitted weapons from the live journal fit — one row per hardpoint, with the size the voice level is keyed on."
+                           TextWrapping="Wrap" FontSize="12" Foreground="#B8B8B8"/>
+
+                <TextBlock Name="HardpointsEmpty" Text="{Binding HardpointsEmptyText}"
+                           IsVisible="{Binding HasNoHardpoints}" FontStyle="Italic"
+                           Foreground="#C8C8C8"/>
+
+                <StackPanel IsVisible="{Binding HasHardpoints}" Spacing="4">
+                    <Grid ColumnDefinitions="190,300,140,100">
+                        <TextBlock Grid.Column="0" Text="Slot" FontWeight="SemiBold" Foreground="#D9B462"/>
+                        <TextBlock Grid.Column="1" Text="Item" FontWeight="SemiBold" Foreground="#D9B462"/>
+                        <TextBlock Grid.Column="2" Text="Family" FontWeight="SemiBold" Foreground="#D9B462"/>
+                        <TextBlock Grid.Column="3" Text="Size" FontWeight="SemiBold" Foreground="#D9B462"/>
+                    </Grid>
+                    <ItemsControl Name="HardpointList" ItemsSource="{Binding Hardpoints}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <!-- Columns MUST match the header grid above exactly. -->
+                                <Grid ColumnDefinitions="190,300,140,100" Margin="0,1">
+                                    <TextBlock Grid.Column="0" Text="{Binding Slot}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Item}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Family}"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding Size}" FontFamily="Consolas,Courier New"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Voice audition (family buttons) ===== -->
+        <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Voice Audition" FontWeight="Bold" Foreground="#D9B462"/>
+                <TextBlock Text="One button per cue family. Pressing one plays that voice through the REAL EffectEngine + MozaHapticSink — the same force path a live shot takes. Every press reports its outcome on the line below: it either played a named voice or states exactly why it did not."
+                           TextWrapping="Wrap" FontSize="12" Foreground="#B8B8B8"/>
+                <ItemsControl ItemsSource="{Binding Families}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Content="{Binding}" Tag="{Binding}" Click="AuditionFamily"
+                                    IsEnabled="{Binding $parent[ItemsControl].DataContext.AuditionEnabled}"
+                                    Margin="0,0,8,8" MinWidth="110"
+                                    ToolTip.Tip="Play this family's voice on the rig now — no flying, no capture."/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Name="AuditionStatusText" Text="{Binding AuditionStatus}"
+                           FontSize="12" Foreground="#C8C8C8" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Per-weapon settings (family x size) ===== -->
+        <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Per-Weapon Settings" FontWeight="Bold" Foreground="#D9B462"/>
+                <TextBlock Text="{Binding VoiceSettingsHelp}" TextWrapping="Wrap"
+                           FontSize="12" Foreground="#B8B8B8"/>
+                <TextBlock Text="{Binding VoiceSettingsEmptyText}" IsVisible="{Binding HasNoVoiceSettings}"
+                           FontStyle="Italic" Foreground="#C8C8C8"/>
+
+                <StackPanel IsVisible="{Binding HasVoiceSettings}" Spacing="4">
+                    <!-- Header and row ColumnDefinitions MUST match exactly:
+                         150 family, 90 size, 320 voice, 130 level, 90 test. -->
+                    <Grid ColumnDefinitions="150,90,320,130,90">
+                        <TextBlock Grid.Column="0" Text="Family" FontWeight="SemiBold" Foreground="#D9B462"/>
+                        <TextBlock Grid.Column="1" Text="Size" FontWeight="SemiBold" Foreground="#D9B462"/>
+                        <TextBlock Grid.Column="2" Text="Voice" FontWeight="SemiBold" Foreground="#D9B462"/>
+                        <TextBlock Grid.Column="3" Text="Level" FontWeight="SemiBold" Foreground="#D9B462"/>
+                        <TextBlock Grid.Column="4" Text="Test" FontWeight="SemiBold" Foreground="#D9B462"/>
+                    </Grid>
+                    <ItemsControl Name="VoiceSettingsList" ItemsSource="{Binding VoiceSettings}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid ColumnDefinitions="150,90,320,130,90" Margin="0,2">
+                                    <TextBlock Grid.Column="0" Text="{Binding Family}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding SizeDisplay}" VerticalAlignment="Center"
+                                               FontFamily="Consolas,Courier New"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Voice}" VerticalAlignment="Center"
+                                               FontFamily="Consolas,Courier New" FontSize="11"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="The cue-map voice id this family x size plays. Read-only: the cue map owns it."/>
+                                    <NumericUpDown Grid.Column="3" Width="120" HorizontalAlignment="Left"
+                                                   Minimum="0" Maximum="1" Increment="0.05"
+                                                   Value="{Binding Level, Mode=TwoWay}"
+                                                   VerticalAlignment="Center"
+                                                   ToolTip.Tip="Voice level (literal force 0.00 - 1.00). Applies hot and is saved to the voice table file."/>
+                                    <Button Grid.Column="4" Content="Test" Width="80"
+                                            Tag="{Binding}" Click="TestVoiceRow"
+                                            IsEnabled="{Binding $parent[ItemsControl].DataContext.AuditionEnabled}"
+                                            ToolTip.Tip="Audition THIS family x size through the real force path."/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

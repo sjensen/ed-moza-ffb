@@ -24,6 +24,23 @@ namespace EdMoza.AvaloniaUI.ViewModels
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
 
+        // ---- Weapons (shared with the Voices & FFB + Configure tabs) --------------
+        // The removed Weapons tab's VM. MainViewModel wires this once at construction; the
+        // Configure tab's enable toggle binds to Weapons.WeaponsEnabled and the Voices & FFB tab
+        // hosts the hardpoint + family x size settings control with this VM as its DataContext.
+        // Null in tests that build ConfigureViewModel alone; every binding is null-safe.
+        private WeaponsViewModel? _weapons;
+        public WeaponsViewModel? Weapons
+        {
+            get => _weapons;
+            set
+            {
+                if (ReferenceEquals(_weapons, value)) return;
+                _weapons = value;
+                OnPropertyChanged();
+            }
+        }
+
         // ---- Live-apply / persist state tracking ----------------------------
         // The UI distinguishes "applied (live)" from "persisted (saved)":
         //   * EDITS flow straight into the shared Config (the live state) and are

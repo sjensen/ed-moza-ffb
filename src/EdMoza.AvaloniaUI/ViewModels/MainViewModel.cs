@@ -666,6 +666,9 @@ namespace EdMoza.AvaloniaUI.ViewModels
             _exitAppOverride = exitAppOverride;
             _installOptionsFactory = installOptionsFactory ?? (() => new UpdateInstallOptions());
             ConfigureViewModel = new ConfigureViewModel(profilesDir);
+            // The removed Weapons tab's VM is shared, not duplicated: Configure binds its enable
+            // toggle to it and Voices & FFB hosts the per-weapon settings control with it.
+            ConfigureViewModel.Weapons = Weapons;
             // t_19d96e04: load the running build's identity once at construction (BEFORE
             // the Diagnostics view binds) from the shipped package's BUILD.txt + MOZA_SDK.dll
             // relative to the exe dir. Never throws; a missing/malformed BUILD.txt just leaves

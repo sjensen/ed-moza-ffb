@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using EdMoza.Weapons;
@@ -66,6 +67,10 @@ namespace EdMoza.AvaloniaUI.ViewModels
         private int _confirmed;
         private int _started;
         private int _stopped;
+        private IReadOnlyList<HardpointRow> _hardpoints = Array.Empty<HardpointRow>();
+        private IReadOnlyList<VoiceSettingRow> _voiceSettings = Array.Empty<VoiceSettingRow>();
+        private string _hardpointsKey = "";
+        private string _voiceSettingsKey = "";
 
         public WeaponsViewModel(
             Func<WeaponsRuntime?> runtime,
@@ -96,12 +101,80 @@ namespace EdMoza.AvaloniaUI.ViewModels
         public string TapLogText { get => _tapLogText; private set { if (_tapLogText != value) { _tapLogText = value; OnPropertyChanged(); } } }
         public string TapAgeText { get => _tapAgeText; private set { if (_tapAgeText != value) { _tapAgeText = value; OnPropertyChanged(); } } }
 
+        private string _auditionStatus = "";
+
         // ---- Voice audition ----
+        /// <summary>
+        /// The outcome of the LAST audition press, verbatim from the runtime: "played &lt;voice&gt; ..."
+        /// or "refused: &lt;exact reason&gt;". Bound under the audition buttons so a press that does not
+        /// play is never silent.
+        /// </summary>
+        public string AuditionStatus
+        {
+            get => _auditionStatus;
+            private set { if (_auditionStatus != value) { _auditionStatus = value; OnPropertyChanged(); } }
+        }
+
         public IReadOnlyList<string> Families
         {
             get => _families;
             private set { _families = value; OnPropertyChanged(); }
         }
+
+        // ---- Hard points (fitted loadout, read from the live fit every tick) ----
+        /// <summary>One row per fitted hardpoint; empty when no fit is known.</summary>
+        public IReadOnlyList<HardpointRow> Hardpoints
+        {
+            get => _hardpoints;
+            private set
+            {
+                if (ReferenceEquals(_hardpoints, value)) return;
+                _hardpoints = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasHardpoints));
+                OnPropertyChanged(nameof(HasNoHardpoints));
+            }
+        }
+
+        public bool HasHardpoints => _hardpoints.Count > 0;
+
+        /// <summary>True when the empty-state line should show (no fit / no weapons in the fit).</summary>
+        public bool HasNoHardpoints => _hardpoints.Count == 0;
+
+        /// <summary>The hardpoints section's empty state (also its caption when nothing is fitted).</summary>
+        public string HardpointsEmptyText => "no loadout detected";
+
+        // ---- Per-weapon settings (family x size of the live voice profile table) ----
+        /// <summary>One editable row per family x size entry in the live voice profile table.</summary>
+        public IReadOnlyList<VoiceSettingRow> VoiceSettings
+        {
+            get => _voiceSettings;
+            private set
+            {
+                if (ReferenceEquals(_voiceSettings, value)) return;
+                _voiceSettings = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasVoiceSettings));
+                OnPropertyChanged(nameof(HasNoVoiceSettings));
+            }
+        }
+
+        public bool HasVoiceSettings => _voiceSettings.Count > 0;
+
+        public bool HasNoVoiceSettings => _voiceSettings.Count == 0;
+
+        /// <summary>The settings table's empty state when the live table has no entries.</summary>
+        public string VoiceSettingsEmptyText =>
+            "the live voice table has no family x size rows (all voices are compiled defaults)";
+
+        /// <summary>
+        /// One-line help under the settings header. It says out loud that a Level belongs to the
+        /// family x size KEY, so two hardpoints of the same family+size share it - the table is not
+        /// a per-hardpoint override, and the panel must not read as one.
+        /// </summary>
+        public string VoiceSettingsHelp =>
+            "Level is keyed by family x size: two hardpoints of the same family and size share one " +
+            "level. A level edit applies hot and is saved to the voice table file.";
 
         // ---- Live counters ----
         public int ShotsSeen { get => _shotsSeen; private set { if (_shotsSeen != value) { _shotsSeen = value; OnPropertyChanged(); } } }
@@ -252,11 +325,49 @@ namespace EdMoza.AvaloniaUI.ViewModels
         }
 
         /// <summary>Trigger one family's voice through the real force path.</summary>
-        public void Audition(string family)
+        public void Audition(string family) => RunAudition(family, "");
+
+        /// <summary>
+        /// Trigger ONE family x size row's voice through the real force path (the settings table's
+        /// Test button). Same deterministic, observable outcome as <see cref="Audition"/>.
+        /// </summary>
+        public void TestVoice(string family, string size) => RunAudition(family, size);
+
+        /// <summary>
+        /// Every audition press goes through here: the outcome is ALWAYS written to
+        /// <see cref="AuditionStatus"/> and the log, so a press that plays nothing says exactly why
+        /// instead of looking dead. The runtime's TryAudition owns the reasons (stopped pipeline,
+        /// no cue map, no cue for the family, no measured envelope).
+        /// </summary>
+        private void RunAudition(string family, string size)
         {
+            var label = string.IsNullOrWhiteSpace(size) ? family : $"{family}/{size}";
             var rt = _runtime();
-            if (rt is null) { _log("weapons: audition skipped - runtime not running"); return; }
-            rt.Audition(family);
+            if (rt is null)
+            {
+                var why = _engineRunning()
+                    ? "the weapons runtime is not available (engine running, weapons DLL missing)"
+                    : "the engine is not running - press Start first";
+                AuditionStatus = $"refused: {why}";
+                _log($"weapons: audition {label} refused - {why}");
+                return;
+            }
+
+            var snap = rt.SnapshotStatus();
+            if (!snap.Active)
+            {
+                var why = string.IsNullOrWhiteSpace(snap.OffReason)
+                    ? "the weapons pipeline is OFF"
+                    : snap.OffReason;
+                AuditionStatus = $"refused: {why}";
+                _log($"weapons: audition {label} refused - {why}");
+                Refresh();
+                return;
+            }
+
+            var outcome = rt.TryAudition(family, size);
+            AuditionStatus = outcome.Message;
+            _log($"weapons: audition {label}: {outcome.Message}");
             Refresh();   // reflect the click's effect on the counters immediately
         }
 
@@ -331,6 +442,8 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 UnmappedEvicted = 0;
                 RefusalRows = Array.Empty<RefusalRow>();
                 RefusalCounts = EmptyCounts();
+                SetHardpoints(null);
+                SetVoiceSettings(null);
                 SetCounters(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
                 return;
             }
@@ -357,9 +470,127 @@ namespace EdMoza.AvaloniaUI.ViewModels
             RefusalRows = snap.Refusals.Select(FormatRefusalRow).ToArray();
             RefusalCounts = BuildCountRows(snap.RefusalCounts);
 
+            SetHardpoints(runtime.Fit);
+            SetVoiceSettings(runtime);
+
             SetCounters(snap.ShotsSeen, snap.CommandsEmitted, snap.Auditions,
                 snap.DuplicatesCollapsed, snap.Unmapped, snap.RateCapped, snap.Suppressed,
                 snap.Confirmed, snap.Started, snap.Stopped);
+        }
+
+        private void SetHardpoints(JournalFit? fit)
+        {
+            var weapons = fit?.Weapons ?? Array.Empty<JournalFit.Weapon>();
+            var key = $"{fit?.Ship}|{fit?.ShipName}|" +
+                      string.Join(";", weapons.Select(w => $"{w.Slot},{w.Item},{w.Family},{w.Size}"));
+            if (key == _hardpointsKey) return;
+            _hardpointsKey = key;
+            Hardpoints = weapons
+                .Select(w => new HardpointRow(w.Slot, w.Item, w.Family, w.Size))
+                .ToArray();
+        }
+
+        private void SetVoiceSettings(WeaponsRuntime? rt)
+        {
+            var entries = rt?.Table?.Entries ?? Array.Empty<VoiceProfile>();
+            // The table is keyed family x size; a malformed file with a repeated key must still
+            // yield ONE row per key (last wins, exactly like the table's own resolver).
+            var distinct = entries
+                .GroupBy(p => (p.Family, p.Size))
+                .Select(g => g.Last())
+                .ToArray();
+            var key = BuildSettingsKey(rt, distinct);
+            if (key == _voiceSettingsKey) return;
+            _voiceSettingsKey = key;
+
+            VoiceSettings = rt is null || distinct.Length == 0
+                ? Array.Empty<VoiceSettingRow>()
+                : distinct
+                    .Select(p => new VoiceSettingRow(
+                        p.Family, p.Size, rt.VoiceIdFor(p.Family, p.Size), p.Gain, ApplyLevel))
+                    .ToArray();
+        }
+
+        /// <summary>The row callback seam: an edit applies through <see cref="SetLevel"/>.</summary>
+        private void ApplyLevel(string family, string size, double gain) => SetLevel(family, size, gain);
+
+        private static string BuildSettingsKey(WeaponsRuntime? rt, IEnumerable<VoiceProfile> entries)
+            => rt is null
+                ? ""
+                : string.Join(";", entries.Select(p =>
+                    $"{p.Family}|{p.Size}|{p.Gain:R}|{rt.VoiceIdFor(p.Family, p.Size) ?? ""}"));
+
+        /// <summary>
+        /// Apply one Level edit: rebuild the table with the new gain, apply it LIVE through
+        /// <see cref="WeaponsRuntime.ApplyVoices"/> (no restart), then write the table back to
+        /// <see cref="WeaponsRuntime.TablePath"/> with the table's own serializer so it survives a
+        /// restart. The write happens even if the live apply is refused (pipeline stopped) — the
+        /// operator's number is still kept for the next start, and the log says which half failed.
+        /// </summary>
+        public bool SetLevel(string family, string size, double gain)
+        {
+            var rt = _runtime();
+            if (rt is null)
+            {
+                _log($"weapons: level {family}/{size} not saved - the weapons runtime is not available");
+                return false;
+            }
+
+            var table = rt.Table;
+            if (table is null)
+            {
+                _log($"weapons: level {family}/{size} not saved - the voice table is not loaded");
+                return false;
+            }
+
+            var clamped = Math.Round(Math.Clamp(gain, 0.0, 1.0), 3);
+            var entries = table.Entries.ToList();
+            var idx = entries.FindIndex(p => p.Family == family && p.Size == size);
+            if (idx < 0)
+            {
+                _log($"weapons: level {family}/{size} not saved - no such family x size row");
+                return false;
+            }
+            if (Math.Abs(entries[idx].Gain - clamped) < 1e-9) return true;
+
+            entries[idx] = entries[idx] with { Gain = clamped };
+            var next = VoiceProfileTable.FromProfiles(entries);
+
+            // Advance the settings cache key BEFORE the apply, so the next refresh tick sees the
+            // table it already rendered and does not rebuild every row under the operator's edit.
+            _voiceSettingsKey = BuildSettingsKey(rt, entries
+                .GroupBy(p => (p.Family, p.Size)).Select(g => g.Last()));
+
+            var applied = rt.ApplyVoices(next) is not null;
+            var saved = PersistVoices(rt.TablePath, next);
+
+            _log($"weapons: level {family}/{size} = {clamped:0.000} " +
+                 $"({(applied ? "applied hot" : "live apply refused")}, {(saved ? "saved" : "NOT saved")})");
+            return applied && saved;
+        }
+
+        /// <summary>Write the whole table through the table's own operator-facing serializer.</summary>
+        private bool PersistVoices(string path, VoiceProfileTable table)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                _log("weapons: voices table path is blank - level kept in memory only");
+                return false;
+            }
+            try
+            {
+                var dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                var tmp = path + ".tmp";
+                File.WriteAllText(tmp, table.ToConfigJson());
+                File.Move(tmp, path, overwrite: true);   // atomic swap: no half-written table
+                return true;
+            }
+            catch (Exception e)
+            {
+                _log($"weapons: voices table write failed ({e.Message}) - level kept in memory only");
+                return false;
+            }
         }
 
         private static RefusalRow FormatRefusalRow(RefusalEntry e) => new(

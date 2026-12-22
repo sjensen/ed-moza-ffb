@@ -82,11 +82,6 @@ namespace EdMoza.AvaloniaUI.Views
             WeaponsOffReason.Text = vm.OffReason;
         }
 
-        private void AuditionFamily(object? sender, RoutedEventArgs e)
-        {
-            if (sender is Button { Tag: string family }) _vm?.Audition(family);
-        }
-
         private void ResetCounters(object? sender, RoutedEventArgs e) => _vm?.ResetCounters();
     }
 }

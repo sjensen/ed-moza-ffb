@@ -51,6 +51,24 @@
                 </StackPanel>
             </Border>
 
+            <!-- Weapons Haptics (moved from the removed Weapons tab): the engine gate that used to
+                 live in that panel's Controls block. The toggle writes the same shared
+                 Config.Weapons.Enabled the bridge's PollConfigChanges tick applies live. Pipeline
+                 status and counters are on Diagnostics; per-weapon voices/levels on Voices & FFB. -->
+            <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Weapons Haptics" FontWeight="Bold"/>
+                    <TextBlock Text="Master switch for weapon haptic cues. Applied live through the same config path as every other setting — no restart. Live pipeline status and counters are on the Diagnostics tab; per-weapon voices and levels are on Voices &amp; FFB."
+                               TextWrapping="Wrap" FontSize="12" Foreground="#B8B8B8"/>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Text="Weapons enabled" VerticalAlignment="Center" Width="140"/>
+                        <CheckBox Name="WeaponsEnabledCheck" VerticalAlignment="Center"
+                                  IsChecked="{Binding Weapons.WeaponsEnabled, Mode=TwoWay}"
+                                  ToolTip.Tip="Enable weapon haptic cues (applies hot while the engine runs)."/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <!-- Telemetry Directory -->
             <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
                 <StackPanel Spacing="8">
