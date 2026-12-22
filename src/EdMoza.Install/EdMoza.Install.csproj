@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>EdMoza.Install</AssemblyName>
+    <RootNamespace>EdMoza.Install</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The twelve-state vocabulary and the ring header reader already exist in the weapons
+         diagnostics assembly; the installer reuses them instead of defining a second set of
+         state tags that could drift. -->
+    <ProjectReference Include="..\EdMoza.Weapons\EdMoza.Weapons.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EdMoza.Install.Tests" />
+  </ItemGroup>
+
+</Project>
