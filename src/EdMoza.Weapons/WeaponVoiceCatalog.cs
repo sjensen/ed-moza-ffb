@@ -28,7 +28,7 @@ public static class WeaponVoiceCatalog
             ["cannon_feed"]    = ("sine",     0.35, 120, 40),
             ["frag"]           = ("constant", 0.90, 65,  200),    // cannon punch, shorter: same force, less of it (operator)
             ["plasma"]         = ("constant", 0.80, 350, 200),
-            ["rail"]           = ("constant", 0.60, 95,  200),  // release punches like the cannon (operator), not a 260 ms shove
+            ["rail"]           = ("sine",     0.55, 140, 25),   // discharge as a low rumble, not a directional kick: NHOE renders weapon shots as 20/52 Hz sines and tolerates the event offset that a sharp punch reads as "late" (operator 2026-12-22)
             ["rail_charge"]    = ("sine",     0.50, 150, 20),  // one pulse per charge event; 60 ms at low level was below the felt floor (aborts buzzed nothing)   // one 90 ms stage of the three-step charge ladder (operator: 3 buzzes, rising, then the punch)
             ["missile"]        = ("ramp",     0.60, 220, 200),    // push must finish before the missile is away (operator)
             ["beam"]           = ("sine",     0.35, 410, 50),
