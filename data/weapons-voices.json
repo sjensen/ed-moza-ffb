@@ -155,7 +155,7 @@
     {
       "family": "multicannon",
       "size": "huge",
-      "gain": 0.75,
+      "gain": 0.66,
       "shape": "sine",
       "durationMs": 90,
       "dirY": 18000
@@ -163,7 +163,7 @@
     {
       "family": "multicannon",
       "size": "large",
-      "gain": 0.5,
+      "gain": 0.44,
       "shape": "sine",
       "durationMs": 90,
       "dirY": 18000
@@ -171,7 +171,7 @@
     {
       "family": "multicannon",
       "size": "medium",
-      "gain": 0.34,
+      "gain": 0.3,
       "shape": "sine",
       "durationMs": 90,
       "dirY": 18000
@@ -179,7 +179,7 @@
     {
       "family": "multicannon",
       "size": "small",
-      "gain": 0.23,
+      "gain": 0.2,
       "shape": "sine",
       "durationMs": 90,
       "dirY": 18000
