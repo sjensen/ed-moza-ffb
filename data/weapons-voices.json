@@ -2,30 +2,67 @@
   "voices": [
     {
       "family": "beam",
-      "size": "large",
-      "gain": 0.64,
+      "size": "huge",
+      "gain": 0.43,
       "shape": "sine",
       "durationMs": 500,
-      "dirY": 0,
-      "tail": null
+      "dirY": 0
     },
     {
-      "family": "plasma",
+      "family": "beam",
       "size": "large",
-      "gain": 0.25,
-      "shape": "constant",
-      "durationMs": 350,
-      "dirY": 18000,
-      "tail": null
+      "gain": 0.4,
+      "shape": "sine",
+      "durationMs": 500,
+      "dirY": 0
     },
     {
-      "family": "frag",
+      "family": "beam",
+      "size": "medium",
+      "gain": 0.37,
+      "shape": "sine",
+      "durationMs": 500,
+      "dirY": 0
+    },
+    {
+      "family": "beam",
+      "size": "small",
+      "gain": 0.34,
+      "shape": "sine",
+      "durationMs": 500,
+      "dirY": 0
+    },
+    {
+      "family": "burst",
+      "size": "huge",
+      "gain": 1.0,
+      "shape": "sine",
+      "durationMs": 70,
+      "dirY": 0
+    },
+    {
+      "family": "burst",
       "size": "large",
+      "gain": 0.75,
+      "shape": "sine",
+      "durationMs": 70,
+      "dirY": 0
+    },
+    {
+      "family": "burst",
+      "size": "medium",
       "gain": 0.5,
-      "shape": "constant",
-      "durationMs": 200,
-      "dirY": 18000,
-      "tail": null
+      "shape": "sine",
+      "durationMs": 70,
+      "dirY": 0
+    },
+    {
+      "family": "burst",
+      "size": "small",
+      "gain": 0.34,
+      "shape": "sine",
+      "durationMs": 70,
+      "dirY": 0
     },
     {
       "family": "cannon",
@@ -33,8 +70,31 @@
       "gain": 0.5,
       "shape": "constant",
       "durationMs": 95,
-      "dirY": 18000,
-      "tail": null
+      "dirY": 18000
+    },
+    {
+      "family": "cannon",
+      "size": "large",
+      "gain": 0.33,
+      "shape": "constant",
+      "durationMs": 95,
+      "dirY": 18000
+    },
+    {
+      "family": "cannon",
+      "size": "medium",
+      "gain": 0.22,
+      "shape": "constant",
+      "durationMs": 95,
+      "dirY": 18000
+    },
+    {
+      "family": "cannon",
+      "size": "small",
+      "gain": 0.15,
+      "shape": "constant",
+      "durationMs": 95,
+      "dirY": 18000
     },
     {
       "family": "cannon_feed",
@@ -42,26 +102,39 @@
       "gain": 0.25,
       "shape": "sine",
       "durationMs": 120,
-      "dirY": 18000,
-      "tail": null
+      "dirY": 18000
     },
     {
-      "family": "pulse",
-      "size": "medium",
+      "family": "frag",
+      "size": "large",
       "gain": 0.5,
-      "shape": "sine",
-      "durationMs": 60,
-      "dirY": 0,
-      "tail": null
+      "shape": "constant",
+      "durationMs": 200,
+      "dirY": 18000
     },
     {
-      "family": "burst",
+      "family": "frag",
+      "size": "medium",
+      "gain": 0.34,
+      "shape": "constant",
+      "durationMs": 200,
+      "dirY": 18000
+    },
+    {
+      "family": "frag",
       "size": "small",
-      "gain": 0.25,
-      "shape": "sine",
-      "durationMs": 70,
-      "dirY": 0,
-      "tail": null
+      "gain": 0.23,
+      "shape": "constant",
+      "durationMs": 200,
+      "dirY": 18000
+    },
+    {
+      "family": "missile",
+      "size": "large",
+      "gain": 0.37,
+      "shape": "constant",
+      "durationMs": 250,
+      "dirY": 18000
     },
     {
       "family": "missile",
@@ -69,17 +142,15 @@
       "gain": 0.25,
       "shape": "constant",
       "durationMs": 250,
-      "dirY": 18000,
-      "tail": null
+      "dirY": 18000
     },
     {
-      "family": "multicannon",
-      "size": "large",
-      "gain": 0.5,
-      "shape": "sine",
-      "durationMs": 90,
-      "dirY": 18000,
-      "tail": null
+      "family": "missile",
+      "size": "small",
+      "gain": 0.17,
+      "shape": "constant",
+      "durationMs": 250,
+      "dirY": 18000
     },
     {
       "family": "multicannon",
@@ -87,8 +158,87 @@
       "gain": 0.75,
       "shape": "sine",
       "durationMs": 90,
-      "dirY": 18000,
-      "tail": null
+      "dirY": 18000
+    },
+    {
+      "family": "multicannon",
+      "size": "large",
+      "gain": 0.5,
+      "shape": "sine",
+      "durationMs": 90,
+      "dirY": 18000
+    },
+    {
+      "family": "multicannon",
+      "size": "medium",
+      "gain": 0.34,
+      "shape": "sine",
+      "durationMs": 90,
+      "dirY": 18000
+    },
+    {
+      "family": "multicannon",
+      "size": "small",
+      "gain": 0.23,
+      "shape": "sine",
+      "durationMs": 90,
+      "dirY": 18000
+    },
+    {
+      "family": "plasma",
+      "size": "huge",
+      "gain": 0.38,
+      "shape": "constant",
+      "durationMs": 350,
+      "dirY": 18000
+    },
+    {
+      "family": "plasma",
+      "size": "large",
+      "gain": 0.25,
+      "shape": "constant",
+      "durationMs": 350,
+      "dirY": 18000
+    },
+    {
+      "family": "plasma",
+      "size": "medium",
+      "gain": 0.17,
+      "shape": "constant",
+      "durationMs": 350,
+      "dirY": 18000
+    },
+    {
+      "family": "pulse",
+      "size": "huge",
+      "gain": 1.0,
+      "shape": "sine",
+      "durationMs": 60,
+      "dirY": 0
+    },
+    {
+      "family": "pulse",
+      "size": "large",
+      "gain": 0.75,
+      "shape": "sine",
+      "durationMs": 60,
+      "dirY": 0
+    },
+    {
+      "family": "pulse",
+      "size": "medium",
+      "gain": 0.5,
+      "shape": "sine",
+      "durationMs": 60,
+      "dirY": 0
+    },
+    {
+      "family": "pulse",
+      "size": "small",
+      "gain": 0.34,
+      "shape": "sine",
+      "durationMs": 60,
+      "dirY": 0
     },
     {
       "family": "rail",
@@ -96,17 +246,7 @@
       "gain": 0.6,
       "shape": "constant",
       "durationMs": 95,
-      "dirY": 18000,
-      "tail": null
-    },
-    {
-      "family": "burst",
-      "size": "medium",
-      "gain": 0.5,
-      "shape": "sine",
-      "durationMs": 70,
-      "dirY": 0,
-      "tail": null
+      "dirY": 18000
     }
   ]
 }
