@@ -51,8 +51,11 @@ public static class WeaponVoiceCatalog
         var steps = new List<VoiceStep>();
         for (var i = 0; i < 6; i++)
         {
-            steps.Add(new VoiceStep("sine", mag, 30, 25, "y", DirY: dirY));
-            steps.Add(new VoiceStep("constant", 0.0, 30, 0, "y", DirY: dirY));
+            // 20 ms sine period = 50 Hz carrier; 24 ms on / 24 ms off = 20.8 Hz envelope.
+            // Was 25 ms / 30-30 (40 Hz carrier, 16.7 Hz envelope) - the 16.7 Hz envelope is in the
+            // desk-shaking band, so the operator asked for it raised (2026-12-22, large beam).
+            steps.Add(new VoiceStep("sine", mag, 24, 20, "y", DirY: dirY));
+            steps.Add(new VoiceStep("constant", 0.0, 24, 0, "y", DirY: dirY));
         }
         return steps;
     }
