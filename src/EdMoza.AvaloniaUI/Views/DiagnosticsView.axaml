@@ -229,6 +229,12 @@
           </StackPanel>
         </Border>
 
+        <!-- Weapons pipeline (moved from the removed Weapons tab): status badge, cue map / fit /
+             tap log, live counters and the unmapped-event report. DataContext is the live
+             WeaponsViewModel. The per-weapon voices/levels live on Voices & FFB; the enable
+             toggle on Configure. -->
+        <views:WeaponsView Name="WeaponsPipelineView" DataContext="{Binding Weapons}"/>
+
         <!-- W18 (t_db9ab802): attribution refusal reasons — last N refused events with reason
              code/counts and a Clear action. DataContext is the live WeaponsViewModel so every
              row comes from the WeaponsRuntime snapshot. -->

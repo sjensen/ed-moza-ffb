@@ -227,10 +227,11 @@ public class WeaponsPanelSurfaceTests
     }
 
     [Fact]
-    public void Audition_ContinuousFamily_WhileLiveRunning_NeverKillsTheLiveVoice()
+    public void Audition_ContinuousFamily_WhileLiveRunning_RestrikesInsteadOfSilentlyRefreshing()
     {
         // No loadout: the mount binder is absent, so a real beam tap plays the SAME voice id the
-        // audition uses (weapon_beam_medium) — this is the exact collision the review reproduced.
+        // audition uses (weapon_beam_medium). A Test press is a deliberate operator action, so it
+        // must be FELT: the old path let the scheduler swallow it as a refresh and nothing played.
         var sandbox = TestRepo.Sandbox("audition-collision",
             tapName: "tap.log",
             tapLines: new[] { TestRepo.TapLine(1, 1000, 201, 1) });   // beam cue (continuous start)
@@ -244,18 +245,12 @@ public class WeaponsPanelSurfaceTests
         Assert.Equal(1, Plays(sink, "weapon_beam_medium"));
         Assert.True(runtime.Scheduler!.IsRunning("weapon_beam_medium"));
 
-        // Audition the SAME continuous voice while it is live-firing.
+        // Audition the SAME continuous voice while it is live-firing: it must re-strike, not vanish.
         Assert.Equal("weapon_beam_medium", runtime.Audition("beam"));
-        Assert.True(Plays(sink, "weapon_beam_medium") == 1,
-            "audition of a running voice must not re-strike"); // still one play
-
-        // Wait past the audition hold window: the audition must NOT have scheduled a release of a
-        // voice it did not start, so the live beam survives (and no stop was ever issued).
-        Thread.Sleep(1200);
-        Assert.True(runtime.Scheduler.IsRunning("weapon_beam_medium"),
-            "the live beam must survive an audition of the same continuous voice");
-        Assert.True(Stops(sink, "weapon_beam_medium") == 0,
-            "an audition must never stop a live voice");
+        Assert.Equal(2, Plays(sink, "weapon_beam_medium"));
+        Assert.Equal(1, Stops(sink, "weapon_beam_medium"));   // the held instance was released
+        Assert.True(runtime.Scheduler.IsRunning("weapon_beam_medium"));   // the new instance is live
+        Assert.Contains(log, l => l.Contains("re-struck", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -333,6 +328,83 @@ public class WeaponsPanelSurfaceTests
         Assert.True(runtime.Inert);
         Assert.Null(runtime.Audition("pulse"));
         Assert.Empty(sink.Entries);
+    }
+
+    // ---- deterministic, observable audition outcomes (fix for "sometimes works") -------------
+
+    [Fact]
+    public void TryAudition_StoppedRuntime_ReturnsAReasonInsteadOfSilence()
+    {
+        var sandbox = TestRepo.Sandbox("audition-stopped",
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaMixedLoadout);
+        var sink = new RecordingSink();
+        using var runtime = Start(Options(sandbox), TestRepo.NewEngine(), sink, new List<string>());
+        runtime.Stop();
+
+        var outcome = runtime.TryAudition("pulse", "medium");
+
+        Assert.False(outcome.Played);
+        Assert.Null(outcome.Voice);
+        Assert.Contains("stopped", outcome.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(sink.Entries);
+    }
+
+    [Fact]
+    public void TryAudition_UnknownFamily_NamesTheFamilyAndPlaysNothing()
+    {
+        var sandbox = TestRepo.Sandbox("audition-no-family",
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaMixedLoadout);
+        var sink = new RecordingSink();
+        using var runtime = Start(Options(sandbox), TestRepo.NewEngine(), sink, new List<string>());
+
+        var outcome = runtime.TryAudition("not_a_family", "medium");
+
+        Assert.False(outcome.Played);
+        Assert.Contains("not_a_family", outcome.Message);
+        Assert.Empty(sink.Entries);
+    }
+
+    [Fact]
+    public void TryAudition_PlaysAndNamesTheVoice()
+    {
+        var sandbox = TestRepo.Sandbox("audition-named",
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaMixedLoadout);
+        var sink = new RecordingSink();
+        using var runtime = Start(Options(sandbox), TestRepo.NewEngine(), sink, new List<string>());
+
+        var outcome = runtime.TryAudition("pulse", "medium");
+
+        Assert.True(outcome.Played);
+        Assert.Equal("weapon_pulse_medium", outcome.Voice);
+        Assert.Contains("played weapon_pulse_medium", outcome.Message);
+        Assert.Equal(1, Plays(sink, "weapon_pulse_medium"));
+    }
+
+    [Fact]
+    public void TryAudition_AfterALongQuiet_StampsTheCurrentClock_NotTheStaleTapTick()
+    {
+        // Root cause of the "sometimes works" presses: the audition was stamped with the last tap
+        // event's game tick. After >600 ms of quiet that stamp was already past the scheduler's
+        // silence expiry, so the next idle tick stopped the audition — nothing felt.
+        var sandbox = TestRepo.Sandbox("audition-clock",
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaMixedLoadout,
+            tapName: "tap.log",
+            tapLines: new[] { TestRepo.TapLine(1, 1000, 101, 1) });
+        var sink = new RecordingSink();
+        using var runtime = Start(Options(sandbox), TestRepo.NewEngine(), sink, new List<string>());
+        runtime.Step();                       // last tap tick = 1000
+        Thread.Sleep(800);                    // then the stream goes quiet, well past the 600 ms expiry
+
+        var outcome = runtime.TryAudition("pulse", "medium");
+
+        Assert.True(outcome.Played, outcome.Message);
+        var play = sink.Entries.Last(e => e.Action == "play" && e.Voice == "weapon_pulse_medium");
+        Assert.True(play.AtMs >= 1600,
+            $"audition stamped {play.AtMs} ms; it must use the current clock, not the stale tap tick 1000");
     }
 
     private static void WaitFor(Func<bool> condition, TimeSpan timeout)

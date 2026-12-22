@@ -314,42 +314,136 @@ public sealed partial class WeaponsRuntime : IDisposable
     /// stale tap stream must still read as stale) and do NOT increment <see cref="CommandCount"/>;
     /// they only bump <see cref="AuditionCount"/>. Returns the voice id played, or null if the
     /// family is not in the map / the runtime is off.
+    ///
+    /// Prefer <see cref="TryAudition"/> from the UI: this overload cannot say WHY nothing played.
     /// </summary>
-    public string? Audition(string family)
-    {
-        if (_stopped || _map is null || _scheduler is null || _weaponRuntime is null) return null;
-        var cue = RepresentativeCue(family);
-        if (cue is null) { _log?.Invoke($"weapons: audition '{family}' - no such family"); return null; }
+    public string? Audition(string family) => AuditionCore(family, null).Voice;
 
-        long atMs = Math.Max(_lastTickMs, 0);
+    /// <summary>
+    /// Voice audition for ONE family x size (the settings table's Test button). The cue is chosen
+    /// from the map's cues of that family AT THAT SIZE; when the map carries no cue for the size
+    /// the family's representative cue is played instead, so the operator still hears the voice
+    /// this row's level tunes. Same force path and counter rules as <see cref="Audition(string)"/>.
+    /// Returns the voice id played, or null when the family is not in the map / the runtime is off.
+    /// </summary>
+    public string? Audition(string family, string size) => AuditionCore(family, size).Voice;
+
+    /// <summary>
+    /// One audition's outcome. <see cref="Played"/> is TRUE only when this press actually submitted
+    /// a NEW voice (a re-press of a voice that is already held counts as not played, so the caller
+    /// must say so). <see cref="Message"/> is always non-empty: it names the voice and shape that
+    /// played, or exactly why nothing did. The UI shows this line verbatim, so a press can never
+    /// look dead without stating its reason.
+    /// </summary>
+    public readonly record struct AuditionOutcome(bool Played, string? Voice, string Message);
+
+    /// <summary>
+    /// The voice id a family x size audition plays (exact size when the map has one, otherwise the
+    /// family's representative cue). Null when the family has no cue at all. This is the id the
+    /// settings table shows in its read-only Voice column, so what is shown is what is played.
+    /// </summary>
+    public string? VoiceIdFor(string family, string size)
+        => _map is null ? null : SelectCue(family, size)?.Voice;
+
+    /// <summary>
+    /// Deterministic, observable audition (fix for the "sometimes works" presses): every call
+    /// returns an outcome that either names the voice it played or states the exact refusal. It also
+    /// timestamps the audition on the runtime's CURRENT condition clock, not the last tap event's
+    /// game tick — the old stamp left an audition after &gt;600 ms of quiet already past its
+    /// scheduler expiry, so the very next idle tick stopped it and the press felt dead.
+    /// </summary>
+    public AuditionOutcome TryAudition(string family, string size)
+    {
+        if (_stopped)
+            return new(false, null, "refused: the weapons pipeline is stopped - press Start first");
+        if (_map is null)
+            return new(false, null, "refused: the cue map is not loaded (weapons pipeline OFF)");
+        if (_scheduler is null || _weaponRuntime is null)
+            return new(false, null, "refused: the weapons engine is not built yet - retry in a moment");
+
+        var cue = SelectCue(family, size);
+        if (cue is null)
+            return new(false, null, $"refused: no cue for family '{family}' in the cue map");
+
+        var atMs = NowMs();
         var hit = new WeaponHit(atMs, cue.EventId, 0, cue.Voice, cue.Family, cue.Size,
             cue.Continuous ? "start" : cue.Kind, cue.Magnitude, "fired");
         var cmd = VoicePlan.Plan(hit);
-        if (cmd is null) { _log?.Invoke($"weapons: audition '{family}' - no plan"); return null; }
+        if (cmd is null)
+            return new(false, null, $"refused: family '{cue.Family}' has no measured envelope in VoicePlan");
 
         bool started = _scheduler.Submit(cmd.Value);
         _auditionCount++;
-        _log?.Invoke(started
-            ? $"weapons: audition '{family}' started {cmd.Value.Voice} ({cmd.Value.Shape})"
-            : $"weapons: audition '{family}' skipped - {cmd.Value.Voice} already live, untouched");
+        var restruck = false;
+        if (!started)
+        {
+            // A deliberate operator Test must be FELT. The scheduler's "already running" refresh
+            // rule exists for live shots re-posting the same continuous voice; for an audition it
+            // would swallow the press. Release the voice this audition is about to play, then
+            // submit again, so the press always re-strikes.
+            _scheduler.Release(cmd.Value.Voice, atMs);
+            started = _scheduler.Submit(cmd.Value);
+            restruck = started;
+        }
 
-        // Only release a voice this call STARTED. If the voice is already running (real fire), the
-        // submit was swallowed as a refresh and a release here would kill the live beam — don't.
-        if (started && cmd.Value.Shape == "continuous")
+        if (!started)
+        {
+            var dead = $"not played: {cmd.Value.Voice} could not be started (the curator refused it) - check the log";
+            _log?.Invoke($"weapons: audition '{family}' {dead}");
+            return new(false, cmd.Value.Voice, dead);
+        }
+
+        _log?.Invoke(restruck
+            ? $"weapons: audition '{family}' re-struck {cmd.Value.Voice} ({cmd.Value.Shape})"
+            : $"weapons: audition '{family}' started {cmd.Value.Voice} ({cmd.Value.Shape})");
+
+        // Only release a voice this call STARTED. If the voice was already running (real fire), it
+        // was released and re-started above, so this call owns the new instance.
+        if (cmd.Value.Shape == "continuous")
             ScheduleAuditionRelease(cmd.Value.Voice, atMs);
-        return cue.Voice;
+
+        var sizeTag = string.IsNullOrWhiteSpace(size) ? "" : $" [{cue.Size}]";
+        return new(true, cmd.Value.Voice,
+            restruck
+                ? $"played {cmd.Value.Voice}{sizeTag} (re-struck; it was already held)"
+                : $"played {cmd.Value.Voice}{sizeTag} ({cmd.Value.Shape}, gain {cmd.Value.Gain:0.00})");
     }
 
     /// <summary>
-    /// The single most representative cue of a family for audition: prefer the literal 'fire'/'discharge'
-    /// cue (rail's staged charge is a ramp toward the discharge, not the shot the operator wants to
-    /// evaluate), otherwise the strongest single shot in the family (e.g. burst medium over small).
-    /// Deterministic tie-break: the first such cue in map order. Null when the family is absent.
+    /// The runtime's current condition clock in tap-tick milliseconds: the last tap tick plus the
+    /// wall time elapsed since that event. This is the same clock <see cref="IdleTick"/> expires
+    /// voices on, so an audition timestamp is always CURRENT instead of pinned to a stale event.
     /// </summary>
-    private Cue? RepresentativeCue(string family)
+    private long NowMs()
+        => _lastTickMs + Math.Max(0, (long)(DateTime.UtcNow - _lastEventWall).TotalMilliseconds);
+
+    private AuditionOutcome AuditionCore(string family, string? size)
+    {
+        var outcome = TryAudition(family, size ?? "");
+        return outcome;
+    }
+
+    /// <summary>
+    /// The single most representative cue of a family (or of one size of it) for audition: prefer
+    /// the literal 'fire'/'discharge' cue (rail's staged charge is a ramp toward the discharge, not
+    /// the shot the operator wants to evaluate), otherwise the strongest single shot in the set
+    /// (e.g. burst medium over small). Deterministic tie-break: the first such cue in map order.
+    /// Null when the family is absent. When <paramref name="size"/> names a size the map carries,
+    /// only cues of that size are considered; otherwise every cue of the family is.
+    /// </summary>
+    private Cue? SelectCue(string family, string? size)
     {
         var cues = _map?.Cues.Where(c => c.Family == family).ToList();
         if (cues is null || cues.Count == 0) return null;
+
+        if (!string.IsNullOrWhiteSpace(size) && size != VoiceProfile.AnySize)
+        {
+            var sized = cues
+                .Where(c => string.Equals(c.Size, size, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (sized.Count > 0) cues = sized;
+        }
+
         var fire = cues.FirstOrDefault(c => c.Voice.EndsWith("_fire", StringComparison.Ordinal));
         if (fire is not null) return fire;
         return cues.MaxBy(c => c.Magnitude) ?? cues[0];

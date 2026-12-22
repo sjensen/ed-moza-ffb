@@ -151,6 +151,12 @@
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="16,8,16,8">
 
+            <!-- Weapons (moved from the removed Weapons tab): the live hardpoint list and the
+                 family x size voice/level table. DataContext is the WeaponsViewModel through
+                 ConfigureViewModel.Weapons, wired by MainViewModel. It sits INSIDE this page's
+                 root ScrollViewer, so the control itself is a plain StackPanel. -->
+            <local:WeaponsSettingsView DataContext="{Binding Weapons}"/>
+
             <!-- Master Gain -->
             <Border BorderBrush="#333333" BorderThickness="1" Padding="12,8" Margin="0,0,0,12">
                 <StackPanel Spacing="8">
