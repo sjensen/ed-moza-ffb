@@ -17,10 +17,12 @@ A commit is attributed to a card id from, in order:
 
 1. a `t_<8 hex>` id in the commit subject;
 2. commits unique to a `wt/<card-id>` branch;
-3. delivery notes/`commits` recorded in the card run metadata on the board DB (read-only);
-4. the recorded delivery commits for the early `W1`/`W2`/`W3` cards and the `W14`/`W15`/`W16` subject tags.
+3. commits a merged `wt/<card-id>` branch brought in, read from the merge commit's parent (the merge *message* is never used, because merge subjects also name review cards that authored no commits);
+4. delivery notes/`commits` recorded in the card run metadata on the board DB (read-only), plus the `W1`/`W2`/`W3` delivery commits and the `W14`/`W15`/`W16` subject tags.
 
-Merge commits are excluded. Review/QA cards that did not author commits are excluded. The card list below is "cards that touched the file", including rework cards; direct maintenance commits that name no card are not attributed to any card (26 of the multi-card files also have such unattributed commits in the window).
+Merge commits contribute no file touches and no rows. Review/QA cards that did not author commits are excluded. The card list below is "cards that touched the file", including rework cards; direct maintenance commits that name no card are not attributed to any card (38 of the multi-card files also have such unattributed commits in the window).
+
+Rule 4 is not reproducible from git in CI, so the checker does not rely on it to protect a row: it also refuses to let this table **lose** a row whose path anything in the window still touched, or lose a card id from a surviving row unless that row retires it explicitly (`retired: t_xxxxxxxx` in the note). That removal check reads the committed copy of this table on the `feature/weapon-haptics` ref, so a deletion is reported even when history can no longer name the card. A row may drop out only once nothing in the window touches its path.
 
 ## Files touched by more than one card (last 30 days)
 

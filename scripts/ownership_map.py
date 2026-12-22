@@ -12,6 +12,19 @@ result with the table in ``docs/FILE-OWNERSHIP.md``.
         print the table rows to paste into the doc
     python3 scripts/ownership_map.py --check --since "60 days ago"
 
+Two checks run on ``--check``, and either one failing means exit 1:
+
+* **attribution** - the table must contain the rows history derives, with a card
+  for every card that touched the file;
+* **removal** - the table may not lose a row, or lose a card id from a surviving
+  row, compared with the committed copy on the base branch.  A row may only
+  drop out once nothing in the window touches its path; a card id may only drop
+  out when the row declares ``retired: t_xxxxxxxx``.  This is what keeps the
+  guard fail-closed: attribution depends on refs and on card ids in commit
+  subjects, so some rows cannot be re-derived in every checkout, and a guard
+  that only compared the table with a derivation that cannot see a row would
+  pass on a deletion of that row.
+
 Attribution order (same rules as the document header):
 
 1. a ``t_<8 hex>`` card id in the commit subject;
@@ -46,6 +59,7 @@ class Derivation:
     commits: int = 0
     unattributed_commits: int = 0
     merge_attributed_commits: int = 0
+    touched_paths: set[str] = field(default_factory=set)
 
     def multi_card(self) -> dict[str, list[str]]:
         return {f: sorted(cards) for f, cards in self.files.items() if len(cards) > 1}
@@ -207,7 +221,10 @@ def derive(repo: Path, since: str = "30 days ago", base: str = DEFAULT_BASE) -> 
             current_cards = cards
             continue
         path = line.strip()
-        if not path or not current_cards:
+        if not path:
+            continue
+        result.touched_paths.add(path)
+        if not current_cards:
             continue
         result.files.setdefault(path, set()).update(current_cards)
     result.commits = seen_commits
@@ -265,6 +282,79 @@ def diff(derived: dict[str, list[str]], documented: dict[str, list[str]]) -> Dri
     return drift
 
 
+CANONICAL_DOC = "docs/FILE-OWNERSHIP.md"
+RETIRED_RE = re.compile(r"retired:(.*)$", re.IGNORECASE)
+
+
+def load_baseline(repo: Path, ref: str, doc_path: Path) -> str | None:
+    """The committed copy of the map at ``ref``, or None when it is not there.
+
+    The derivation can only report files it can still attribute.  Where a card's
+    commits have lost every durable marker (merged branch, no card id in the
+    subject) the derived table simply omits that row, so a deletion of it would
+    move nothing and the guard would pass.  The committed map on the base branch
+    is the independent record of what must not disappear.
+    """
+    try:
+        rel = doc_path.resolve().relative_to(repo).as_posix()
+    except ValueError:
+        rel = CANONICAL_DOC  # a copy under test still describes the same map
+    try:
+        return _git(repo, "show", f"{ref}:{rel}")
+    except RuntimeError:
+        return None
+
+
+def parse_retired(markdown: str) -> dict[str, set[str]]:
+    """Card ids a row explicitly retires, via ``retired: t_xxxx, t_yyyy``.
+
+    Dropping a card from a row is the one removal that history can never
+    distinguish from a mistake, because the very reason it dropped is that its
+    commits stopped being attributable.  So it has to be declared in the row's
+    note; an undeclared removal is drift.
+    """
+    retired: dict[str, set[str]] = {}
+    for row in _table_rows(markdown):
+        cells = [c.strip() for c in row.strip("|").split("|")]
+        if len(cells) < 2:
+            continue
+        path = cells[0].strip("`").strip()
+        if not path or set(path) <= set("-: ") or path.lower() == "file":
+            continue
+        ids: set[str] = set()
+        for cell in cells[2:]:
+            for match in RETIRED_RE.finditer(cell):
+                ids |= {f"t_{m.group(1)}" for m in CARD_RE.finditer(match.group(1))}
+        if ids:
+            retired[path] = ids
+    return retired
+
+
+def removal_drift(
+    baseline: str,
+    documented: dict[str, list[str]],
+    retired: dict[str, set[str]],
+    touched: set[str],
+) -> tuple[list[str], dict[str, list[str]], list[str]]:
+    """What the current map lost relative to the committed one.
+
+    A row may disappear only when nothing in the window touched its path any
+    more (that is the row ageing out).  A card id may disappear from a surviving
+    row only when the row retires it explicitly.
+    """
+    was = parse_doc(baseline)
+    gone_files = [p for p in sorted(was) if p not in documented and p in touched]
+    aged_out = [p for p in sorted(was) if p not in documented and p not in touched]
+    gone_cards: dict[str, list[str]] = {}
+    for path, cards in sorted(was.items()):
+        if path not in documented:
+            continue
+        dropped = sorted(set(cards) - set(documented[path]) - retired.get(path, set()))
+        if dropped:
+            gone_cards[path] = dropped
+    return gone_files, gone_cards, aged_out
+
+
 HEADER_COUNTS_RE = re.compile(
     r"(\d+)\s+non-merge commits,\s*(\d+)\s+files touched by more than one card"
 )
@@ -312,6 +402,17 @@ def main(argv: Iterable[str] | None = None) -> int:
     )
     parser.add_argument("--check", metavar="MAP_MD", help="verify the doc table against history")
     parser.add_argument("--emit", action="store_true", help="print derived table rows")
+    parser.add_argument(
+        "--baseline",
+        metavar="REF",
+        help=f"ref holding the committed map that rows may not be deleted from "
+        f"(default: the --base ref, currently {DEFAULT_BASE})",
+    )
+    parser.add_argument(
+        "--no-baseline",
+        action="store_true",
+        help="skip the removal check against the committed map (history-only verdict)",
+    )
     parser.add_argument("--quiet", action="store_true", help="print nothing on success")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
@@ -330,6 +431,21 @@ def main(argv: Iterable[str] | None = None) -> int:
         documented = parse_doc(markdown)
         drift = diff(derived, documented)
         header_problems = header_count_drift(markdown, derivation.commits, len(derived))
+        baseline_ref = args.baseline or args.base
+        baseline_md = None if args.no_baseline else load_baseline(repo, baseline_ref, doc_path)
+        baseline_rows = parse_doc(baseline_md) if baseline_md is not None else {}
+        aged_out: list[str] = []
+        if baseline_md is not None:
+            gone_files, gone_cards, aged_out = removal_drift(
+                baseline_md, documented, parse_retired(markdown), derivation.touched_paths
+            )
+            for path in gone_files:
+                if path not in drift.missing_files:
+                    drift.missing_files.append(path)
+            drift.missing_files.sort()
+            for path, cards in gone_cards.items():
+                merged = sorted(set(drift.missing_cards.get(path, [])) | set(cards))
+                drift.missing_cards[path] = merged
         if not args.quiet:
             print(
                 f"derived {len(derived)} multi-card files from {derivation.commits} commits "
@@ -337,6 +453,16 @@ def main(argv: Iterable[str] | None = None) -> int:
                 f"{derivation.merge_attributed_commits} recovered from merged wt/<card> branches); "
                 f"{len(documented)} rows in {doc_path}"
             )
+            if baseline_md is None:
+                print(f"note: no committed map at {baseline_ref}; removals not checked", file=sys.stderr)
+        if aged_out:
+            print(
+                "note: rows dropped from the map whose path nothing in the window touched "
+                "(allowed to age out):",
+                file=sys.stderr,
+            )
+            for path in aged_out:
+                print(f"  {path}", file=sys.stderr)
         if drift.doc_only_cards:
             print(
                 "note: rows whose card ids the two attribution rules cannot reproduce "
@@ -348,7 +474,8 @@ def main(argv: Iterable[str] | None = None) -> int:
         if drift.missing_files:
             print("MISSING FILES (touched by >1 card, absent from the table):")
             for path in drift.missing_files:
-                print(f"  {path}\t{', '.join(derived[path])}")
+                cards = derived.get(path) or baseline_rows.get(path) or []
+                print(f"  {path}\t{', '.join(cards)}")
         if drift.missing_cards:
             print("MISSING CARD IDS (file is listed, but a card that touched it is not):")
             for path, cards in drift.missing_cards.items():
