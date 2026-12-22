@@ -164,3 +164,54 @@ def test_cli_emit_prints_rows(repo: Path):
     )
     assert proc.returncode == 0
     assert "| `a.txt` | `t_aaaaaaaa`, `t_bbbbbbbb` |" in proc.stdout
+
+
+def _merged_wt_branch(repo: Path, merge_subject: str) -> None:
+    """main: a.txt by t_aaaaaaaa; wt/t_cccccccc adds an id-less a.txt commit; merge."""
+    commit(repo, "a.txt", "feat: base (t_aaaaaaaa)")
+    git(repo, "checkout", "-q", "-b", "wt/t_cccccccc")
+    commit(repo, "a.txt", "feat: no id in subject")
+    git(repo, "checkout", "-q", "main")
+    commit(repo, "b.txt", "feat: main only (t_aaaaaaaa)")
+    git(repo, "merge", "-q", "--no-ff", "-m", merge_subject, "wt/t_cccccccc")
+
+
+def test_merge_commit_inherits_card_ids_of_the_merged_branch(repo: Path):
+    """A merged wt/<card> branch still attributes the commits it brought in.
+
+    Once the branch is an ancestor of the base, ``rev-list <branch> --not base``
+    is empty, so the branch rule alone can never attribute a merged branch.  The
+    merge commit records the fold, and its second parent is the branch tip.
+    """
+    _merged_wt_branch(repo, "merge: work (t_cccccccc) — PASS review t_dddddddd")
+    derived = om.derive(repo, since="10 years ago", base="main")
+    assert derived.multi_card() == {"a.txt": ["t_aaaaaaaa", "t_cccccccc"]}
+    assert derived.unattributed_commits == 0
+    assert derived.merge_attributed_commits == 1
+
+
+def test_merge_does_not_inherit_ids_of_cards_named_in_the_merge_subject(repo: Path):
+    """Only the merged branch's card is inherited — not every id in the subject.
+
+    Review/QA cards are named in merge subjects (``— PASS review t_xxxxxxxx``)
+    but author no commits; inheriting them would mark every merged file
+    multi-card and manufacture drift.
+    """
+    _merged_wt_branch(repo, "merge: work (t_cccccccc) — PASS review t_dddddddd")
+    derived = om.derive(repo, since="10 years ago", base="main")
+    touched = set().union(*derived.files.values())
+    assert "t_dddddddd" not in touched
+    assert derived.files["b.txt"] == {"t_aaaaaaaa"}
+
+
+def test_merge_of_a_non_card_branch_attributes_nothing(repo: Path):
+    commit(repo, "a.txt", "feat: base (t_aaaaaaaa)")
+    git(repo, "checkout", "-q", "-b", "side")
+    commit(repo, "a.txt", "feat: side, no id")
+    git(repo, "checkout", "-q", "main")
+    git(repo, "merge", "-q", "--no-ff", "-m", "merge: side (t_bbbbbbbb)", "side")
+    derived = om.derive(repo, since="10 years ago", base="main")
+    assert derived.unattributed_commits == 1
+    assert derived.merge_attributed_commits == 0
+    assert "a.txt" not in derived.multi_card()
+

@@ -15,10 +15,14 @@ result with the table in ``docs/FILE-OWNERSHIP.md``.
 Attribution order (same rules as the document header):
 
 1. a ``t_<8 hex>`` card id in the commit subject;
-2. a commit reachable only from a ``wt/<card-id>`` branch.
+2. a commit reachable only from a ``wt/<card-id>`` branch;
+3. a commit a ``wt/<card-id>`` branch tip brought in through a merge
+   (the branch rule cannot see these: once merged, the branch is an ancestor
+   of the base, so ``rev-list <branch> --not <base>`` is empty).
 
 Anything else is an unattributed maintenance commit and never creates a row.
-Merge commits are excluded.
+Merge commits are excluded — they contribute no file touches and no rows; a
+merge is only read to learn *which* card's branch it folded in.
 """
 from __future__ import annotations
 
@@ -41,6 +45,7 @@ class Derivation:
     files: dict[str, set[str]] = field(default_factory=dict)
     commits: int = 0
     unattributed_commits: int = 0
+    merge_attributed_commits: int = 0
 
     def multi_card(self) -> dict[str, list[str]]:
         return {f: sorted(cards) for f, cards in self.files.items() if len(cards) > 1}
@@ -95,6 +100,80 @@ def branch_unique_commits(repo: Path, base: str) -> dict[str, set[str]]:
     return mapping
 
 
+def wt_branch_tips(repo: Path) -> dict[str, set[str]]:
+    """commit sha -> card ids of ``wt/<card-id>`` branch tips at that commit.
+
+    Local and remote refs of the same card collapse to one id; a sha that is
+    the tip of two *different* cards is kept as a set so the caller can refuse
+    to guess.
+    """
+    out = _git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes")
+    tips: dict[str, set[str]] = {}
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) != 2:
+            continue
+        ref, sha = parts
+        match = BRANCH_CARD_RE.search(ref)
+        if match:
+            tips.setdefault(sha, set()).add(match.group(1))
+    return tips
+
+
+def merged_branch_commits(repo: Path, since: str = "30 days ago") -> dict[str, set[str]]:
+    """commit sha -> card of the ``wt/<card-id>`` branch a merge folded in.
+
+    ``branch_unique_commits`` can only see branches that are *not* merged: once
+    a branch is an ancestor of the base, ``rev-list <branch> --not <base>`` is
+    empty and every id-less commit on it becomes invisible.  The merge commit
+    still records the fold, and its second (or later) parent is the tip of the
+    branch that was merged.  When that parent is exactly a ``wt/<card-id>``
+    tip, the commits reachable from it but not from the first parent were
+    authored on that card's branch.
+
+    The merge *subject* is deliberately not used to pick the card: merge
+    subjects name review/QA cards too (``— PASS review t_xxxxxxxx``), and those
+    author no commits.  Inheriting them would mark every merged file multi-card
+    and manufacture drift.
+    """
+    tips = wt_branch_tips(repo)
+    if not tips:
+        return {}
+    try:
+        out = _git(
+            repo,
+            "log",
+            "--all",
+            f"--since={since}",
+            "--merges",
+            "--pretty=format:%H%x09%P",
+        )
+    except RuntimeError:
+        return {}
+    mapping: dict[str, set[str]] = {}
+    for line in out.splitlines():
+        if not line.strip():
+            continue
+        sha, _, parent_list = line.partition("\t")
+        parents = parent_list.split()
+        if len(parents) < 2:
+            continue
+        first, sides = parents[0], parents[1:]
+        for side in sides:
+            cards = tips.get(side, set())
+            if len(cards) != 1:
+                # Tip of no card branch, or ambiguous (two cards at one sha):
+                # attribute nothing rather than over-attribute.
+                continue
+            try:
+                shas = _git(repo, "rev-list", side, "--not", first)
+            except RuntimeError:
+                continue
+            for commit in shas.split():
+                mapping.setdefault(commit, set()).update(cards)
+    return mapping
+
+
 def derive(repo: Path, since: str = "30 days ago", base: str = DEFAULT_BASE) -> Derivation:
     log = _git(
         repo,
@@ -107,6 +186,7 @@ def derive(repo: Path, since: str = "30 days ago", base: str = DEFAULT_BASE) -> 
         "--date=short",
     )
     unique_to = branch_unique_commits(repo, base)
+    merged = merged_branch_commits(repo, since)
     result = Derivation()
     current_cards: set[str] = set()
     seen_commits = 0
@@ -117,6 +197,11 @@ def derive(repo: Path, since: str = "30 days ago", base: str = DEFAULT_BASE) -> 
             seen_commits += 1
             cards = {f"t_{m.group(1)}" for m in CARD_RE.finditer(subject)}
             cards |= unique_to.get(sha[:40], set())
+            if not cards:
+                inherited = merged.get(sha[:40], set())
+                if inherited:
+                    cards = set(inherited)
+                    result.merge_attributed_commits += 1
             if not cards:
                 result.unattributed_commits += 1
             current_cards = cards
@@ -248,7 +333,9 @@ def main(argv: Iterable[str] | None = None) -> int:
         if not args.quiet:
             print(
                 f"derived {len(derived)} multi-card files from {derivation.commits} commits "
-                f"({derivation.unattributed_commits} unattributed); {len(documented)} rows in {doc_path}"
+                f"({derivation.unattributed_commits} unattributed, "
+                f"{derivation.merge_attributed_commits} recovered from merged wt/<card> branches); "
+                f"{len(documented)} rows in {doc_path}"
             )
         if drift.doc_only_cards:
             print(

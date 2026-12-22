@@ -28,14 +28,18 @@ Merge commits are excluded. Review/QA cards that did not author commits are excl
 |---|---|---|
 | `.github/workflows/ci.yml` | `t_6da02fdb`, `t_b3fe07b8` | Shared CI workflow: batch edits into one card, declare the path, and keep the ownership-map drift job green. |
 | `data/cue-map-20261219.json` | `t_164a891b`, `t_6da02fdb` | Cue map data is single-writer: one card owns the map per pass; change it with scripts/build-cue-map.py, never hand-edit from a non-data card. |
-| `docs/FILE-OWNERSHIP.md` | `t_870dd9b1`, `t_b3fe07b8`, `t_cf045e18`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
+| `docs/FILE-OWNERSHIP.md` | `t_870dd9b1`, `t_b3fe07b8`, `t_cf045e18`, `t_d5da28a9`, `t_ea37558b` | Shared document: batch edits into one card and declare the path. |
 | `docs/STORY-TEMPLATE.md` | `t_4b80baf0`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
 | `docs/TOOLING-AND-ENVIRONMENT.md` | `t_1613ac09`, `t_164a891b`, `t_91b7005a`, `t_cf045e18`, `t_d5da28a9`, `t_ea1c11b8` | Shared environment/tooling doc: batch deploy, runtime-path, or tool changes into one card and declare the path. |
 | `docs/WEAPON-ENGINE-STATUS.md` | `t_164a891b`, `t_6da02fdb` | Engine status doc: only the active engine card updates it; other cards add evidence to their own result. |
+| `docs/WEAPON-HAPTICS-DESIGN-R3.md` | `t_6da02fdb`, `t_cf045e18` | As-built design doc: the engine card owns the tap/ring/cue/voice sections, the install card owns the W4 install/lifecycle section; declare the path before editing. |
 | `fixtures/tap/anaconda-operator-20261220-evidence.tapcap` | `t_435679a9`, `t_6da02fdb` | Source file with multiple card writers: declare the path and merge serially. |
 | `fixtures/tap/anaconda-operator-20261220a.tapcap` | `t_435679a9`, `t_6da02fdb` | Source file with multiple card writers: declare the path and merge serially. |
+| `scripts/ownership_map.py` | `t_b3fe07b8`, `t_ea37558b` | Shared drift guard: one card owns a change to the derivation per pass; declare the path and never relax the check to get green. |
 | `scripts/package-release.sh` | `t_1613ac09`, `t_91b7005a` | Shared tooling: one card owns the change per pass; declare the path. |
 | `scripts/test_verify_release_package.py` | `t_1613ac09`, `t_ea1c11b8` | Shared tooling: one card owns the change per pass; declare the path. |
+| `scripts/tests/test_ownership_map.py` | `t_b3fe07b8`, `t_ea37558b` | Shared test: the synthetic-repo attribution rules; declare the path before editing. |
+| `scripts/tests/test_ownership_map_real.py` | `t_b3fe07b8`, `t_ea37558b` | Shared test: the real-document drift gate; assertions may only be strengthened. |
 | `scripts/verify-package.sh` | `t_1613ac09`, `t_91b7005a` | Shared tooling: one card owns the change per pass; declare the path. |
 | `scripts/verify-release-package.py` | `t_1613ac09`, `t_ea1c11b8` | Shared tooling: one card owns the change per pass; declare the path. |
 | `src/EdMoza.AvaloniaUI.Tests/RefusalReasonsViewTests.cs` | `t_db9ab802`, `t_e279e9ee` | UI tests for refusal-reasons view; follow the refusal-reasons owning card. |

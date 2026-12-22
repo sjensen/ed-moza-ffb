@@ -15,6 +15,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "ownership_map.py"
 DOC = ROOT / "docs" / "FILE-OWNERSHIP.md"
@@ -76,6 +78,45 @@ def test_removed_card_id_is_reported_as_drift(tmp_path: Path):
     proc = run_check(altered)
     assert proc.returncode == 1, proc.stdout
     assert "MISSING CARD IDS" in proc.stdout
+
+
+def _data_row_indexes(lines: list[str]) -> list[int]:
+    start = _first_data_row_index(lines)
+    indexes = []
+    for i in range(start, len(lines)):
+        if not lines[i].strip().startswith("|"):
+            break
+        indexes.append(i)
+    assert indexes, "the real doc must contain data rows"
+    return indexes
+
+
+@pytest.mark.parametrize("where", ["first", "middle", "last"])
+def test_removed_row_at_any_position_is_reported_as_drift(tmp_path: Path, where: str):
+    """Deletion detection must not be limited to the first data row."""
+    lines = DOC.read_text(encoding="utf-8").splitlines()
+    indexes = _data_row_indexes(lines)
+    idx = {"first": indexes[0], "middle": indexes[len(indexes) // 2], "last": indexes[-1]}[where]
+    dropped_path = lines[idx].split("|")[1].strip().strip("`")
+    altered = tmp_path / "FILE-OWNERSHIP.md"
+    altered.write_text("\n".join(lines[:idx] + lines[idx + 1 :]) + "\n", encoding="utf-8")
+
+    proc = run_check(altered)
+    assert proc.returncode == 1, proc.stdout
+    assert "MISSING FILES" in proc.stdout
+    assert dropped_path in proc.stdout
+
+
+def test_every_documented_row_is_reproducible_from_history():
+    """No row may be kept alive only by an attribution gap.
+
+    A row the derivation cannot reproduce is a row whose deletion the guard
+    could never see, so the guard must not report one.
+    """
+    proc = run_check(DOC)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "cannot reproduce" not in proc.stderr, proc.stderr
+    assert "OK: ownership table matches git history" in proc.stdout
 
 
 def test_hardcoded_header_counts_must_match_the_checker(tmp_path: Path):
