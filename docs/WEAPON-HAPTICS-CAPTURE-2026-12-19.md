@@ -255,3 +255,36 @@ structure at all.
 - Object ids are session-scoped: they must be re-learned per game launch, not persisted as constants.
 - Whether engineering (thermal vent, efficient) changes ids at all — untested, and the reason to keep a
   baseline capture per fit.
+
+## Cannon size discrimination — alternating test, 2026-12-22
+
+Method: operator fired small, large, small, large on the Anaconda with nothing else. The
+alternation is what makes it unambiguous — shots 1/3/5 are one mount, 2/4 the other.
+
+**Small cannon — single layer:**
+```
+3707292169  obj …299968  az 0.0
+```
+
+**Large cannon — multi layer:**
+```
+3707292169 + 3709041249 + 3975300138  obj …760768  az ±90
+2451328951                            obj …320640
+```
+
+So the discriminator is LAYER COUNT / OBJECT, not the event id: the small cannon posts one
+id on one object, the large posts three ids across objects. `3707292169` is shared by both,
+which is why keying on it alone collapses them.
+
+**Why the sizes felt identical:** the cue map routes `3707292169` -> `weapon_cannon_huge` and
+IGNORES `3709041249` / `3975300138` as a "duplicate shot layer". Those ignored layers are
+precisely what distinguishes the large cannon. Every cannon shot therefore played the one
+huge voice.
+
+**Routing that follows from this:** resolve the mount from the game_object (session-scoped,
+learned at runtime from the Loadout), then play `weapon_cannon_<size>`. Do not key on the
+shared `3707292169`.
+
+**Caveat:** the tap.log is a rolling append file that retains events from earlier game
+sessions. Filter by tick_ms against the current session start before analysing, or a marker
+seq will pull in hours of stale events and make the pattern unreadable.
