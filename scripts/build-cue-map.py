@@ -71,15 +71,17 @@ CUES = [
     (1853915439, "multicannon", "huge", "weapon_multicannon_huge", 0.85, False, 0,
      f"{FDL}: huge MC alone, paired layer"),
 
-    # Rail: three-stage charge then discharge; the stages are separate cues so the voice can ramp.
-    (1719607939, "rail", "medium", "weapon_rail_charge_1", 0.30, False, 0,
-     f"{KRAIT}: charge stage 1 (t=250 ms)"),
-    (2816368454, "rail", "medium", "weapon_rail_charge_2", 0.45, False, 0,
+    # Rail: staged charge then discharge. The stages are separate cues so the voice can ramp.
+    # NOTE: charge stage 1 (1719607939) is deliberately NOT mapped — the ladder is felt from
+    # stage 2. The discharge (2195309462) was missing from the shipped map until 2026-12-22,
+    # which made the gun buzz on the charge and go silent on the shot; magnitudes below are the
+    # operator-tuned values from the shipped map, not the original capture estimates.
+    (2816368454, "rail", "medium", "weapon_rail_charge_2", 0.80, False, 0,
      f"{KRAIT}: charge stage 2 (t=297 ms)"),
-    (2812560341, "rail", "medium", "weapon_rail_charge_3", 0.60, False, 0,
+    (2812560341, "rail", "medium", "weapon_rail_charge_3", 0.95, False, 0,
      f"{KRAIT}: charge stage 3 (t=703 ms)"),
-    (2195309462, "rail", "medium", "weapon_rail_fire", 0.70, False, 0,
-     f"{KRAIT}: discharge (t=1203 ms)"),
+    (2195309462, "rail", "medium", "weapon_rail_fire", 0.75, False, 0,
+     f"{KRAIT}: discharge (t=1203 ms); re-confirmed live 2026-12-22 — fires only on a completed shot, absent on aborts"),
 
     # Burst lasers on the FDL (medium). Separate capture, so a distinct size entry.
     (913527109, "burst", "medium", "weapon_burst_medium", 0.55, False, 0,

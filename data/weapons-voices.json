@@ -93,9 +93,9 @@
     {
       "family": "rail",
       "size": "medium",
-      "gain": 0.25,
+      "gain": 0.6,
       "shape": "constant",
-      "durationMs": 260,
+      "durationMs": 95,
       "dirY": 18000,
       "tail": null
     },
