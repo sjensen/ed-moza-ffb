@@ -73,7 +73,7 @@ public static class WeaponVoiceCatalog
     {
         foreach (var family in Families.Keys)
             if (voice.Contains(family, StringComparison.Ordinal))
-                return family == "beam" ? 20 : 50;
+                return family == "beam" ? 30 : 50;
         return 50;
     }
 
