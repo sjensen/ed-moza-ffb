@@ -114,6 +114,29 @@ public sealed record JournalEvent(string EventName, Dictionary<string, JsonEleme
         return null;
     }
 
+    /// <summary>
+    /// Whether this journal line moves the player into or out of an SRV, for the
+    /// Ship/SRV memory pointer-set lock. Returns:
+    ///   true  — an <c>Embark</c> whose <c>SRV</c> flag is true: the player is now
+    ///           driving the SRV. This is the ONLY evidence of a RE-board (climbing
+    ///           back into an SRV that was already deployed), which the journal
+    ///           reports as Embark with no LaunchSRV at all.
+    ///   false — an <c>Embark</c> whose <c>SRV</c> flag is false: back in the ship.
+    ///   null  — not an Embark, or no boolean SRV flag on the line.
+    /// Without this, a session that boards a deployed SRV leaves the mode tracker on
+    /// Ship, the SRV read uses the ship pointer set, the sanity gate rejects the
+    /// wrong cell and every motion channel reads NaN.
+    /// </summary>
+    public bool? SrvFlag()
+    {
+        if (Json.TryGetValue("SRV", out var srv))
+        {
+            if (srv.ValueKind == JsonValueKind.True) return true;
+            if (srv.ValueKind == JsonValueKind.False) return false;
+        }
+        return null;
+    }
+
     private double EstimateSourceTimestamp()
     {
         // Fallback: use file mtime (not read time) for timestamp estimation
@@ -204,7 +227,16 @@ public sealed class JournalTailer : IDisposable
     /// </summary>
     public static IEnumerable<string> EventNamesBefore(TailPosition upTo)
     {
-        var names = new List<string>();
+        foreach (var e in EventsBefore(upTo)) yield return e.Name;
+    }
+
+    /// <summary>As <see cref="EventNamesBefore"/>, but carrying each line's Embark SRV
+    /// flag so the seed can restore SRV mode for a RE-board (Embark SRV=true emits no
+    /// LaunchSRV). Name-only replay cannot tell "back in the SRV" from "back in the
+    /// ship", which left the tracker on Ship and every motion channel reading NaN.</summary>
+    public static IEnumerable<(string Name, bool? Srv)> EventsBefore(TailPosition upTo)
+    {
+        var names = new List<(string Name, bool? Srv)>();
         if (upTo is null || string.IsNullOrEmpty(upTo.Source)) return names;
         FileInfo fi;
         try { fi = new FileInfo(upTo.Source); }
@@ -239,7 +271,7 @@ public sealed class JournalTailer : IDisposable
             try
             {
                 var ev = JournalEvent.FromLine(line, upTo.Source, 0);
-                if (!string.IsNullOrEmpty(ev.EventName)) names.Add(ev.EventName);
+                if (!string.IsNullOrEmpty(ev.EventName)) names.Add((ev.EventName, ev.SrvFlag()));
             }
             catch (Exception) { /* malformed line is not evidence */ }
         }
