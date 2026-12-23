@@ -336,3 +336,34 @@ needed to prove the binding works.
 
 NOTE: object ids are session-scoped. 2470649297920 is valid only for this game session and
 must be re-learned on the next launch.
+
+## Large cannon isolated capture — 2026-12-22 evening (same session)
+
+Immediately after the small-cannon burst, operator fired the LARGE cannon
+(LargeHardpoint2, hpt_cannon_fixed_large) alone, nothing else, ~1 s cadence.
+
+Result — 10 events, ALL on a second, distinct emitter object:
+
+    obj=2470649322240   az ~-90  (5x -89.9, 2x -90.0, 1x -89.5, 1x -87.2; one stray +89.7)
+
+### TWO-SIZE COMPARISON — SAME HULL, SAME SESSION, SAME EVENT ID
+
+| cannon | emitter object      | azimuth | voice played (observed) |
+|--------|---------------------|---------|--------------------------|
+| small  | 2470649297920       | ~ +90   | weapon_cannon_huge       |
+| large  | 2470649322240       | ~ -90   | weapon_cannon_huge       |
+
+Both fire event id `3707292169`. Both currently play `weapon_cannon_huge`.
+
+CONCLUSION: the discriminator works and is unambiguous on this hull. Two sizes of the same
+family, sharing one event id, separate cleanly by emitter object AND happen to sit at
+opposite azimuths (+90 vs -90). Attribution by game_object resolves them; attribution by
+event id cannot.
+
+This is the two-size evidence the attribution card required. The binding logic can now be
+written and validated against: small -> 2470649297920, large -> 2470649322240.
+
+Both bursts in one continuous firing sequence, so the session-tick filter is safe across
+both (275260031 .. 275351062).
+
+Session-scoped: these two object ids are valid only for this game session.
