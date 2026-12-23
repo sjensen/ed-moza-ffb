@@ -580,3 +580,39 @@ Operator: "another successful session. Only issue was a long left push that last
 - Observed: __atmo_drag spawned MANY distinct blocks (11,21,62,27,55,6,57,41...) each held hundreds of seconds — orphaned-block pattern (stuck-force class) worth watching, but it's a spring (reactive), not a directional left push.
 - Prime suspect for a felt ~60s LEFT push: memory thrust X/sway channel decoding a wrong-but-readable offset leaf (stale chain vs 4.4.2.1) → phantom constant lateral force. Standing fix = memscan data-fix-import (re-verify 4.4.2.1 chain into cli/ + gui/ Offsets XML, no code change).
 - Status: ⏸ TRIAGE — needs memscan re-verify against 4.4.2.1 (operator flies one lateral drift) to confirm/deny offset drift before any change.
+
+## 2026-12-22 — SRV motion read NaN: Embark SRV=true never locked SRV mode
+
+**Build:** live `edmoza-live-20261221-1100` (hot-patched `EdMoza.Harness.dll` from `f95d65c`)
+**Operator report:** "the sway and other forces are reading nan for the srv".
+
+**Not an offset problem.** Every SRV motion chain in the shipped
+`EliteDangerous64_Offsets.xml` matches Wagnard's 2026-12-17 set byte for byte, so the
+chains were correct. The `autoUpdateOffsets` feed had nothing to fix.
+
+**Root cause — the mode lock.** `VehicleModeTracker` moved to `VehicleMode.Srv` only on
+the `LaunchSRV` journal event. Re-boarding an ALREADY DEPLOYED SRV emits
+`Embark SRV=true` and **no `LaunchSRV` at all**, so the tracker stayed on Ship. The
+reader then resolved the SHIP Sway/Surge/Heave chains while the operator sat in the SRV,
+read the wrong cell, `SanityLimits` correctly rejected it as implausible, and
+`MemoryMotionSource.Field()` returned NaN by design — silence, not a crash.
+
+Journal proof (`Journal.2026-12-22T224015.01.log`): `LoadGame` 03:40:55,
+`Embark SRV=true` 03:42:08, `Disembark` 03:42:57, `Embark SRV=true` 03:44:13 — and no
+`LaunchSRV` anywhere in that file. The SRV had been deployed at 03:26:47 in the
+PREVIOUS session, so that session never saw a LaunchSRV.
+
+Log proof: across all four `bridge.log` rotation files, `chain=[6073E38,10,10,20...]`
+(the Odyssey SRV chain prefix) appears **zero times**. The SRV pointer set was never
+used for a single read. The only NaNs in the logs were the 16:48 `addr=0x0` burst with
+the game closed — the documented shutdown path, not drift.
+
+**Fix (`f95d65c`):** `JournalEvent.SrvFlag()` exposes the Embark SRV flag;
+`VehicleModeTracker.HandleEvent(eventName, srv)` maps `SRV=true` -> Srv,
+`SRV=false` -> Ship, missing flag -> unchanged; `LiveBridge` passes it on the live path
+and on the journal-history seed, so a restart while seated in the SRV also recovers SRV
+mode. Three regression tests added; harness suite 607 passed / 0 failed.
+
+**Lesson:** vehicle mode MUST come from every journal event that names the vehicle, not
+just the launch event. `Embark` is the re-board path and is the common case when a
+session opens with an SRV already on the surface.
