@@ -41,6 +41,39 @@ public class VehicleModeTrackerTests
     }
 
     [Fact]
+    public void Embark_SrvTrue_Tracks_SRV_Without_LaunchSRV()
+    {
+        // Re-boarding an ALREADY DEPLOYED SRV emits Embark SRV=true and NO LaunchSRV.
+        // Before this was handled the tracker stayed on Ship, the SRV read used the
+        // ship pointer set and every motion channel read NaN (2026-12-22 live bug:
+        // Embark SRV=true at 03:42 and 03:44, no LaunchSRV anywhere in that file).
+        var t = new VehicleModeTracker();
+        t.HandleEvent("LoadGame");
+        Assert.Equal(VehicleMode.Ship, t.Current);
+        t.HandleEvent("Embark", srv: true);
+        Assert.Equal(VehicleMode.Srv, t.Current);
+    }
+
+    [Fact]
+    public void Embark_SrvFalse_Returns_To_Ship()
+    {
+        var t = new VehicleModeTracker();
+        t.HandleEvent("Embark", srv: true);
+        Assert.Equal(VehicleMode.Srv, t.Current);
+        t.HandleEvent("Embark", srv: false);
+        Assert.Equal(VehicleMode.Ship, t.Current);
+    }
+
+    [Fact]
+    public void Embark_Without_SrvFlag_Leaves_Mode_Unchanged()
+    {
+        var t = new VehicleModeTracker();
+        t.HandleEvent("Embark", srv: true);
+        t.HandleEvent("Embark");           // no flag: proves nothing, must not flip
+        Assert.Equal(VehicleMode.Srv, t.Current);
+    }
+
+    [Fact]
     public void Docked_Returns_To_Ship()
     {
         var t = new VehicleModeTracker();
