@@ -146,28 +146,6 @@
       "evidence": "krait capture 2026-12-19 (tap-mc-rail.log): large MC paired layer"
     },
     {
-      "event_id": 608798395,
-      "family": "multicannon",
-      "size": "huge",
-      "voice": "weapon_multicannon_huge",
-      "kind": "post",
-      "magnitude": 0.85,
-      "continuous": false,
-      "timeout_ms": 0,
-      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log): huge MC alone, ~250 ms cycle"
-    },
-    {
-      "event_id": 1853915439,
-      "family": "multicannon",
-      "size": "huge",
-      "voice": "weapon_multicannon_huge",
-      "kind": "post",
-      "magnitude": 0.85,
-      "continuous": false,
-      "timeout_ms": 0,
-      "evidence": "fer-de-lance capture 2026-12-19 (tap-burst-laser.log): huge MC alone, paired layer"
-    },
-    {
       "event_id": 913527109,
       "family": "burst",
       "size": "medium",
@@ -457,6 +435,16 @@
       "event_id": 3975300138,
       "reason": "same shot, second voice - the cannon fires several ids on one press and each one played",
       "evidence": "operator 2026-12-20: 'the cannon is still giving me 2 thumps and it is too strong'"
+    },
+    {
+      "event_id": 608798395,
+      "reason": "mislabelled as multicannon/huge; not a multicannon",
+      "evidence": "Present ONLY in tap-anaconda-mixed.log (a fit with NO multicannon: huge cannon, large beam, large frag/slugshot). Absent from tap-mc-rail.log, whose known multicannon posts 42446446/42446447 and nothing else. Does NOT co-fire with the huge cannon id 3707292169 either, so it is a third, unidentified weapon - most likely the frag. The original cue entry cited tap-burst-laser.log, where these ids do not appear at all. Parked here until identified; do not route."
+    },
+    {
+      "event_id": 1853915439,
+      "reason": "mislabelled as multicannon/huge; not a multicannon",
+      "evidence": "Present ONLY in tap-anaconda-mixed.log (a fit with NO multicannon: huge cannon, large beam, large frag/slugshot). Absent from tap-mc-rail.log, whose known multicannon posts 42446446/42446447 and nothing else. Does NOT co-fire with the huge cannon id 3707292169 either, so it is a third, unidentified weapon - most likely the frag. The original cue entry cited tap-burst-laser.log, where these ids do not appear at all. Parked here until identified; do not route."
     }
   ],
   "gain_trim_by_family": {
