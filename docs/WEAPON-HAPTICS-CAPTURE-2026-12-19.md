@@ -288,3 +288,51 @@ shared `3707292169`.
 **Caveat:** the tap.log is a rolling append file that retains events from earlier game
 sessions. Filter by tick_ms against the current session start before analysing, or a marker
 seq will pull in hours of stale events and make the pattern unreadable.
+
+## Small cannon isolated capture — 2026-12-22 (EVENING, corrected loadout)
+
+Purpose: the small cannon had never been fired alone behind a labelled boundary, so its
+emitter object id was unknown. This capture closes that gap.
+
+Ship: Anaconda DAUNTLESS SJ-09, session Journal.2026-12-22T214916.01.log, Loadout at
+2026-12-23T03:05:54Z. Loadout THIS session (changed by operator):
+
+    HugeHardpoint1    hpt_multicannon_gimbal_huge      <- MULTICANNON, not cannon
+    LargeHardpoint1   hpt_beamlaser_fixed_large
+    LargeHardpoint2   hpt_cannon_fixed_large           <- LARGE CANNON (new; absent yesterday)
+    LargeHardpoint3   hpt_plasmaaccelerator_fixed_large
+    MediumHardpoint1  hpt_pulselaser_gimbal_medium
+    MediumHardpoint2  hpt_advancedtorppylon_fixed_medium
+    SmallHardpoint1   hpt_beamlaser_fixed_small
+    SmallHardpoint2   hpt_cannon_gimbal_small          <- SMALL CANNON (test target)
+
+Method: operator fired the small cannon only, nothing else, ~1 s cadence.
+
+Result — 10 events, ALL on a single emitter object:
+
+    obj=2470649297920   az=-90.0  x1
+    obj=2470649297920   az= 90.0  x8
+    obj=2470649297920   az= 90.1  x1
+
+CONCLUSION: the small cannon's emitter object is **2470649297920**, azimuth ~+90 (the
+single -90.0 is the first event of the burst; the object is identical, so this is a sign
+convention on the opening sample, not a second mount). One object = one hardpoint, as the
+12/19 capture established.
+
+BUG CONFIRMED LIVE in the same burst: every event resolved to
+
+    22:11:27.571 id=3707292169 voice=weapon_cannon_huge disp=fired
+    22:11:30.182 id=3707292169 voice=weapon_cannon_huge disp=fired
+    22:11:32.772 id=3707292169 voice=weapon_cannon_huge disp=fired
+    22:11:35.650 id=3707292169 voice=weapon_cannon_huge disp=fired
+
+i.e. the small cannon plays the HUGE voice. Attribution by event id cannot separate it,
+because `3707292169` is shared. Attribution by emitter object can.
+
+STILL NEEDED for the attribution acceptance test: the same labelled capture for the
+**large cannon** (LargeHardpoint2, hpt_cannon_fixed_large), which is fitted this session
+but was absent on 12/22 daytime. Two sizes of one family on one hull is the minimum
+needed to prove the binding works.
+
+NOTE: object ids are session-scoped. 2470649297920 is valid only for this game session and
+must be re-learned on the next launch.
