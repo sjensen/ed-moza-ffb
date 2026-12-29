@@ -28,14 +28,17 @@ Merge commits are excluded. Review/QA cards that did not author commits are excl
 |---|---|---|
 | `.github/workflows/ci.yml` | `t_6da02fdb`, `t_b3fe07b8` | Shared CI workflow: batch edits into one card, declare the path, and keep the ownership-map drift job green. |
 | `data/cue-map-20261219.json` | `t_164a891b`, `t_6da02fdb` | Cue map data is single-writer: one card owns the map per pass; change it with scripts/build-cue-map.py, never hand-edit from a non-data card. |
-| `docs/FILE-OWNERSHIP.md` | `t_870dd9b1`, `t_b3fe07b8`, `t_cf045e18`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
+| `docs/FILE-OWNERSHIP.md` | `t_870dd9b1`, `t_b3fe07b8`, `t_cf045e18`, `t_d5da28a9`, `t_ea37558b` | Shared document: batch edits into one card and declare the path. |
 | `docs/STORY-TEMPLATE.md` | `t_4b80baf0`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
 | `docs/TOOLING-AND-ENVIRONMENT.md` | `t_1613ac09`, `t_164a891b`, `t_91b7005a`, `t_cf045e18`, `t_d5da28a9`, `t_ea1c11b8` | Shared environment/tooling doc: batch deploy, runtime-path, or tool changes into one card and declare the path. |
 | `docs/WEAPON-ENGINE-STATUS.md` | `t_164a891b`, `t_6da02fdb` | Engine status doc: only the active engine card updates it; other cards add evidence to their own result. |
 | `fixtures/tap/anaconda-operator-20261220-evidence.tapcap` | `t_435679a9`, `t_6da02fdb` | Source file with multiple card writers: declare the path and merge serially. |
 | `fixtures/tap/anaconda-operator-20261220a.tapcap` | `t_435679a9`, `t_6da02fdb` | Source file with multiple card writers: declare the path and merge serially. |
+| `scripts/ownership_map.py` | `t_b3fe07b8`, `t_ea37558b` | Shared tooling: the drift guard itself. One card owns the change per pass; declare the path, and re-run `--check` after any edit to this file. |
 | `scripts/package-release.sh` | `t_1613ac09`, `t_91b7005a` | Shared tooling: one card owns the change per pass; declare the path. |
 | `scripts/test_verify_release_package.py` | `t_1613ac09`, `t_ea1c11b8` | Shared tooling: one card owns the change per pass; declare the path. |
+| `scripts/tests/test_ownership_map.py` | `t_b3fe07b8`, `t_ea37558b` | Shared tooling: tests for the drift guard; keep them in the same card as any `ownership_map.py` change. |
+| `scripts/tests/test_ownership_map_real.py` | `t_b3fe07b8`, `t_ea37558b` | Shared tooling: real-history test for the drift guard; keep it in the same card as any `ownership_map.py` change. |
 | `scripts/verify-package.sh` | `t_1613ac09`, `t_91b7005a` | Shared tooling: one card owns the change per pass; declare the path. |
 | `scripts/verify-release-package.py` | `t_1613ac09`, `t_ea1c11b8` | Shared tooling: one card owns the change per pass; declare the path. |
 | `src/EdMoza.AvaloniaUI.Tests/RefusalReasonsViewTests.cs` | `t_db9ab802`, `t_e279e9ee` | UI tests for refusal-reasons view; follow the refusal-reasons owning card. |
