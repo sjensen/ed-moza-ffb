@@ -279,7 +279,7 @@ public sealed class LiveBridge : IDisposable
             _log.AddCause(ev.EventName, "journal event");
             // M3-MEM-WIRE: journal drives the Ship/SRV mode lock for the
             // memory reader (the reader never infers it from values).
-            _vehicle?.HandleEvent(ev.EventName);
+            _vehicle?.HandleEvent(ev.EventName, ev.SrvFlag());
             // t_37863d97: journal also locks the planet-state the atmosphere
             // haptic gate samples (same never-infer discipline).
             _atmosphere?.HandleEvent(ev.EventName);
@@ -370,9 +370,9 @@ public sealed class LiveBridge : IDisposable
         var boundary = _resumeFrom ?? LiveEndOfNewestJournal(dir);
         if (boundary is null) return;
 
-        foreach (var eventName in JournalTailer.EventNamesBefore(boundary))
+        foreach (var (eventName, srv) in JournalTailer.EventsBefore(boundary))
         {
-            _vehicle?.HandleEvent(eventName);
+            _vehicle?.HandleEvent(eventName, srv);
             _atmosphere?.HandleEvent(eventName);
         }
     }

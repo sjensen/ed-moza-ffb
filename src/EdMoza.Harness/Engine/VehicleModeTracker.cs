@@ -29,7 +29,10 @@ public sealed class VehicleModeTracker
     }
 
     /// <summary>Fold one journal event name into the mode state.</summary>
-    public void HandleEvent(string? eventName)
+    /// <param name="eventName">The journal event name.</param>
+    /// <param name="srv">For <c>Embark</c>, that line's boolean SRV flag: true when the
+    /// player boards an SRV, false when they board the ship. Ignored otherwise.</param>
+    public void HandleEvent(string? eventName, bool? srv = null)
     {
         if (eventName is null) return;
         lock (_lock)
@@ -38,6 +41,18 @@ public sealed class VehicleModeTracker
             {
                 case "LaunchSRV":
                     _mode = VehicleMode.Srv;
+                    break;
+                case "Embark":
+                    // Re-boarding an ALREADY DEPLOYED SRV emits Embark SRV=true and NO
+                    // LaunchSRV at all, so LaunchSRV alone leaves the tracker on Ship:
+                    // the reader then uses the ship pointer set inside the SRV, the
+                    // sanity gate rejects the wrong cell and every motion channel reads
+                    // NaN (observed 2026-12-22: a session with Embark SRV=true at 03:42
+                    // and 03:44 and no LaunchSRV in the file at all).
+                    // srv == true -> SRV; srv == false -> ship. A missing flag proves
+                    // nothing, so it leaves the mode unchanged like any other event.
+                    if (srv == true) _mode = VehicleMode.Srv;
+                    else if (srv == false) _mode = VehicleMode.Ship;
                     break;
                 case "Docked":
                 case "DockSRV":
