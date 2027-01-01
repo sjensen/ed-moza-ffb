@@ -152,8 +152,7 @@ public sealed partial class WeaponsRuntime : IDisposable
 
     // t_e6bccf5e: arm/attach bookkeeping. Silent-inert was the field bug: an inert runtime is a
     // RETRY state (the reactor keeps pumping Step()) and every verdict is written to disk.
-    private string? _offReason;                  // why the runtime is not armed (null = armed)
-    private string? _offCategory;                // the short stable token the panel shows
+    private string? _offCategory;                // the short token the panel shows as OffReason
     private DateTime _lastArmAttemptUtc = DateTime.MinValue;
     private DateTime _lastArmRefusalLogUtc = DateTime.MinValue;
     private string _lastArmRefusalKey = "";      // (reason) of the last refusal actually logged
@@ -161,7 +160,7 @@ public sealed partial class WeaponsRuntime : IDisposable
     private int _armCount;
     private long _consumedTotal;                 // tap events processed this session
     private bool _unparsableTailLogged;          // the tail holds complete lines that parse to nothing
-    private DateTime _lastTailCheck = DateTime.MinValue;  // detached check cadence (5 s, live only)
+    private DateTime _lastTailCheck = DateTime.MinValue;  // ring-vs-consumed cross-check cadence
     private DateTime _lastStatusLog = DateTime.MinValue;  // "tail offset/len" status throttle (30 s)
     private bool _detachedLogged;
     private ulong _lastRingIndex;                // ring publication counter at the previous check
@@ -645,7 +644,6 @@ public sealed partial class WeaponsRuntime : IDisposable
         _journalSig = JournalSignature();
 
         _armCount++;
-        _offReason = null;
         _offCategory = null;
         EmitAttachVerdict();
         return true;
@@ -773,7 +771,6 @@ public sealed partial class WeaponsRuntime : IDisposable
     /// </summary>
     private void Refuse(string category, string reason)
     {
-        _offReason = reason;
         _offCategory = category;
         var now = DateTime.UtcNow;
         if (_lastArmRefusalKey == reason && now - _lastArmRefusalLogUtc < TimeSpan.FromMinutes(5)) return;
@@ -1497,9 +1494,9 @@ public sealed partial class WeaponsRuntime : IDisposable
     /// against the process CWD only (<see cref="File.ReadAllText(string)"/> semantics), so a launch
     /// route with a different working directory disarmed the whole runtime - silently, because the
     /// reason only ever reached the in-memory UI log. Order: the path as given (CWD), then the app
-    /// base directory, then up to 10 parent directories of the base directory, then the shipped
-    /// default. The first candidate that EXISTS wins; else the CWD-relative path is returned so the
-    /// failure message names what was actually tried.
+    /// base directory (where the exe and its data/ actually live). Nothing else: walking up parent
+    /// directories would let a dev tree's data/ answer for a deployed app - and, worse, let a test
+    /// host arm a runtime against files that are not its own.
     /// </summary>
     public static string ResolveResourcePath(string? configured, string shippedDefault)
     {
@@ -1515,20 +1512,8 @@ public sealed partial class WeaponsRuntime : IDisposable
 
         if (File.Exists(raw)) return raw;
 
-        var candidates = new List<string>();
-        try
-        {
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            for (var hop = 0; hop < 10 && dir is not null; hop++)
-            {
-                candidates.Add(Path.Combine(dir.FullName, raw));
-                dir = dir.Parent;
-            }
-        }
-        catch (Exception) { /* fall through to the CWD-relative path */ }
-
-        foreach (var candidate in candidates)
-            if (File.Exists(candidate)) return candidate;
+        var besideExe = Path.Combine(AppContext.BaseDirectory, raw);
+        if (File.Exists(besideExe)) return besideExe;
 
         // No fallback to the shipped default for an EXPLICIT path: substituting a different cue map
         // than the operator configured would fire the wrong voices. Return what was asked for so

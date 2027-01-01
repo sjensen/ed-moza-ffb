@@ -151,8 +151,9 @@ the bridge, and both were missing from the first 2026-12-20 package:
    off` and nothing is felt. Publish with `dotnet publish src/EdMoza.Weapons -c Release -r win-x64
    --self-contained false -o <dir>`.
 2. **`data/cue-map-20261219.json`** under the app directory (`gui/data/`, `cli/data/`). A relative
-   `cueMap` is resolved against the working directory **and then against the app's base directory and up
-   to ten of its parents** (t_e6bccf5e), so a launch route with a different working directory can no
+   `cueMap` is resolved against the working directory **and then against the app's base directory**
+   (t_e6bccf5e, and deliberately nothing further up: a stray `data/` tree above the install must not
+   answer for it), so a launch route with a different working directory can no
    longer disarm the whole runtime; absent everywhere the line is
    `weapons: NOT ATTACHED - cue map '...' unreadable ... weapon haptics off, retrying`.
 

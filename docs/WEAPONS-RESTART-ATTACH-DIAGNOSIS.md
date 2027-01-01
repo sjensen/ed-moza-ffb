@@ -101,8 +101,10 @@ Nothing cross-checked the tap's published-event counter against what the runtime
 3. **Attach verdict on every arm**, naming every input that decides consumption:
    `weapons: ATTACHED tap '…' exists= len= offset= from=tail cueMap '…' voices= journal '…' fit=… ring=pid=…(dead)? session= writeIndex= beat=` .
    This is the line the 15:43 failure did not have.
-4. **CWD-independent resource resolution.** `ResolveResourcePath` tries the path as given, then the
-   app base directory, then up to ten parent directories. An **explicit** path that exists nowhere
+4. **CWD-independent resource resolution.** `ResolveResourcePath` tries the path as given (working
+   directory), then the app base directory — nothing else, so a deployed app can never pick up a
+   stray `data/` tree from somewhere above it (nor can a test host arm a runtime against files that
+   are not its own). An **explicit** path that exists nowhere
    is returned as given (never silently swapped for a different map, which would fire wrong voices).
 5. **The tail watermark snaps to a line boundary**, so a restart mid-write re-reads the in-flight
    line instead of skipping it. Boot protection is unchanged: everything before that boundary —

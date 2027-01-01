@@ -284,18 +284,33 @@ public class WeaponsRestartAttachTests
     {
         // The test binaries do not carry data/, and the working directory is not the repo root - so
         // this is exactly the field shape (an app launched from another directory) that used to
-        // disarm the runtime silently. The shipped map must be FOUND from the app base directory.
-        var resolved = WeaponsRuntime.ResolveResourcePath("data/cue-map-20261219.json", "data/cue-map-20261219.json");
+        // disarm the runtime silently: a file that sits BESIDE the exe must still be found.
+        var probeName = "data/t_e6bccf5e-probe-" + Guid.NewGuid().ToString("N") + ".json";
+        var probe = Path.Combine(AppContext.BaseDirectory, probeName);
+        Directory.CreateDirectory(Path.GetDirectoryName(probe)!);
+        File.WriteAllText(probe, "{}");
+        try
+        {
+            Assert.Equal(Path.GetFullPath(probe), Path.GetFullPath(WeaponsRuntime.ResolveResourcePath(probeName, "data/none.json")));
+        }
+        finally
+        {
+            File.Delete(probe);
+        }
 
-        Assert.True(Path.IsPathRooted(resolved), $"expected a rooted path, got '{resolved}'");
-        Assert.True(File.Exists(resolved), $"the shipped cue map did not resolve: '{resolved}'");
+        // An absolute path that exists is used verbatim; an absolute path that does not exist is
+        // returned as given (so the refusal names it) - never silently substituted with another map.
+        var absolute = Path.Combine(Path.GetTempPath(), "t_e6bccf5e-absolute-" + Guid.NewGuid().ToString("N") + ".json");
+        File.WriteAllText(absolute, "{}");
+        try
+        {
+            Assert.Equal(absolute, WeaponsRuntime.ResolveResourcePath(absolute, "data/cue-map-20261219.json"));
+        }
+        finally
+        {
+            File.Delete(absolute);
+        }
 
-        // Blank means "the shipped default", which must resolve to the map that ships with the build.
-        var byDefault = WeaponsRuntime.ResolveResourcePath(null, "data/cue-map-20261219.json");
-        Assert.True(File.Exists(byDefault), $"the shipped default did not resolve: '{byDefault}'");
-
-        // A path that exists nowhere is returned as given (so the refusal message names what was
-        // actually tried) - never silently substituted with some other map.
         Assert.Equal("data/no-such-map.json",
             WeaponsRuntime.ResolveResourcePath("data/no-such-map.json", "data/cue-map-20261219.json"));
     }
