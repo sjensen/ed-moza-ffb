@@ -28,12 +28,16 @@ public class VoiceEventBindingUiTests
     // ---- (a) config model: default empty + JSON round-trip --------------------
 
     [Fact]
-    public void Default_Config_Has_Empty_VoiceBindings()
+    public void Default_Config_Binds_Only_The_Docking_Outcome_Cues()
     {
         var config = new Config();
 
         Assert.NotNull(config.VoiceBindings);
-        Assert.Empty(config.VoiceBindings!);
+        // The seed is intentionally minimal: the two docking outcomes answers. Everything
+        // else stays on its legacy flat default until the operator binds a voice.
+        Assert.Equal(2, config.VoiceBindings!.Count);
+        Assert.True(config.VoiceBindings.ContainsKey("DockingGranted"));
+        Assert.True(config.VoiceBindings.ContainsKey("DockingDenied"));
     }
 
     [Fact]
@@ -74,7 +78,8 @@ public class VoiceEventBindingUiTests
     [Fact]
     public void ToRuntime_With_Empty_Bindings_Passes_Null_No_Change()
     {
-        var config = new Config(); // VoiceBindings empty by default
+        var config = new Config();
+        config.VoiceBindings!.Clear();   // explicitly "no bindings" (the seed has two)
 
         var runtime = ConfigMapper.ToRuntime(config);
 

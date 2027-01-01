@@ -42,6 +42,12 @@ public static class VoiceLibrary
         public const string CargoCollect = "cargo_collect";
         public const string FsdCharge = "fsd_charge";
         public const string GlideSway = "glide_sway";   // t_8170d4b5: JetConeBoost / config bind target
+
+        // Docking-request outcome cues (operator request 2027-01-01): the station's
+        // answer to a docking request gets its own voice — one warm buzz for a grant,
+        // a double buzz for a refusal.
+        public const string DockingConfirmed = "docking_confirmed";
+        public const string DockingRejected = "docking_rejected";
     }
 
     /// <summary>
@@ -97,6 +103,28 @@ public static class VoiceLibrary
         // glide (t_8170d4b5) tames this voice too — one feel unit for both paths.
         map[Ids.GlideSway] = GlideSwayBurstVoice();
 
+        // --- Docking request outcomes -------------------------------------------
+        // GRANTED = the "good buzz": one clean, warm sine pulse. Centered on Y so it
+        // reads as a confirmation in the stick, not a shove. 0.10 / 280 ms at ~18 Hz is
+        // short enough to sit under the docking-approach workload and long enough to
+        // register without looking.
+        map[Ids.DockingConfirmed] = FromEffect("Docking Confirmed", "sine", 0.10, 280, "y", 55);
+
+        // DENIED = the "double buzz": two identical square pulses with a real gap
+        // between them, so the refusal is distinguishable from the single confirmation
+        // buzz by rhythm alone (not by magnitude — the operator hears a pattern).
+        map[Ids.DockingRejected] = new Voice(
+            "Docking Rejected", BlockAuto,
+            new[]
+            {
+                new VoiceTrack(new[]
+                {
+                    new VoiceStep("square", 0.10, 140, 70, "y"),
+                    new VoiceStep("constant", 0.0, 90, 70, "y"),   // pause between the two buzzes
+                    new VoiceStep("square", 0.10, 140, 70, "y"),
+                }),
+            });
+
         return map;
     }
 
@@ -111,9 +139,9 @@ public static class VoiceLibrary
     }
 
     private static Voice FromEffect(string name, string type, double mag,
-        int durationMs, string axis)
+        int durationMs, string axis, int periodMs = WaveformPeriod.DefaultPeriodMs)
         => new(name, BlockAuto, new[] { new VoiceTrack(new[] { new VoiceStep(type, mag, durationMs,
-            WaveformPeriod.DefaultPeriodMs, axis) }) });
+            periodMs, axis) }) });
 
     /// <summary>
     /// The hyperspace-tunnel sway as a named TWO-TRACK voice, each track ONE

@@ -37,6 +37,7 @@ public class NamedVoiceModelTests
             VoiceLibrary.Ids.SrvDeploy, VoiceLibrary.Ids.SrvRetrieve,
             VoiceLibrary.Ids.HyperspaceSway, VoiceLibrary.Ids.CargoCollect,
             VoiceLibrary.Ids.FsdCharge, VoiceLibrary.Ids.GlideSway,
+            VoiceLibrary.Ids.DockingConfirmed, VoiceLibrary.Ids.DockingRejected,
         };
         foreach (var id in expected)
             Assert.True(lib.ContainsKey(id), $"missing seed voice: {id}");

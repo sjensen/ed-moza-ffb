@@ -351,16 +351,17 @@ namespace EdMoza.AvaloniaUI.ViewModels
     /// <summary>
     /// W7 (t_e313bf76): the LIVE WEAPON-HAPTICS section — the config gate that turns the
     /// validated offline weapon pipeline (tap log -> WeaponEngine -> SessionGuard ->
-    /// VoicePlan -> HapticScheduler -> IHapticSink) into a live bridge feature. OFF by
-    /// default: an absent section or <c>enabled:false</c> means the bridge behaves exactly
-    /// as it does today — no threads, no file handles, no log noise. Blank override paths
+    /// VoicePlan -> HapticScheduler -> IHapticSink) into a live bridge feature. ON by
+    /// default (operator directive 2027-01-01: weapons are part of the product, not an
+    /// opt-in experiment); a missing tap log is survivable — the runtime logs once and
+    /// waits for the file, so a machine without the tap DLL behaves like the old build. Blank override paths
     /// fall back to the repo's resolution conventions (tap log: %LOCALAPPDATA%\EDMozaTap\
     /// tap.log; journal dir: Saved Games\Frontier Developments\Elite Dangerous, with the
     /// EDMOZA_TAP_LOG / EDMOZA_JOURNAL_DIR environment overrides); <c>cueMap</c> defaults
     /// to the same shipped map the offline CLI gates on.
     /// </summary>
     public sealed record WeaponsConfig(
-        [property: JsonPropertyName("enabled")] bool Enabled = false,
+        [property: JsonPropertyName("enabled")] bool Enabled = true,
         [property: JsonPropertyName("tapLog")] string TapLog = "",
         [property: JsonPropertyName("journalDir")] string JournalDir = "",
         [property: JsonPropertyName("cueMap")] string CueMap = "data/cue-map-20261219.json",
@@ -764,10 +765,22 @@ namespace EdMoza.AvaloniaUI.ViewModels
         /// voice binding → per-effect override → flat EffectSpec default.
         /// Suppression/overlap (MOZA takeover gates, SRV-vs-ship) apply identically.
         /// Empty by default — legacy flat behavior is preserved until a voice is bound.
+        /// EXCEPTION (operator request 2027-01-01): the two docking-request OUTCOMES ship
+        /// bound to their dedicated cue voices, so a fresh config answers a docking
+        /// request with the single "confirmed" buzz and a refusal with the double buzz.
+        /// A persisted config keeps whatever the operator set (this is only the seed).
         /// </summary>
         [JsonPropertyName("voiceBindings")]
         public Dictionary<string, string> VoiceBindings { get; set; }
-            = new(StringComparer.OrdinalIgnoreCase);
+            = DefaultVoiceBindings();
+
+        /// <summary>The seeded bindings: an event id → a named voice from the library.</summary>
+        public static Dictionary<string, string> DefaultVoiceBindings() =>
+            new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["DockingGranted"] = EdMoza.Harness.Engine.VoiceLibrary.Ids.DockingConfirmed,
+                ["DockingDenied"] = EdMoza.Harness.Engine.VoiceLibrary.Ids.DockingRejected,
+            };
 
         /// <summary>Seed one row per enumerated Status.json flag (all disabled).</summary>
         public static Dictionary<string, StatusFlagTrigger> DefaultStatusFlagTriggers()

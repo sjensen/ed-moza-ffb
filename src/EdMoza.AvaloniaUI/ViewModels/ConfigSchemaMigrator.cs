@@ -23,7 +23,7 @@ namespace EdMoza.AvaloniaUI.ViewModels
     public static class ConfigSchemaMigrator
     {
         /// <summary>Current config schema. Every config saved going forward is stamped with this.</summary>
-        public const int CurrentSchemaVersion = 1;
+        public const int CurrentSchemaVersion = 2;
 
         /// <summary>JSON key the schema version is stamped under (top-level).</summary>
         public const string VersionKey = "configSchemaVersion";
@@ -69,16 +69,62 @@ namespace EdMoza.AvaloniaUI.ViewModels
             catch { obj = null; }
             if (obj is null) return json;                 // not JSON — left as-is for the deserializer to (safely) default
 
-            if (fromVersion < 1)
+            // Chain the upgrade steps against a working copy so `fromVersion` keeps
+            // reporting the version the config ARRIVED at (the caller's contract).
+            int v = fromVersion;
+            if (v < 1)
             {
                 UpgradeLegacyToV1(obj, ref migrated);
-                if (!obj.ContainsKey(VersionKey)) obj[VersionKey] = CurrentSchemaVersion;
-                fromVersion = 0;
+                v = 1;
             }
-            // Future version steps would be appended here (1->2, 2->3, ...) as
+            if (v < 2)
+            {
+                UpgradeV1ToV2(obj, ref migrated);
+                v = 2;
+            }
+            if (!obj.ContainsKey(VersionKey) || obj[VersionKey]!.GetValue<int>() < CurrentSchemaVersion)
+            {
+                obj[VersionKey] = CurrentSchemaVersion;
+                migrated = true;
+            }
+            // Future version steps would be appended here (2->3, 3->4, ...) as
             // separate methods, keeping the chain additive and per-step testable.
 
             return obj.ToJsonString();
+        }
+
+        /// <summary>
+        /// Step 1→2 (2027-01-01, operator directive):
+        ///  * <c>weapons.enabled</c> becomes TRUE — weapon haptics are part of the product
+        ///    now, not an opt-in experiment, so a carried-forward config stops silently
+        ///    shipping them off. A missing tap log is survivable, so this is safe on a
+        ///    machine that never installed the tap.
+        ///  * the two docking-request outcome cues are BOUND when the config has no
+        ///    binding for them: DockingGranted → the single "confirmed" buzz,
+        ///    DockingDenied → the double buzz. An explicit operator binding is kept.
+        /// Any other binding the operator set is untouched.
+        /// </summary>
+        private static void UpgradeV1ToV2(JsonObject obj, ref bool migrated)
+        {
+            if (obj["weapons"] is JsonObject weapons)
+            {
+                weapons["enabled"] = true;
+                migrated = true;
+            }
+
+            if (obj["voiceBindings"] is JsonObject bindings)
+            {
+                bool added = false;
+                void Bind(string eventId, string voiceId)
+                {
+                    if (bindings.ContainsKey(eventId)) return;   // operator's choice wins
+                    bindings[eventId] = voiceId;
+                    added = true;
+                }
+                Bind("DockingGranted", EdMoza.Harness.Engine.VoiceLibrary.Ids.DockingConfirmed);
+                Bind("DockingDenied", EdMoza.Harness.Engine.VoiceLibrary.Ids.DockingRejected);
+                if (added) migrated = true;
+            }
         }
 
         /// <summary>
@@ -115,7 +161,7 @@ namespace EdMoza.AvaloniaUI.ViewModels
             }
             if (obj["voiceBindings"] is not JsonObject)
             {
-                obj.Remove("voiceBindings");             // non-object/legacy → empty bindings
+                obj.Remove("voiceBindings");             // non-object/legacy → reseed from code defaults
                 migrated = true;
             }
         }
