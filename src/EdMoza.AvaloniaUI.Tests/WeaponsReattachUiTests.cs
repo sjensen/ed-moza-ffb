@@ -4,8 +4,27 @@
 
 using EdMoza.AvaloniaUI.ViewModels;
 using EdMoza.Harness.Host;
+using System.Runtime.CompilerServices;
 
 namespace EdMoza.AvaloniaUI.Tests;
+
+/// <summary>
+/// t_e6bccf5e: any test that starts the view model with weapons enabled makes the runtime write its
+/// attach verdict somewhere. Point that somewhere at a temp directory for the whole test process so
+/// a run never appends to the operator's real %LOCALAPPDATA%\EDMozaTap\weapons-runtime.log.
+/// </summary>
+internal static class TestDiagnosticsIsolation
+{
+    internal static readonly string Dir =
+        Path.Combine(Path.GetTempPath(), "edmoza-test-weapons-" + Guid.NewGuid().ToString("N"));
+
+    [ModuleInitializer]
+    internal static void Redirect()
+    {
+        Directory.CreateDirectory(Dir);
+        Environment.SetEnvironmentVariable("EDMOZA_WEAPONS_LOG_DIR", Dir);
+    }
+}
 
 public class WeaponsReattachUiTests
 {
@@ -45,7 +64,7 @@ public class WeaponsReattachUiTests
     private static void Cleanup(MainViewModel vm, params string[] dirs)
     {
         vm.Stop();
-        Environment.SetEnvironmentVariable("EDMOZA_WEAPONS_LOG_DIR", null);
+        Environment.SetEnvironmentVariable("EDMOZA_WEAPONS_LOG_DIR", TestDiagnosticsIsolation.Dir);
         foreach (var dir in dirs)
         {
             try { Directory.Delete(dir, recursive: true); } catch { }

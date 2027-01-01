@@ -845,7 +845,9 @@ public sealed partial class WeaponsRuntime : IDisposable
         if ((DateTime.UtcNow - _lastClockLog).TotalSeconds < 1) return;
         _lastClockLog = DateTime.UtcNow;
         var line = $"clock tick={now} wall={DateTime.Now:HH:mm:ss.fff}\n";
-        _log?.Invoke(line.TrimEnd());
+        // The heartbeat is a DURABLE witness (match a journal timestamp to a tap tick), not a UI feed:
+        // one line a second in the panel buries everything the operator is actually watching, and a
+        // background thread writing into the view model's log collection is a race nobody wants.
         try
         {
             AppendRuntimeLog(_clockPath, line);

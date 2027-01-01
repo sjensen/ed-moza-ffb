@@ -97,7 +97,9 @@ Nothing cross-checked the tap's published-event counter against what the runtime
 2. **Refusals are durable and deduplicated.** `weapons: NOT ATTACHED - <reason>` goes to
    `%LOCALAPPDATA%\EDMozaTap\weapons-runtime.log` (each distinct reason at most once per 5 min).
    The heartbeat now runs **before** the gate, so a runtime that is alive but not attached keeps
-   ticking — the two states are distinguishable at a glance in the same folder.
+   ticking — the two states are distinguishable at a glance in the same folder. The tick line goes
+   to `weapons-clock.log` only: one line a second in the UI panel buries what the operator is
+   actually watching, and a reactor thread must not write into the view model's log collection.
 3. **Attach verdict on every arm**, naming every input that decides consumption:
    `weapons: ATTACHED tap '…' exists= len= offset= from=tail cueMap '…' voices= journal '…' fit=… ring=pid=…(dead)? session= writeIndex= beat=` .
    This is the line the 15:43 failure did not have.
