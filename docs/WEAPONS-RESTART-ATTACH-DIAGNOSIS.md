@@ -124,15 +124,16 @@ and never throws.
 
 ## 6. Evidence — regression tests
 
-`src/EdMoza.Weapons.Tests/WeaponsRestartAttachTests.cs` (6 tests) and
+`src/EdMoza.Weapons.Tests/WeaponsRestartAttachTests.cs` (7 tests) and
 `src/EdMoza.AvaloniaUI.Tests/WeaponsReattachUiTests.cs` (2 tests).
 
 Failing-then-passing, measured by copying only the test file onto a clean worktree at the base
-commit `917e198` (the resolver unit test needs the new API, so it is excluded from the base run):
+commit `917e198` (`git worktree add .worktrees/t_e6bccf5e-red 917e198`, drop the resolver unit test
+because it needs the new `ResolveResourcePath` API, and drop the three options that did not exist):
 
 ```
-base 917e198   Failed: 5, Passed: 0   (WeaponsRestartAttachTests)
-with the fix   Passed!  Failed: 0, Passed: 6   (WeaponsRestartAttachTests)
+base 917e198   Failed: 6, Passed: 0
+with the fix   Passed!  - Failed: 0, Passed: 7
 ```
 
 | test | what it proves |
@@ -142,6 +143,7 @@ with the fix   Passed!  Failed: 0, Passed: 6   (WeaponsRestartAttachTests)
 | `UnparsableTail_IsReportedOnce_AndDoesNotStallTheLiveTail` | "consuming nothing" is named once, and the tail keeps flowing |
 | `InertRuntime_StillBeatsTheClock_SoDetachedIsNotMistakenForAppClosed` | un-armed ⇒ heartbeat continues (the 15:43 signature becomes visible) |
 | `AttachVerdict_RecordsOffsetLengthAndTheLiveRingIdentity` | the verdict names offset/len/from/cueMap/voices/ring, and reports a dead ring pid as dead |
+| `AttachedWithNothingConsumed_IsDetected_NotSilent` | the tap publishing while this runtime consumes nothing logs `DETACHED` once (the worst outcome the card names) |
 | `ShippedRelativePaths_ResolveFromTheBinaries_NotOnlyFromTheWorkingDirectory` | the shipped map resolves from the app base dir, not only the CWD |
 | `ApplyLiveConfig_ReArmsAnInertRuntime_WithoutAnAppRestart` | the operator's recovery path |
 | `WeaponsDisabledInConfig_SaysSoOnDisk_BecauseSilenceLooksIdenticalToAFailedAttach` | the disabled case is on disk too |

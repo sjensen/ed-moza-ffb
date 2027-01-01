@@ -87,6 +87,14 @@ public sealed class WeaponsRuntimeOptions
     /// retry state — not a latch. 0 = retry on every Step (tests).
     /// </summary>
     public double ArmRetrySec { get; init; } = 1.0;
+
+    /// <summary>
+    /// t_e6bccf5e: how often the ring's published-event counter is cross-checked against what this
+    /// runtime has consumed. Two consecutive windows where the tap published and this runtime
+    /// consumed nothing logs <c>weapons: DETACHED</c> - the "attached but playing nothing" state the
+    /// field could not see at all. 0 = every Step (tests).
+    /// </summary>
+    public double TailCheckSec { get; init; } = 5.0;
 }
 
 /// <summary>
@@ -857,7 +865,7 @@ public sealed partial class WeaponsRuntime : IDisposable
         // W14 (t_435679a9): shots waiting for a possible layer pair are emitted at the end of the
         // drain, so a lone cannon shot never lags behind its own feed clunk (+3.8 s later).
         foreach (var hit in _weaponRuntime!.FlushCollapsed()) HandleHit(hit, _lastTickMs);
-        if (!_options.ManualStep) TailStatus();
+        TailStatus();
     }
 
     /// <summary>
@@ -871,7 +879,8 @@ public sealed partial class WeaponsRuntime : IDisposable
     private void TailStatus()
     {
         var now = DateTime.UtcNow;
-        if (now - _lastTailCheck < TimeSpan.FromSeconds(5)) return;
+        var cadence = _options.TailCheckSec > 0 ? TimeSpan.FromSeconds(_options.TailCheckSec) : TimeSpan.Zero;
+        if (_lastTailCheck != DateTime.MinValue && now - _lastTailCheck < cadence) return;
         _lastTailCheck = now;
 
         long len = 0;
@@ -899,6 +908,7 @@ public sealed partial class WeaponsRuntime : IDisposable
         if (ringIndex is not null) _lastRingIndex = ringIndex.Value;
         _lastRingConsumed = _consumedTotal;
 
+        if (_options.ManualStep) return;                  // the periodic status line is a live aid only
         if (now - _lastStatusLog < TimeSpan.FromSeconds(30)) return;
         _lastStatusLog = now;
         _log?.Invoke(

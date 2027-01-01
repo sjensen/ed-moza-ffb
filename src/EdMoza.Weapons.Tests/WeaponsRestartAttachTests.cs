@@ -32,6 +32,7 @@ public class WeaponsRestartAttachTests
             StartAtTail = startAtTail,
             ManualStep = manualStep,
             ArmRetrySec = armRetrySec,
+            TailCheckSec = 0,   // cross-check on every drain: the detector is testable, not live-only
             // Keep every diagnostics file in the sandbox: a test may not write into the operator's
             // %LOCALAPPDATA%\EDMozaTap.
             ClockLogPath = Path.Combine(sandbox, "weapons-clock.log"),
@@ -232,6 +233,50 @@ public class WeaponsRestartAttachTests
         Assert.Contains("voices=", verdict);
         Assert.Contains("ring=pid=4242(dead)", verdict); // the fixture names a dead pid: reported, not trusted
         Assert.True(File.Exists(Path.Combine(sandbox, "weapons-runtime.log")));
+    }
+
+    [Fact]
+    public void AttachedWithNothingConsumed_IsDetected_NotSilent()
+    {
+        var sandbox = TestRepo.Sandbox("detached-detected",
+            journalName: "Journal.2026-12-19T120000.01.log",
+            loadout: TestRepo.AnacondaMixedLoadout);
+        var tap = Path.Combine(sandbox, "tap.log");
+        TestRepo.WriteTapLog(tap, new[] { TestRepo.TapLine(1, 1000, 101, 1) });
+        var ring = Path.Combine(sandbox, "tap.bin");
+        TestRepo.WriteTapRing(ring, heartbeatUtc: DateTime.UtcNow);
+
+        var engine = TestRepo.NewEngine();
+        var sink = new RecordingSink();
+        var log = new List<string>();
+        using var runtime = Assert.IsType<WeaponsRuntime>(WeaponsRuntime.TryStart(Options(sandbox), engine, sink, log.Add));
+
+        // The tap publishes (its ring write index climbs) but nothing arrives in the log this runtime
+        // tails - the "attached, playing nothing" state. It must be named, not inferred from silence.
+        SetRingWriteIndex(ring, 10);
+        runtime.Step();
+        SetRingWriteIndex(ring, 40);
+        runtime.Step();
+        SetRingWriteIndex(ring, 90);
+        runtime.Step();
+
+        var detached = log.Where(l => l.Contains("DETACHED")).ToList();
+        Assert.Single(detached);
+        Assert.Contains("consumed 0", detached[0]);
+        Assert.Contains("published", detached[0]);
+
+        // And it is on disk for the next restart to read.
+        Assert.Contains("DETACHED", File.ReadAllText(Path.Combine(sandbox, "weapons-runtime.log")));
+    }
+
+    /// <summary>Patch the ring header's write_index in place (offset 24, u64 LE).</summary>
+    private static void SetRingWriteIndex(string path, ulong index)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+        Span<byte> buf = stackalloc byte[8];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(buf, index);
+        fs.Seek(24, SeekOrigin.Begin);
+        fs.Write(buf);
     }
 
     [Fact]
