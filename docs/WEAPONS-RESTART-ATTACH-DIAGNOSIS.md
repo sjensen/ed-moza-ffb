@@ -235,3 +235,7 @@ Expected: `weapons: ATTACHED … from=tail` at the restart second, a `clock …`
 and `weapons-fires` `id=… voice=…` within the first fire. If instead `weapons: NOT ATTACHED - …`
 appears, the reason is now on disk; if `weapons: DETACHED - the tap published N event(s) but this
 runtime consumed 0 …` appears, the ring and the log belong to different installs.
+
+Full transcript of the run quoted above (console timeline, all four files, file mtimes against the app
+start, and what the run deliberately does not cover): `restart-demo-r2/EVIDENCE.txt`, produced by
+`restart-demo-r2-run.sh` in the same scratch tree.
