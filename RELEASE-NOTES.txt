@@ -1,3 +1,35 @@
+ED-MOZA FFB -- RELEASE NOTES -- v1.2.0
+=====================================
+
+WHAT'S NEW IN v1.2.0
+--------------------
+DOCKING CUES -- THE STATION'S ANSWER, IN YOUR HANDS
+  A docking request now answers with a dedicated voice pair, bound out of the box:
+  * GRANTED  -> "docking_confirmed": ONE clean buzz (single sine pulse).
+  * DENIED   -> "docking_rejected":  TWO buzzes with a gap between them (double pulse).
+  They differ by RHYTHM, not loudness -- one buzz you are in, two you are not. Both
+  are ordinary named voices: edit them in Voices & FFB, or re-bind them from the
+  DockingGranted / DockingDenied rows. Changes apply live; no rebuild, no restart.
+
+WEAPON HAPTICS NOW DEFAULT TO ON
+  weapons.enabled ships TRUE. Weapon feel is part of the product, not an opt-in
+  experiment -- a fresh config has it on, and a config carried across the update is
+  upgraded to on. The tap DLL remains a separate optional install: with the tap
+  absent the app runs exactly as before and the weapon runtime simply waits for
+  %LOCALAPPDATA%\EDMozaTap\tap.log (no errors, nothing else changes). Turn it off in
+  Configure -> Weapon Haptics if you want the old behaviour.
+
+CONFIG SCHEMA 2
+  Config schema bumped 1 -> 2. Old configs are upgraded on load: weapons enabled,
+  and the two docking cues bound where you had no binding of your own. An explicit
+  binding you already set is always kept. Nothing else in your config is rewritten.
+
+HOUSEKEEPING
+  * Version string bumped to 1.2.0 (the in-app updater compares this against the
+    latest release tag).
+  * User manual: new sections 6.7 (docking cues) and 6.8 (weapon haptics).
+
+
 ED-MOZA FFB -- RELEASE NOTES -- v1.1.0
 =====================================
 

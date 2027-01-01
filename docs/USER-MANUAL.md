@@ -477,6 +477,35 @@ poll applies it **live** (see §4.3) — tune a magnitude, or bind a voice to an
 time that moment happens in game you feel the new value. No Save, no rebuild, no restart. Save is
 only to persist across sessions.
 
+### 6.7 Docking cues — the station's answer
+
+Two named voices answer a docking request, and a fresh config ships with them already bound:
+
+- **`docking_confirmed` — the "good buzz".** One clean pulse (sine, 0.10, 280 ms, ~18 Hz,
+  centred on Y) when the station **grants** the request (`DockingGranted`).
+- **`docking_rejected` — the "double buzz".** Two identical pulses with a real gap between them
+  (square, 0.10, 140 ms / 90 ms pause / 140 ms) when the station **refuses** (`DockingDenied`).
+
+They are deliberately distinguishable by **rhythm**, not loudness: one buzz = you're in, two
+buzzes = you're not. Both are ordinary named voices — edit them in Voices & FFB like any other,
+or re-bind them from the `DockingGranted` / `DockingDenied` rows (**Voice** column). Tune them
+without a rebuild: the engine picks up the change live.
+
+### 6.8 Weapon haptics — ON by default
+
+Weapon haptics ship **enabled** as of v1.2.0 (`weapons.enabled` is `true` in a fresh config, and
+a carried-forward config is upgraded to it on load). Weapons fire through the tap — a small
+proxy DLL that reads Elite's audio events — so the feel is per-shot rather than per-button.
+
+- **The tap is a separate, optional install.** Without it the app still starts normally and the
+  weapon runtime simply waits for `%LOCALAPPDATA%\EDMozaTap\tap.log` to appear; nothing else
+  changes, and no errors are raised. Install the tap from the package's `tap\` folder (or the
+  tap bundle) and restart Elite to arm it.
+- **Turn it off** in Configure → Weapon Haptics (`enabled`), or delete the tap DLL — per the
+  PRD the core bridge works byte-identically with the tap absent.
+- **Diagnostics** shows the weapon runtime state and its counters; the running process having
+  `EdMoza.Weapons.dll` loaded is the proof the feature is live.
+
 ---
 
 ## 7. Diagnostics pane
@@ -727,5 +756,5 @@ as new `edmoza-live-<timestamp>\gui\` folders (§11).
 
 ---
 
-> **Version:** 1.1.0 (first real release)
+> **Version:** 1.2.0
 > **Product:** ED-MOZA FFB Bridge — MIT (vendor MOZA SDK licensed separately)

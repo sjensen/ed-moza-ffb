@@ -18,11 +18,69 @@ public class ConfigSchemaMigrationTests
     [Fact]
     public void Current_Config_Passes_Through_Unchanged()
     {
-        var json = @"{ ""configSchemaVersion"": 1, ""masterGain"": 0.8 }";
+        var json = @"{ ""configSchemaVersion"": 2, ""masterGain"": 0.8 }";
         var cfg = Config.FromPersistedJson(json, out _, out var warn);
-        Assert.Equal(1, cfg.ConfigSchemaVersion);
+        Assert.Equal(2, cfg.ConfigSchemaVersion);
         Assert.Equal(0.8, cfg.MasterGain);
         Assert.Null(warn);                                  // already current, no migration
+    }
+
+    // --- 1 -> 2 (2027-01-01): weapons ON + docking outcome cues bound ---------
+
+    [Fact]
+    public void V1_Config_Turns_Weapons_On()
+    {
+        var json = @"{
+            ""configSchemaVersion"": 1,
+            ""weapons"": { ""enabled"": false, ""cueMap"": ""data/cue.json"" }
+        }";
+        var cfg = Config.FromPersistedJson(json, out _, out var warn);
+
+        Assert.True(cfg.Weapons.Enabled, "a carried config must not keep weapons silently off");
+        Assert.Equal("data/cue.json", cfg.Weapons.CueMap);   // other weapon settings untouched
+        Assert.NotNull(warn);
+    }
+
+    [Fact]
+    public void V1_Config_Binds_Docking_Outcome_Cues()
+    {
+        var json = @"{ ""configSchemaVersion"": 1, ""voiceBindings"": { } }";
+        var cfg = Config.FromPersistedJson(json, out _, out _);
+
+        Assert.Equal(EdMoza.Harness.Engine.VoiceLibrary.Ids.DockingConfirmed,
+            cfg.VoiceBindings["DockingGranted"]);
+        Assert.Equal(EdMoza.Harness.Engine.VoiceLibrary.Ids.DockingRejected,
+            cfg.VoiceBindings["DockingDenied"]);
+    }
+
+    [Fact]
+    public void V1_Config_Keeps_An_Explicit_Docking_Binding()
+    {
+        // An operator who already pointed DockingDenied somewhere keeps their choice.
+        var json = @"{
+            ""configSchemaVersion"": 1,
+            ""voiceBindings"": { ""DockingDenied"": ""hardpoints_down"" }
+        }";
+        var cfg = Config.FromPersistedJson(json, out _, out _);
+
+        Assert.Equal("hardpoints_down", cfg.VoiceBindings["DockingDenied"]);
+        Assert.Equal(EdMoza.Harness.Engine.VoiceLibrary.Ids.DockingConfirmed,
+            cfg.VoiceBindings["DockingGranted"]);            // the unset one still seeds
+    }
+
+    [Fact]
+    public void V1_Upgrade_Stamps_The_New_Schema_And_Preserves_Unrelated_Keys()
+    {
+        var upgraded = ConfigSchemaMigrator.Upgrade(
+            @"{ ""configSchemaVersion"": 1, ""masterGain"": 0.5 }", out int from, out bool migrated);
+        using var doc = System.Text.Json.JsonDocument.Parse(upgraded);
+        var root = doc.RootElement;
+
+        Assert.Equal(1, from);
+        Assert.True(migrated);
+        Assert.Equal(0.5, root.GetProperty("masterGain").GetDouble());
+        Assert.Equal(ConfigSchemaMigrator.CurrentSchemaVersion,
+            root.GetProperty("configSchemaVersion").GetInt32());
     }
 
     [Fact]
@@ -63,7 +121,12 @@ public class ConfigSchemaMigrationTests
         var cfg = Config.FromPersistedJson(json, out _, out var warn);
         Assert.NotNull(cfg.Voices);
         Assert.Contains(cfg.Voices, kv => !string.IsNullOrEmpty(kv.Key));   // library re-seeded
-        Assert.Empty(cfg.VoiceBindings);                                    // empty bindings default
+        // Bindings reseed from code defaults (the docking outcome pair), never as a
+        // non-object remnant of the old array shape.
+        Assert.Equal(EdMoza.Harness.Engine.VoiceLibrary.Ids.DockingConfirmed,
+            cfg.VoiceBindings["DockingGranted"]);
+        Assert.Equal(EdMoza.Harness.Engine.VoiceLibrary.Ids.DockingRejected,
+            cfg.VoiceBindings["DockingDenied"]);
         Assert.NotNull(warn);
     }
 
