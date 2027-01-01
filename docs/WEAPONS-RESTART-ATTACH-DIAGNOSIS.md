@@ -20,8 +20,11 @@ ordering" fix.
 
 Measured on `%LOCALAPPDATA%\EDMozaTap\` as deployed:
 
-- `weapons-clock.log` has exactly two relevant holes: **11737 → 11738, +5238 s, at 15:43:06** and
-  **13708 → 13709, +14858 s, at 17:43:26**. The 15:43:06 boundary is the reported silent restart.
+- `weapons-clock.log` has exactly two relevant holes: **15:43:06.166 → 17:10:24.131 (+5238 s)** and
+  **→ 17:43:26 (+14858 s)**. The first hole starts exactly at the 15:43 restart and ends exactly at
+  the 17:10 restart — i.e. the clock stopped for the whole span in which the runtime was detached,
+  and came back on the restart that the operator described as "attached immediately". That is the
+  inert-latch signature, measured.
 - `tap.log` (28.9 MB) carries 12 `ev seq=1` resets and 7 tap reload blocks with distinct
   `session=`/pid values: the game (and therefore the tap) kept running across both app restarts.
 - `bridge.log{,.1,.2,.3}` contain **zero** weapon lines: the deployed logging block is
@@ -155,49 +158,73 @@ with the fix   Passed!  - Failed: 0, Passed: 7
 ## 7. Evidence: a real restart of the shipped host binary
 
 No Elite Dangerous client was running on this machine during the change (`tasklist` shows no
-`EliteDangerous64.exe` and no `EdMoza.AvaloniaUI.exe`), so the field capture the card asks for
-cannot be produced here. What *was* run is the real host — `EdMoza.Harness.dll live`, the same
-`LiveBridge` + `WeaponsBridge` path the GUI uses — against a tap log written by a stand-in for the
-in-game tap, started twice with the log never reset (the shape of "app restarted, game kept running"):
+`EliteDangerous64.exe` and no `EdMoza.AvaloniaUI.exe`), so the *game's* producer is not part of this
+capture. What *was* run is the real host — `EdMoza.Harness.dll live`, the same `LiveBridge` +
+`WeaponsBridge` path the GUI uses (it loads `EdMoza.Weapons.dll` and its module initializer starts
+`WeaponsRuntime`) — against a tap log written by a stand-in for the in-game tap, started twice with
+the log never reset (the shape of "app restarted, game kept running"):
+
+Two corrections to the earlier version of this section, both forced by review:
+
+- a classified fire after the restart *is* producible here. The earlier demo's shot carried
+  `d=500.0`, which the attribution gate refuses as `Far` (`Refusals.cs:122` `LocalRadiusM = 30f`,
+  `:140` `DistanceM > LocalRadiusM ⇒ RefusalCode.Far`). That refusal — not an unbound `obj`, and not
+  a missing game — is why `weapons-fires.log` was silent. The shots below carry `d=0.00`;
+- the evidence directory is recreated from scratch by the script and nothing else writes to it
+  (`EDMOZA_TAP_LOG` + `EDMOZA_WEAPONS_LOG_DIR` + a redirected `XDG_DATA_HOME`, because
+  `engine-trace.log` / `haptic-played.log` are written under `LocalApplicationData` and do not honour
+  the directory override).
 
 ```
-[app] start 1 @ 12:14:01      tap.log = 0 B
+[app] start 1 @ 12:34:58      tap.log = 0 B
 weapons: runtime starting (tap '…/tap.log', journal '…/journal')
 weapons: fit anaconda "DEMO" DM-01 - 3 hardpoints
 weapons: ATTACHED tap '…/tap.log' exists=True len=0 offset=0 from=tail cueMap '…/cue-map.json' voices=39 journal '…/journal' fit=anaconda ring=absent
-[tap] shot 1 appended @ 12:14:04  (tap.log = 74 B) — app stopped @ 12:14:10
+[tap] shot 1 appended @ 12:35:02  (tap.log = 72 B) — app stopped @ 12:35:10
 
-[app] start 2 @ 12:14:10      tap.log = 74 B   (NO game restart, NO log reset)
+[app] start 2 @ 12:35:10      tap.log = 72 B   (NO game restart, NO log reset)
 weapons: runtime starting (tap '…/tap.log', journal '…/journal')
 weapons: fit anaconda "DEMO" DM-01 - 3 hardpoints
-weapons: ATTACHED tap '…/tap.log' exists=True len=74 offset=74 from=tail cueMap '…/cue-map.json' voices=39 journal '…/journal' fit=anaconda ring=absent
-[tap] shot 2 appended @ 12:14:13  (tap.log = 148 B) — app stopped @ 12:14:19
+weapons: ATTACHED tap '…/tap.log' exists=True len=72 offset=72 from=tail cueMap '…/cue-map.json' voices=39 journal '…/journal' fit=anaconda ring=absent
+[tap] shot 2 appended @ 12:35:14  (tap.log = 144 B)
+weapons-fires.log: 12:35:14.531 id=469651586 voice=weapon_beam_huge disp=fired tick=5000
+engine-trace.log:   12:35:14.534 op=send name=weapon_beam_huge dur=60000 mag=0.47 block=1
+                    12:35:14.534 op=start name=weapon_beam_huge dur=0 mag=0.47 block=1
+                    12:35:15.124 op=release name=weapon_beam_huge mag=0.00
+— app stopped @ 12:35:22
 ```
 
 `weapons-clock.log` in that run (`%EDMOZA_WEAPONS_LOG_DIR%` redirected to a scratch dir):
 
 ```
-clock tick=… wall=12:14:09.7xx     <- last beat of instance 1
-clock tick=78  wall=12:14:10.705   <- first beat of instance 2, ~1 s later
-clock tick=… wall=12:14:18.745
+clock tick=…    wall=12:35:09.653   <- last beat of instance 1
+clock tick=76   wall=12:35:10.689   <- first beat of instance 2, ~1 s later (app start 2 = 12:35:10)
+clock tick=…    wall=12:35:21.740
 ```
 
 What this shows, on the shipped binary:
 
 - **re-attach works and is announced** — the second instance attached to an already-running tap and
   wrote the full verdict, including the resolved cue map and `voices=39`;
-- **boot protection is intact** — the second instance snapped its watermark to `offset=74`, the live
+- **boot protection is intact** — the second instance snapped its watermark to `offset=72`, the live
   END of the log (the trailing shot-1 line included, so a half-written line is not latched past),
   and its tick restarted at the tail instead of replaying pre-attach history;
-- **the clock resumes with no game restart**.
+- **the first fire after the restart is classified and dispatched** — `weapons-fires.log` records
+  `id=469651586 voice=weapon_beam_huge disp=fired` 4.5 s after the restart, and the same shot
+  reaches the effect engine (`op=send`/`op=start`/`op=release` in `engine-trace.log`);
+- **the clock resumes with no game restart** (`12:35:09.653` → `12:35:10.689`).
 
-What this does *not* show: a classified fire in the second instance. The synthetic event carries a
-`obj` id that no real journal ever bound to a hardpoint, so the per-hardpoint attribution drops it
-and `weapons-fires.log` stays quiet — that is the correct behaviour for an unknown emitter
-(t_a164eae3), not a restart fault. The fire half of acceptance criterion 1 therefore stays with the
-operator, and the two commands needed are:
+`haptic-played.log` stays empty in this run for a legitimate reason: it records *impulse* plays
+(`MozaHapticSink.Play`), and this shot is a continuous beam, which goes through the engine's
+send/start/release path shown above. A pulse shot would populate it.
+
+What this still does *not* show is a real `EliteDangerous64.exe` producing the events — the tap is a
+stand-in writing the same v2 lines the DLL writes. Confirm that once, live, before and after an app
+restart, with:
 
 ```
+# 0. candidate first: is the game running, and which PID?
+tasklist /FI "IMAGENAME eq EliteDangerous64.exe"
 # 1. with Elite running and the app running, note the app's start time, then fire one shot
 grep -n "ATTACHED\|NOT ATTACHED" "%LOCALAPPDATA%\EDMozaTap\weapons-runtime.log"
 # 2. restart only the app, fire again, and compare the last lines of all four files
