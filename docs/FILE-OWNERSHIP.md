@@ -28,10 +28,10 @@ Merge commits are excluded. Review/QA cards that did not author commits are excl
 |---|---|---|
 | `.github/workflows/ci.yml` | `t_6da02fdb`, `t_b3fe07b8` | Shared CI workflow: batch edits into one card, declare the path, and keep the ownership-map drift job green. |
 | `data/cue-map-20261219.json` | `t_164a891b`, `t_6da02fdb` | Cue map data is single-writer: one card owns the map per pass; change it with scripts/build-cue-map.py, never hand-edit from a non-data card. |
-| `docs/FILE-OWNERSHIP.md` | `t_870dd9b1`, `t_b3fe07b8`, `t_cf045e18`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
+| `docs/FILE-OWNERSHIP.md` | `t_870dd9b1`, `t_b3fe07b8`, `t_cf045e18`, `t_d5da28a9`, `t_e6bccf5e` | Shared document: batch edits into one card and declare the path. |
 | `docs/STORY-TEMPLATE.md` | `t_4b80baf0`, `t_d5da28a9` | Shared document: batch edits into one card and declare the path. |
-| `docs/TOOLING-AND-ENVIRONMENT.md` | `t_1613ac09`, `t_164a891b`, `t_91b7005a`, `t_cf045e18`, `t_d5da28a9`, `t_ea1c11b8` | Shared environment/tooling doc: batch deploy, runtime-path, or tool changes into one card and declare the path. |
-| `docs/WEAPON-ENGINE-STATUS.md` | `t_164a891b`, `t_6da02fdb` | Engine status doc: only the active engine card updates it; other cards add evidence to their own result. |
+| `docs/TOOLING-AND-ENVIRONMENT.md` | `t_1613ac09`, `t_164a891b`, `t_91b7005a`, `t_cf045e18`, `t_d5da28a9`, `t_e6bccf5e`, `t_ea1c11b8` | Shared environment/tooling doc: batch deploy, runtime-path, or tool changes into one card and declare the path. |
+| `docs/WEAPON-ENGINE-STATUS.md` | `t_164a891b`, `t_6da02fdb`, `t_e6bccf5e` | Engine status doc: only the active engine card updates it; other cards add evidence to their own result. |
 | `fixtures/tap/anaconda-operator-20261220-evidence.tapcap` | `t_435679a9`, `t_6da02fdb` | Source file with multiple card writers: declare the path and merge serially. |
 | `fixtures/tap/anaconda-operator-20261220a.tapcap` | `t_435679a9`, `t_6da02fdb` | Source file with multiple card writers: declare the path and merge serially. |
 | `scripts/package-release.sh` | `t_1613ac09`, `t_91b7005a` | Shared tooling: one card owns the change per pass; declare the path. |
@@ -46,7 +46,7 @@ Merge commits are excluded. Review/QA cards that did not author commits are excl
 | `src/EdMoza.AvaloniaUI/SingleInstanceGuard.cs` | `t_1613ac09`, `t_ea1c11b8` | Source file with multiple card writers: declare the path and merge serially. |
 | `src/EdMoza.AvaloniaUI/ViewModels/Config.cs` | `t_037b47fe`, `t_6bd03ec5`, `t_e279e9ee`, `t_e313bf76` | Config model shared by UI and harness; one UI card owns config-schema changes. |
 | `src/EdMoza.AvaloniaUI/ViewModels/ConfigureViewModel.cs` | `t_43f966d9`, `t_4e2c3eaa`, `t_eab859f7` | Configure dialog VM; one card owns dialog behaviour and its tests. |
-| `src/EdMoza.AvaloniaUI/ViewModels/MainViewModel.cs` | `t_037b47fe`, `t_43f966d9`, `t_4e2c3eaa`, `t_9f673a05`, `t_e07ce1c5`, `t_e279e9ee`, `t_e313bf76` | Serialisation hotspot (7 cards in 30 days): one card at a time; prefer a feature-specific VM for new work. |
+| `src/EdMoza.AvaloniaUI/ViewModels/MainViewModel.cs` | `t_037b47fe`, `t_43f966d9`, `t_4e2c3eaa`, `t_9f673a05`, `t_e07ce1c5`, `t_e279e9ee`, `t_e313bf76`, `t_e6bccf5e` | Serialisation hotspot (8 cards in 30 days): one card at a time; prefer a feature-specific VM for new work. |
 | `src/EdMoza.AvaloniaUI/ViewModels/WeaponsViewModel.cs` | `t_164a891b`, `t_8f138f68`, `t_db9ab802`, `t_e07ce1c5`, `t_e279e9ee` | Weapons VM is a serialisation hotspot (5 cards): one card at a time; declare it explicitly. |
 | `src/EdMoza.AvaloniaUI/Views/DiagnosticsView.axaml` | `t_43f966d9`, `t_4e2c3eaa`, `t_db9ab802` | Diagnostics layout shared by weapons and refusal blocks; one card at a time. |
 | `src/EdMoza.AvaloniaUI/Views/MainWindow.axaml` | `t_4e2c3eaa`, `t_e07ce1c5` | Shell window layout; one UI card per pass. |
@@ -78,7 +78,7 @@ Merge commits are excluded. Review/QA cards that did not author commits are excl
 | `src/EdMoza.Weapons/WeaponVoiceCatalog.cs` | `t_037b47fe`, `t_435679a9` | Voice catalog parse/voice definitions; single writer for catalog schema. |
 | `src/EdMoza.Weapons/WeaponsBridgeRegistration.cs` | `t_037b47fe`, `t_79621b29`, `t_e279e9ee` | Bridge registration seam; single writer for startup wiring. |
 | `src/EdMoza.Weapons/WeaponsRuntime.Diagnostics.cs` | `t_43f966d9`, `t_4e2c3eaa`, `t_9f673a05` | Runtime diagnostics partial; single writer for diagnostics snapshot fields. |
-| `src/EdMoza.Weapons/WeaponsRuntime.cs` | `t_037b47fe`, `t_164a891b`, `t_435679a9`, `t_43f966d9`, `t_6da02fdb`, `t_8f138f68`, `t_db9ab802`, `t_e07ce1c5`, `t_e279e9ee`, `t_e313bf76` | Primary serialisation hotspot (10 cards in 30 days): only one card may declare it at a time; put new behaviour in its own file. |
+| `src/EdMoza.Weapons/WeaponsRuntime.cs` | `t_037b47fe`, `t_164a891b`, `t_435679a9`, `t_43f966d9`, `t_6da02fdb`, `t_8f138f68`, `t_db9ab802`, `t_e07ce1c5`, `t_e279e9ee`, `t_e313bf76`, `t_e6bccf5e` | Primary serialisation hotspot (11 cards in 30 days): only one card may declare it at a time; put new behaviour in its own file. |
 | `src/EdMozaHarness.sln` | `t_1613ac09`, `t_6da02fdb`, `t_cf045e18` | Source file with multiple card writers: declare the path and merge serially. |
 
 ## Single-writer areas (must be declared in Scope IN)
