@@ -174,6 +174,10 @@ has NOT attached**:
 | `weapons-fires.log` | the runtime, per classified shot | the runtime is consuming tap events |
 | `weapons-runtime.log` | the runtime, verdicts only | why it attached or did not, and the attach inputs |
 
+Set `EDMOZA_WEAPONS_LOG_DIR` to redirect every one of those runtime-written files (clock, fires,
+verdicts) into another directory — that is how the tests keep a run out of the operator's folder, and
+it is what the harness demo in `docs/WEAPONS-RESTART-ATTACH-DIAGNOSIS.md` used.
+
 `weapons-runtime.log` is new: every verdict the runtime emitted used to go only to the GUI's in-memory log
 panel, so it died with the process and a failed attach left no evidence anywhere. It now holds, per start:
 

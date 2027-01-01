@@ -1083,10 +1083,12 @@ public sealed partial class WeaponsRuntime : IDisposable
         // haptic felt at a known moment (a docking denial, say) cannot be traced back to its id.
         try
         {
-            var dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EDMozaTap");
-            Directory.CreateDirectory(dir);
-            File.AppendAllText(Path.Combine(dir, "weapons-fires.log"),
+            // t_e6bccf5e: honour the same diagnostics-dir override as the verdicts, so a test or a
+            // second install never appends to the operator's real fired-voice trail.
+            var firesPath = ResolveDiagnosticsPath(null, "weapons-fires.log");
+            var dir = Path.GetDirectoryName(firesPath);
+            if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+            File.AppendAllText(firesPath,
                 $"{DateTime.Now:HH:mm:ss.fff} id={hit.EventId} voice={hit.Voice} disp={hit.Disposition} tick={atMs}\n");
         }
         catch (Exception) { /* diagnostics must never kill the loop */ }

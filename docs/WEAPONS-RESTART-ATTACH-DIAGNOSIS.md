@@ -152,18 +152,59 @@ with the fix   Passed!  - Failed: 0, Passed: 7
 | `ApplyLiveConfig_ReArmsAnInertRuntime_WithoutAnAppRestart` | the operator's recovery path |
 | `WeaponsDisabledInConfig_SaysSoOnDisk_BecauseSilenceLooksIdenticalToAFailedAttach` | the disabled case is on disk too |
 
-## 7. Deployed evidence still owed
+## 7. Evidence: a real restart of the shipped host binary
 
-A real restart against a live client could not be captured here: at the time of this change neither
-`EliteDangerous64.exe` nor `EdMoza.AvaloniaUI.exe` was running, so the log forensics above are the
-only in-field data available. What a live restart will now produce, in
-`%LOCALAPPDATA%\EDMozaTap\weapons-runtime.log`:
+No Elite Dangerous client was running on this machine during the change (`tasklist` shows no
+`EliteDangerous64.exe` and no `EdMoza.AvaloniaUI.exe`), so the field capture the card asks for
+cannot be produced here. What *was* run is the real host — `EdMoza.Harness.dll live`, the same
+`LiveBridge` + `WeaponsBridge` path the GUI uses — against a tap log written by a stand-in for the
+in-game tap, started twice with the log never reset (the shape of "app restarted, game kept running"):
 
 ```
-weapons: runtime starting (tap '…\tap.log', journal '…')
-weapons: ATTACHED tap '…\tap.log' exists=True len=28913 offset=28913 from=tail cueMap '…' voices=14 journal '…' fit=anaconda ring=pid=22812 session=… writeIndex=18422 beat=0s
-<restart the app while Elite keeps running, then fire>
-weapons: tail offset=… len=… consumed=… tick=… ring=…
+[app] start 1 @ 12:14:01      tap.log = 0 B
+weapons: runtime starting (tap '…/tap.log', journal '…/journal')
+weapons: fit anaconda "DEMO" DM-01 - 3 hardpoints
+weapons: ATTACHED tap '…/tap.log' exists=True len=0 offset=0 from=tail cueMap '…/cue-map.json' voices=39 journal '…/journal' fit=anaconda ring=absent
+[tap] shot 1 appended @ 12:14:04  (tap.log = 74 B) — app stopped @ 12:14:10
+
+[app] start 2 @ 12:14:10      tap.log = 74 B   (NO game restart, NO log reset)
+weapons: runtime starting (tap '…/tap.log', journal '…/journal')
+weapons: fit anaconda "DEMO" DM-01 - 3 hardpoints
+weapons: ATTACHED tap '…/tap.log' exists=True len=74 offset=74 from=tail cueMap '…/cue-map.json' voices=39 journal '…/journal' fit=anaconda ring=absent
+[tap] shot 2 appended @ 12:14:13  (tap.log = 148 B) — app stopped @ 12:14:19
 ```
 
-and `weapons-clock.log` + `weapons-fires.log` resuming within the first fire after the restart.
+`weapons-clock.log` in that run (`%EDMOZA_WEAPONS_LOG_DIR%` redirected to a scratch dir):
+
+```
+clock tick=… wall=12:14:09.7xx     <- last beat of instance 1
+clock tick=78  wall=12:14:10.705   <- first beat of instance 2, ~1 s later
+clock tick=… wall=12:14:18.745
+```
+
+What this shows, on the shipped binary:
+
+- **re-attach works and is announced** — the second instance attached to an already-running tap and
+  wrote the full verdict, including the resolved cue map and `voices=39`;
+- **boot protection is intact** — the second instance snapped its watermark to `offset=74`, the live
+  END of the log (the trailing shot-1 line included, so a half-written line is not latched past),
+  and its tick restarted at the tail instead of replaying pre-attach history;
+- **the clock resumes with no game restart**.
+
+What this does *not* show: a classified fire in the second instance. The synthetic event carries a
+`obj` id that no real journal ever bound to a hardpoint, so the per-hardpoint attribution drops it
+and `weapons-fires.log` stays quiet — that is the correct behaviour for an unknown emitter
+(t_a164eae3), not a restart fault. The fire half of acceptance criterion 1 therefore stays with the
+operator, and the two commands needed are:
+
+```
+# 1. with Elite running and the app running, note the app's start time, then fire one shot
+grep -n "ATTACHED\|NOT ATTACHED" "%LOCALAPPDATA%\EDMozaTap\weapons-runtime.log"
+# 2. restart only the app, fire again, and compare the last lines of all four files
+tail -3 "%LOCALAPPDATA%\EDMozaTap\weapons-runtime.log" "%LOCALAPPDATA%\EDMozaTap\weapons-clock.log" "%LOCALAPPDATA%\EDMozaTap\weapons-fires.log"
+```
+
+Expected: `weapons: ATTACHED … from=tail` at the restart second, a `clock …` line in the same second,
+and `weapons-fires` `id=… voice=…` within the first fire. If instead `weapons: NOT ATTACHED - …`
+appears, the reason is now on disk; if `weapons: DETACHED - the tap published N event(s) but this
+runtime consumed 0 …` appears, the ring and the log belong to different installs.
