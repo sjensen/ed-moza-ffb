@@ -1,9 +1,11 @@
+using System.Buffers.Binary;
 using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using EdMoza.Harness.Engine;
 using EdMoza.Harness.LiveConnect;
+using EdMoza.Weapons.Diagnostics;
 
 namespace EdMoza.Weapons;
 
@@ -60,6 +62,31 @@ public sealed class WeaponsRuntimeOptions
     /// An invalid save keeps the previous table running and logs the reason.
     /// </summary>
     public string TablePath { get; init; } = "data/weapons-voices.json";
+
+    /// <summary>
+    /// t_e6bccf5e: the tick&lt;-&gt;wall heartbeat file. Blank = weapons-clock.log beside the tap log
+    /// (%LOCALAPPDATA%\EDMozaTap\). This file is the ONLY witness that the reactor is alive: it is
+    /// written once a second from Step() whether or not the tap ever produces an event, so a
+    /// heartbeat with no matching fires proves the runtime is running but NOT attached — which is
+    /// exactly the state that used to be indistinguishable from "the app is closed".
+    /// </summary>
+    public string ClockLogPath { get; init; } = "";
+
+    /// <summary>
+    /// t_e6bccf5e: the durable runtime log. Blank = weapons-runtime.log beside the clock log.
+    /// Every line the runtime emits (attach verdict, refusal reason, re-arm, unparsable tail) is
+    /// appended here as well as to the caller's log, because the GUI's log target is an in-memory
+    /// collection: before this, NOTHING the runtime said outlived the app process, so a restart
+    /// that failed to attach left no evidence anywhere.
+    /// </summary>
+    public string RuntimeLogPath { get; init; } = "";
+
+    /// <summary>
+    /// t_e6bccf5e: how long an INERT runtime waits before trying to arm again (cue map unreadable,
+    /// voice registration failed). Recovery must never need an app restart, so the failure is a
+    /// retry state — not a latch. 0 = retry on every Step (tests).
+    /// </summary>
+    public double ArmRetrySec { get; init; } = 1.0;
 }
 
 /// <summary>
@@ -115,6 +142,27 @@ public sealed partial class WeaponsRuntime : IDisposable
     private bool _journalMissingLogged;
     private bool _stopped;
 
+    // t_e6bccf5e: arm/attach bookkeeping. Silent-inert was the field bug: an inert runtime is a
+    // RETRY state (the reactor keeps pumping Step()) and every verdict is written to disk.
+    private string? _offReason;                  // why the runtime is not armed (null = armed)
+    private string? _offCategory;                // the short stable token the panel shows
+    private DateTime _lastArmAttemptUtc = DateTime.MinValue;
+    private DateTime _lastArmRefusalLogUtc = DateTime.MinValue;
+    private string _lastArmRefusalKey = "";      // (reason) of the last refusal actually logged
+    private bool _sweepDone;                     // the startup silence sweep runs once, on the first arm
+    private int _armCount;
+    private long _consumedTotal;                 // tap events processed this session
+    private bool _unparsableTailLogged;          // the tail holds complete lines that parse to nothing
+    private DateTime _lastTailCheck = DateTime.MinValue;  // detached check cadence (5 s, live only)
+    private DateTime _lastStatusLog = DateTime.MinValue;  // "tail offset/len" status throttle (30 s)
+    private bool _detachedLogged;
+    private ulong _lastRingIndex;                // ring publication counter at the previous check
+    private long _lastRingConsumed;              // events consumed at the previous check
+    private int _ringStalled;                    // consecutive checks: ring grew, we consumed nothing
+    private string _clockPath = "";
+    private string _runtimeLogPath = "";
+    private string _cueMapPath = "data/cue-map-20261219.json";  // the RESOLVED map path (what was read)
+
     private CancellationTokenSource? _cts;
     private FileSystemWatcher? _watcher;
     private AutoResetEvent? _wake;
@@ -125,7 +173,19 @@ public sealed partial class WeaponsRuntime : IDisposable
         _options = options;
         _engine = engine;
         _sink = sink;
-        _log = log;
+        _clockPath = ResolveDiagnosticsPath(options.ClockLogPath, "weapons-clock.log");
+        _runtimeLogPath = ResolveDiagnosticsPath(options.RuntimeLogPath, "weapons-runtime.log");
+        // t_e6bccf5e: every line the runtime emits also lands in weapons-runtime.log, so an
+        // attach/refusal verdict outlives the app (the GUI sink is an in-memory collection).
+        // The per-second clock line is excluded: it already has its own file.
+        _log = log is null
+            ? null
+            : line =>
+            {
+                log(line);
+                if (!line.StartsWith("clock ", StringComparison.Ordinal))
+                    AppendRuntimeLog(_runtimeLogPath, line);
+            };
         _fallbackPoll = options.FallbackPollSec > 0 ? options.FallbackPollSec : 0.008;
         _tablePath = ResolveTablePath(options.TablePath);
     }
@@ -260,7 +320,7 @@ public sealed partial class WeaponsRuntime : IDisposable
         return new StatusSnapshot(
             Active: !Inert && !_stopped && _scheduler is not null && _weaponRuntime is not null,
             OffReason: Inert
-                ? "cue map unreadable"
+                ? (_offCategory ?? "cue map unreadable")
                 : _stopped ? "runtime stopped" : null,
             CueMapPath,
             VoiceCount,
@@ -483,15 +543,46 @@ public sealed partial class WeaponsRuntime : IDisposable
     {
         _log?.Invoke($"weapons: runtime starting (tap '{TapLog}', journal '{JournalDir ?? "(none)"}')");
 
+        // t_e6bccf5e: arming is a RETRY state, not a latch. If the cue map or the voice
+        // registration fails here the runtime used to stay inert for the whole app session - no
+        // fires, no clock line, nothing on disk - and only an app restart could re-arm it. Now
+        // Step() retries every ArmRetrySec, so the runtime re-attaches on its own.
+        TryArm();
+
+        // The reactor (skipped in ManualStep so tests drive Step() deterministically). It runs
+        // even while inert: that loop is what retries the arm AND what keeps weapons-clock.log
+        // ticking, so "running but not attached" is visible instead of looking like "app closed".
+        if (!_options.ManualStep) StartReactor();
+    }
+
+    /// <summary>
+    /// t_e6bccf5e: one arm attempt, rate-limited by <see cref="WeaponsRuntimeOptions.ArmRetrySec"/>
+    /// so a permanently bad cue map cannot spin the log. Returns true once armed; false with a
+    /// durable, deduplicated reason while the runtime stays inert.
+    /// </summary>
+    private bool TryArm()
+    {
+        if (_stopped) return false;
+        if (_map is not null) return true;
+
+        var now = DateTime.UtcNow;
+        var retry = _options.ArmRetrySec > 0 ? TimeSpan.FromSeconds(_options.ArmRetrySec) : TimeSpan.Zero;
+        if (_lastArmAttemptUtc != DateTime.MinValue && now - _lastArmAttemptUtc < retry) return false;
+        _lastArmAttemptUtc = now;
+
         // 1. Cue map first: unreadable => one clear line, stay inert, never crash the app.
+        //    t_e6bccf5e: the path is resolved against the app base directory as well as the CWD, so
+        //    "launched from a different working directory" can no longer disarm the whole runtime.
+        var cueMapPath = ResolveResourcePath(_options.CueMapPath, "data/cue-map-20261219.json");
+        _cueMapPath = cueMapPath;
         try
         {
-            _map = CueMap.Load(_options.CueMapPath);
+            _map = CueMap.Load(cueMapPath);
         }
         catch (Exception e)
         {
-            _log?.Invoke($"weapons: cue map '{_options.CueMapPath}' unreadable ({e.Message}) - weapon haptics off");
-            return; // inert: Step() and Stop() become no-ops
+            Refuse("cue map unreadable", $"cue map '{cueMapPath}' unreadable ({e.Message}) - weapon haptics off, retrying");
+            return false;
         }
 
         // 1b. Voice profile table (W16): the inline config section wins, else the table file.
@@ -514,42 +605,173 @@ public sealed partial class WeaponsRuntime : IDisposable
         }
         catch (Exception e)
         {
-            _log?.Invoke($"weapons: voice registration failed ({e.Message}) - weapon haptics off");
+            Refuse("voice registration failed", $"voice registration failed ({e.Message}) - weapon haptics off, retrying");
             _map = null; // stay inert rather than fire voices that cannot resolve
-            return;
+            return false;
         }
         _voicesSig = VoiceSignature();
 
         // 3. Fit from the newest journal Loadout. A missing journal dir logs once and the
         //    guard trusts the map until a journal appears.
         // Start silent: a previous process killed mid-hold can leave a block engaged in the base.
-        if (_sink is MozaHapticSink sweeper)
+        // Once per session, on the FIRST successful arm (a re-arm has no holds of its own).
+        if (!_sweepDone && _sink is MozaHapticSink sweeper)
         {
+            _sweepDone = true;
             try { sweeper.SilenceAll(_installedVoiceIds, 0); }
             catch (Exception e) { _log?.Invoke($"weapons: startup silence sweep failed ({e.Message})"); }
         }
 
-        _fit = LoadFit(logMissing: true);
+        _fit = LoadFit(logMissing: _armCount == 0);
         if (_fit is not null)
             _log?.Invoke($"weapons: fit {_fit.Ship} \"{_fit.ShipName}\" {_fit.ShipIdent} - {_fit.Weapons.Count} hardpoints");
         RebuildRuntime();
 
         // 4. Tail watermark: live starts at the current end (never replay pre-bridge history);
-        //    tests start at 0 to read a whole capture.
-        if (_options.StartAtTail && File.Exists(TapLog))
-        {
-            try
-            {
-                var fi = new FileInfo(TapLog);
-                _tapOffset = fi.Length;
-                _tapStampUtc = fi.LastWriteTimeUtc; // pair with the watermark so the first poll is "quiet"
-            }
-            catch (Exception) { _tapOffset = 0; }
-        }
+        //    tests start at 0 to read a whole capture. t_e6bccf5e: the watermark is snapped to a
+        //    LINE BOUNDARY, so attaching in the middle of the tap's in-flight write cannot latch
+        //    the reader past a half-written line (that event would never be read at all), and a
+        //    re-arm after an inert stretch resumes at the live end instead of replaying the
+        //    events the tap recorded while this runtime was down.
+        if (_options.StartAtTail) SnapTailToLineBoundary();
         _journalSig = JournalSignature();
 
-        // 5. The reactor (skipped in ManualStep so tests drive Step() deterministically).
-        if (!_options.ManualStep) StartReactor();
+        _armCount++;
+        _offReason = null;
+        _offCategory = null;
+        EmitAttachVerdict();
+        return true;
+    }
+
+    /// <summary>
+    /// t_e6bccf5e: the durable attach verdict. One line, always written to weapons-runtime.log,
+    /// naming every input that decides whether events can be consumed: the tap log it tails, the
+    /// byte offset it starts from, the cue map and voice count it armed with, the journal fit, and
+    /// the LIVE ring header (game pid / session / write index / heartbeat age). "Attached while
+    /// consuming nothing" is therefore no longer a silent state - the next restart shows exactly
+    /// which input was wrong.
+    /// </summary>
+    private void EmitAttachVerdict()
+    {
+        var tap = TapLog;
+        var exists = false;
+        long len = 0;
+        try
+        {
+            var fi = new FileInfo(tap);
+            exists = fi.Exists;
+            if (exists) len = fi.Length;
+        }
+        catch (Exception) { /* the verdict must never break arming */ }
+
+        _log?.Invoke(
+            $"weapons: ATTACHED tap '{tap}' exists={exists} len={len} offset={_tapOffset} " +
+            $"from={(_options.StartAtTail ? "tail" : "start")} " +
+            $"cueMap '{_cueMapPath}' voices={_installedVoiceIds.Length} " +
+            $"journal '{(JournalDir ?? "(none)")}' fit={(_fit?.Ship ?? "(none)")} " +
+            $"ring={RingSnapshot()}");
+    }
+
+    /// <summary>
+    /// t_e6bccf5e: the tap ring's live identity, as one token for the attach verdict. Reads the
+    /// 64-byte header the tap publishes (never writes it) and checks the pid it names is alive, so
+    /// a header left behind by a dead game process is reported as such instead of being trusted.
+    /// </summary>
+    private string RingSnapshot()
+    {
+        try
+        {
+            var bin = Path.Combine(Path.GetDirectoryName(TapLog) ?? ".", "tap.bin");
+            var header = TapRingProbe.Read(bin);
+            if (header.Status == TapRingHeaderStatus.Absent) return "absent";
+            if (header.Status == TapRingHeaderStatus.Unreadable) return $"unreadable({header.Reason})";
+
+            var buf = new byte[TapRingProbe.HeaderBytes];
+            int got;
+            using (var fs = new FileStream(bin, FileMode.Open, FileAccess.Read,
+                       FileShare.ReadWrite | FileShare.Delete, bufferSize: 1, FileOptions.None))
+                got = fs.Read(buf, 0, buf.Length);
+            if (got < buf.Length) return "short-header";
+
+            var pid = BinaryPrimitives.ReadUInt32LittleEndian(buf.AsSpan(12));
+            var session = BinaryPrimitives.ReadUInt64LittleEndian(buf.AsSpan(16));
+            var writeIndex = BinaryPrimitives.ReadUInt64LittleEndian(buf.AsSpan(24));
+            var age = header.HeartbeatUtc is null
+                ? "never"
+                : $"{(int)(DateTime.UtcNow - header.HeartbeatUtc.Value).TotalSeconds}s";
+            return $"pid={pid}{(pid == 0 ? "(none)" : ProcessAlive(pid) ? "" : "(dead)")} " +
+                   $"session={session} writeIndex={writeIndex} beat={age}";
+        }
+        catch (Exception e)
+        {
+            return $"unreadable({e.Message})";
+        }
+    }
+
+    private static bool ProcessAlive(uint pid)
+    {
+        try
+        {
+            System.Diagnostics.Process.GetProcessById((int)pid);
+            return true;
+        }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>
+    /// t_e6bccf5e: place the watermark at the end of the last COMPLETE line. An attach that lands
+    /// mid-write used to set the offset past the partial line, so the remainder of that line could
+    /// never be parsed: the event was silently dropped for good. Backing up to the last newline
+    /// means the in-flight line is re-read once the writer completes it. Pre-bridge history before
+    /// that point is still never replayed - only the one line being written right now can be.
+    /// </summary>
+    private void SnapTailToLineBoundary()
+    {
+        var path = TapLog;
+        _tapOffset = 0;
+        _tapStampUtc = default;
+        try
+        {
+            var fi = new FileInfo(path);
+            if (!fi.Exists) return;
+            var len = fi.Length;
+            _tapStampUtc = fi.LastWriteTimeUtc;
+            _tapOffset = Math.Max(0, len);
+            if (len == 0) return;
+
+            const int window = 4096;
+            var start = Math.Max(0, len - window);
+            var buf = new byte[len - start];
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read,
+                       FileShare.ReadWrite | FileShare.Delete))
+            {
+                fs.Seek(start, SeekOrigin.Begin);
+                var got = fs.Read(buf, 0, buf.Length);
+                if (got <= 0) return;
+                if (got < buf.Length) Array.Resize(ref buf, got);
+            }
+
+            var lastNl = Array.LastIndexOf(buf, (byte)'\n');
+            if (lastNl >= 0) _tapOffset = start + lastNl + 1;
+            // No newline anywhere in the window: a single huge partial line is not worth
+            // re-reading from the start of the file, so stay at the end.
+        }
+        catch (Exception) { _tapOffset = 0; }
+    }
+
+    /// <summary>
+    /// Refuse to arm with one durable reason. Deduplicated: the same reason is written once per
+    /// 5 minutes, so a retry loop cannot flood the file while the operator is still reading it.
+    /// </summary>
+    private void Refuse(string category, string reason)
+    {
+        _offReason = reason;
+        _offCategory = category;
+        var now = DateTime.UtcNow;
+        if (_lastArmRefusalKey == reason && now - _lastArmRefusalLogUtc < TimeSpan.FromMinutes(5)) return;
+        _lastArmRefusalKey = reason;
+        _lastArmRefusalLogUtc = now;
+        _log?.Invoke($"weapons: NOT ATTACHED - {reason}");
     }
 
     /// <summary>
@@ -559,7 +781,17 @@ public sealed partial class WeaponsRuntime : IDisposable
     /// </summary>
     public void Step()
     {
-        if (_stopped || _map is null || _scheduler is null || _weaponRuntime is null) return;
+        if (_stopped) return;
+
+        // t_e6bccf5e: the heartbeat runs BEFORE the inert gate. weapons-clock.log is the witness
+        // that the reactor is alive; it must tick even when the runtime is not armed, otherwise a
+        // refused attach looks identical to an app that is not running.
+        if (!_options.ManualStep) Heartbeat(TickNow());
+
+        // An inert runtime re-attempts the arm here, so recovery needs no app restart.
+        if (_map is null && !TryArm()) return;
+        if (_scheduler is null || _weaponRuntime is null) return;
+
         DrainTap();
         CheckJournalChange();
         // Live only: in ManualStep the caller owns the clock (and the offline parity tests compare this
@@ -570,6 +802,9 @@ public sealed partial class WeaponsRuntime : IDisposable
         CheckVoicesChange();
     }
 
+    /// <summary>The tick the runtime would report right now (see <see cref="NowMs"/>).</summary>
+    private long TickNow() => NowMs();
+
     /// <summary>
     /// Release what stopped being refreshed. The engine can only expire a held voice when it is asked,
     /// and until now it was only asked while other events arrived - so letting go of the beam left it
@@ -578,28 +813,9 @@ public sealed partial class WeaponsRuntime : IDisposable
     private void IdleTick()
     {
         if (_weaponRuntime is null || _scheduler is null) return;
-        var elapsed = (long)(DateTime.UtcNow - _lastEventWall).TotalMilliseconds;
-        var now = _lastTickMs + elapsed;
+        var now = TickNow();
 
-        // Tick<->wall-clock heartbeat. The tap only records game ticks, so a journal event (which has a
-        // real timestamp) could never be matched to a tap id - that is why "which id is the docking
-        // denied sound" could not be answered from the logs. One line a second makes it answerable.
-        if ((DateTime.UtcNow - _lastClockLog).TotalSeconds >= 1)
-        {
-            _lastClockLog = DateTime.UtcNow;
-            var line = $"clock tick={now} wall={DateTime.Now:HH:mm:ss.fff}\n";
-            _log?.Invoke(line.TrimEnd());
-            try
-            {
-                // The runtime's log callback only reaches the UI panel, so the heartbeat also goes to a
-                // file next to the tap capture - that is what makes a journal timestamp matchable.
-                var dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EDMozaTap");
-                Directory.CreateDirectory(dir);
-                File.AppendAllText(Path.Combine(dir, "weapons-clock.log"), line);
-            }
-            catch (Exception) { /* diagnostics must never kill the loop */ }
-        }
+        Heartbeat(now);
 
         _scheduler.Tick(now);
         foreach (var hit in _weaponRuntime.ReleaseExpired(now))
@@ -611,14 +827,103 @@ public sealed partial class WeaponsRuntime : IDisposable
         }
     }
 
+    /// <summary>
+    /// t_e6bccf5e: the tick&lt;-&gt;wall-clock heartbeat, once a second. The tap only records game ticks,
+    /// so a journal event (which has a real timestamp) could never be matched to a tap id - that is
+    /// why "which id is the docking denied sound" could not be answered from the logs. One line a
+    /// second makes it answerable. It is emitted from Step() BEFORE the inert gate, so a runtime
+    /// that is alive but not attached still leaves its heartbeat on disk: a heartbeat with no
+    /// fires is the signature of "running, not attached", which used to be invisible.
+    /// </summary>
+    private void Heartbeat(long now)
+    {
+        if ((DateTime.UtcNow - _lastClockLog).TotalSeconds < 1) return;
+        _lastClockLog = DateTime.UtcNow;
+        var line = $"clock tick={now} wall={DateTime.Now:HH:mm:ss.fff}\n";
+        _log?.Invoke(line.TrimEnd());
+        try
+        {
+            AppendRuntimeLog(_clockPath, line);
+        }
+        catch (Exception) { /* diagnostics must never kill the loop */ }
+    }
+
     private void DrainTap()
     {
         var events = ReadNewEvents();
         if (events is null) return; // missing/unreadable tap log: logged once, keep waiting
+        _consumedTotal += events.Count;
         foreach (var (e, line) in events) ProcessEvent(e, line);
         // W14 (t_435679a9): shots waiting for a possible layer pair are emitted at the end of the
         // drain, so a lone cannon shot never lags behind its own feed clunk (+3.8 s later).
         foreach (var hit in _weaponRuntime!.FlushCollapsed()) HandleHit(hit, _lastTickMs);
+        if (!_options.ManualStep) TailStatus();
+    }
+
+    /// <summary>
+    /// t_e6bccf5e: the "is this runtime actually consuming?" check. The tap's ring is the
+    /// authoritative publication counter, so a ring index that grows while this runtime's consumed
+    /// count does not is a DETACHED runtime - the one state the card calls the worst outcome,
+    /// because it logs "attached" and plays nothing. Detectable and now detected, once, with the
+    /// numbers that identify it. A 30 s status line also records offset vs length so a later
+    /// restart can be compared against what this one had.
+    /// </summary>
+    private void TailStatus()
+    {
+        var now = DateTime.UtcNow;
+        if (now - _lastTailCheck < TimeSpan.FromSeconds(5)) return;
+        _lastTailCheck = now;
+
+        long len = 0;
+        try
+        {
+            var fi = new FileInfo(TapLog);
+            if (fi.Exists) len = fi.Length;
+        }
+        catch (Exception) { /* diagnostics must never kill the loop */ }
+
+        var ringIndex = RingWriteIndex();
+        if (ringIndex is not null && _lastRingIndex != 0 && ringIndex > _lastRingIndex &&
+            _consumedTotal == _lastRingConsumed)
+        {
+            if (++_ringStalled >= 2 && !_detachedLogged)
+            {
+                _detachedLogged = true;
+                _log?.Invoke(
+                    $"weapons: DETACHED - the tap published {ringIndex - _lastRingIndex} event(s) but this " +
+                    $"runtime consumed 0 (tap offset={_tapOffset} len={len}) - tap.log and tap.bin may " +
+                    $"belong to different installs, or the tail watermark is stale");
+            }
+        }
+        else _ringStalled = 0;
+        if (ringIndex is not null) _lastRingIndex = ringIndex.Value;
+        _lastRingConsumed = _consumedTotal;
+
+        if (now - _lastStatusLog < TimeSpan.FromSeconds(30)) return;
+        _lastStatusLog = now;
+        _log?.Invoke(
+            $"weapons: tail offset={_tapOffset} len={len} consumed={_consumedTotal} tick={_lastTickMs} " +
+            $"ring={(ringIndex is null ? "n/a" : ringIndex.Value.ToString())}");
+    }
+
+    /// <summary>
+    /// t_e6bccf5e: the ring's published-event counter, or null when there is no ring to read.
+    /// Read-only; never throws.
+    /// </summary>
+    private ulong? RingWriteIndex()
+    {
+        try
+        {
+            var bin = Path.Combine(Path.GetDirectoryName(TapLog) ?? ".", "tap.bin");
+            var header = TapRingProbe.Read(bin);
+            if (!header.IsOurProtocol) return null;
+            var buf = new byte[32];
+            using var fs = new FileStream(bin, FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete, bufferSize: 1, FileOptions.None);
+            if (fs.Read(buf, 0, buf.Length) < buf.Length) return null;
+            return BinaryPrimitives.ReadUInt64LittleEndian(buf.AsSpan(24));
+        }
+        catch (Exception) { return null; }
     }
 
     /// <summary>
@@ -672,10 +977,26 @@ public sealed partial class WeaponsRuntime : IDisposable
             _tapOffset += Encoding.UTF8.GetByteCount(complete);
 
             var events = new List<(TapEvent, string)>();
+            var lines = 0;
             foreach (var chunk in complete.Split('\n'))
             {
                 var line = chunk.TrimEnd('\r');
+                if (line.Length > 0) lines++;
                 if (Replay.TryParseLine(line, out var ev)) events.Add((ev, line));
+            }
+
+            // t_e6bccf5e: complete lines that parse to NOTHING is the "attached, consuming nothing"
+            // state (a tap writing a format this build does not understand). It used to advance the
+            // watermark in silence; now it says so once, with a sample line, so the next field
+            // report names the format instead of describing absent haptics.
+            if (lines > 0 && events.Count == 0 && !_unparsableTailLogged)
+            {
+                _unparsableTailLogged = true;
+                var sample = complete.TrimEnd('\n').TrimEnd('\r');
+                if (sample.Length > 160) sample = sample[..160] + "...";
+                _log?.Invoke($"weapons: tail has {lines} complete line(s) that parse to no tap event " +
+                             $"(offset={_tapOffset - Encoding.UTF8.GetByteCount(complete)} len={len}) " +
+                             $"sample '{sample}' - is this tap.log from another build?");
             }
             return events;
         }
@@ -999,9 +1320,9 @@ public sealed partial class WeaponsRuntime : IDisposable
     /// <summary>Resolve the table file path (env-expanded override or the shipped default).</summary>
     public static string ResolveTablePath(string? overridePath)
     {
-        if (!string.IsNullOrWhiteSpace(overridePath))
-            return Environment.ExpandEnvironmentVariables(overridePath);
-        return "data/weapons-voices.json";
+        // t_e6bccf5e: same CWD-independent resolution as the cue map - a voices table that only
+        // resolves from one working directory is the same silent-disarm trap.
+        return ResolveResourcePath(overridePath, "data/weapons-voices.json");
     }
 
     /// <summary>
@@ -1113,6 +1434,96 @@ public sealed partial class WeaponsRuntime : IDisposable
             local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrWhiteSpace(local)) return Path.Combine("EDMozaTap", "tap.log");
         return Path.Combine(local, "EDMozaTap", "tap.log");
+    }
+
+    /// <summary>
+    /// t_e6bccf5e: where a diagnostics file goes. Explicit override wins (tests point this at a
+    /// sandbox); otherwise it sits beside the tap log in %LOCALAPPDATA%\EDMozaTap - the same folder
+    /// the operator already reads, so a failed attach is found without hunting.
+    /// </summary>
+    public static string ResolveDiagnosticsPath(string? overridePath, string fileName)
+    {
+        if (!string.IsNullOrWhiteSpace(overridePath))
+            return Environment.ExpandEnvironmentVariables(overridePath);
+        // Tests (and an operator running two installs) can redirect every diagnostics file.
+        var dir = Environment.GetEnvironmentVariable("EDMOZA_WEAPONS_LOG_DIR");
+        if (string.IsNullOrWhiteSpace(dir))
+        {
+            var tap = ResolveTapLog(null);
+            dir = Path.GetDirectoryName(tap);
+        }
+        if (string.IsNullOrWhiteSpace(dir)) dir = ".";
+        return Path.Combine(dir, fileName);
+    }
+
+    /// <summary>
+    /// t_e6bccf5e: append one line to a diagnostics file. Bounded (rotates to <c>.1</c> at 1 MB) and
+    /// never throws - a log write may never break the reactor. Public so the GUI can record its own
+    /// arm decisions ("weapons disabled by config") in the same file the runtime uses.
+    /// </summary>
+    public static void AppendRuntimeLog(string path, string line)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+            if (line.Length > 0 && line[^1] != '\n') line += "\n";
+            var fi = new FileInfo(path);
+            if (fi.Exists && fi.Length > 1_048_576)
+            {
+                var rotated = path + ".1";
+                try { File.Copy(path, rotated, overwrite: true); } catch (Exception) { }
+                try { File.WriteAllText(path, ""); } catch (Exception) { }
+            }
+            File.AppendAllText(path, line);
+        }
+        catch (Exception) { /* diagnostics must never throw */ }
+    }
+
+    /// <summary>
+    /// t_e6bccf5e: resolve a config-supplied resource (cue map, voices table) so the runtime arms
+    /// the same way whatever directory the app was launched from. A RELATIVE path used to be read
+    /// against the process CWD only (<see cref="File.ReadAllText(string)"/> semantics), so a launch
+    /// route with a different working directory disarmed the whole runtime - silently, because the
+    /// reason only ever reached the in-memory UI log. Order: the path as given (CWD), then the app
+    /// base directory, then up to 10 parent directories of the base directory, then the shipped
+    /// default. The first candidate that EXISTS wins; else the CWD-relative path is returned so the
+    /// failure message names what was actually tried.
+    /// </summary>
+    public static string ResolveResourcePath(string? configured, string shippedDefault)
+    {
+        var raw = string.IsNullOrWhiteSpace(configured) ? shippedDefault : configured;
+        raw = Environment.ExpandEnvironmentVariables(raw);
+        if (raw.Length == 0) return raw;
+        if (Path.IsPathRooted(raw))
+        {
+            if (File.Exists(raw)) return raw;
+            var rootedDefault = Path.Combine(AppContext.BaseDirectory, shippedDefault);
+            return File.Exists(rootedDefault) ? rootedDefault : raw;
+        }
+
+        if (File.Exists(raw)) return raw;
+
+        var candidates = new List<string>();
+        try
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            for (var hop = 0; hop < 10 && dir is not null; hop++)
+            {
+                candidates.Add(Path.Combine(dir.FullName, raw));
+                dir = dir.Parent;
+            }
+        }
+        catch (Exception) { /* fall through to the CWD-relative path */ }
+
+        foreach (var candidate in candidates)
+            if (File.Exists(candidate)) return candidate;
+
+        // No fallback to the shipped default for an EXPLICIT path: substituting a different cue map
+        // than the operator configured would fire the wrong voices. Return what was asked for so
+        // the refusal message names it.
+        return raw;
     }
 
     /// <summary>

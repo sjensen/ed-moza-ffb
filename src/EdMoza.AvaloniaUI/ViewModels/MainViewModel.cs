@@ -1425,7 +1425,17 @@ namespace EdMoza.AvaloniaUI.ViewModels
         {
             StopWeaponsRuntime();
             var w = Config.Weapons;
-            if (w is null || !w.Enabled) return;
+            if (w is null || !w.Enabled)
+            {
+                // t_e6bccf5e: record WHY the runtime is not attached, in the same file the runtime
+                // uses. "Weapons off in config" and "weapons failed to attach" look identical from
+                // outside (no fires, no clock), and the field report could not tell them apart.
+                WeaponsRuntime.AppendRuntimeLog(
+                    WeaponsRuntime.ResolveDiagnosticsPath(null, "weapons-runtime.log"),
+                    $"weapons: not attached - disabled in config.json (tap keeps recording; " +
+                    $"set weapons.enabled=true to attach) at {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+                return;
+            }
             var runtime = WeaponsRuntime.TryStart(new WeaponsRuntimeOptions
             {
                 Enabled = true,
@@ -1563,6 +1573,15 @@ namespace EdMoza.AvaloniaUI.ViewModels
             {
                 _weaponsRuntime.ReinstallVoices();
                 if (!Config.Weapons.Enabled) StopWeaponsRuntime();
+                else if (_weaponsRuntime.Inert)
+                {
+                    // t_e6bccf5e: an inert runtime is waiting on something outside itself (the cue
+                    // map, the voice registration). A live config apply - the operator fixing the
+                    // path and pressing Apply - must re-arm it now rather than leave it dead until
+                    // the next app restart. The runtime also retries on its own; this just makes the
+                    // operator's apply immediate.
+                    StartWeaponsRuntime();
+                }
             }
             else if (Config.Weapons.Enabled)
             {

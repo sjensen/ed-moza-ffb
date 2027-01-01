@@ -151,12 +151,41 @@ the bridge, and both were missing from the first 2026-12-20 package:
    off` and nothing is felt. Publish with `dotnet publish src/EdMoza.Weapons -c Release -r win-x64
    --self-contained false -o <dir>`.
 2. **`data/cue-map-20261219.json`** under the app directory (`gui/data/`, `cli/data/`). A relative
-   `cueMap` resolves against the working directory, which the launcher sets to the exe directory; absent
-   the file the line is `cue map '...' unreadable ... weapon haptics off`.
+   `cueMap` is resolved against the working directory **and then against the app's base directory and up
+   to ten of its parents** (t_e6bccf5e), so a launch route with a different working directory can no
+   longer disarm the whole runtime; absent everywhere the line is
+   `weapons: NOT ATTACHED - cue map '...' unreadable ... weapon haptics off, retrying`.
 
 Verify on the DEPLOYED copy, not the build output: run the CLI
 `EdMoza.Harness.exe live --config ../gui/config.json` and confirm
 `weapons: ACTIVE ship=<ship> cue=... tap=C:\Users\<user>\AppData\Local\EDMozaTap\tap.log`.
+
+#### When haptics go quiet — read `weapons-runtime.log` first (t_e6bccf5e)
+
+Four files under `%LOCALAPPDATA%\EDMozaTap\` describe a live session, and **silence in all four at once is
+the signature of an app that is not running, while a heartbeat with no fires is an app that IS running and
+has NOT attached**:
+
+| file | written by | meaning |
+|---|---|---|
+| `tap.log` + `tap.bin` | the tap, inside the game process | the game is being recorded (grows while the app is closed) |
+| `weapons-clock.log` | the runtime, once a second | **the runtime is alive** — written even while un-armed |
+| `weapons-fires.log` | the runtime, per classified shot | the runtime is consuming tap events |
+| `weapons-runtime.log` | the runtime, verdicts only | why it attached or did not, and the attach inputs |
+
+`weapons-runtime.log` is new: every verdict the runtime emitted used to go only to the GUI's in-memory log
+panel, so it died with the process and a failed attach left no evidence anywhere. It now holds, per start:
+
+```
+weapons: ATTACHED tap '...\tap.log' exists=True len=28913 offset=28913 from=tail cueMap '...' voices=14 journal '...' fit=anaconda ring=pid=22812 session=... writeIndex=18422 beat=0s
+weapons: NOT ATTACHED - cue map '...' unreadable (Could not find file ...) - weapon haptics off, retrying
+weapons: DETACHED - the tap published <n> event(s) but this runtime consumed 0 (...)
+```
+
+`ring=` names the pid the ring header claims plus whether that process is **alive** (`(dead)`), which is
+how "attached to a PID the game left behind" is now visible instead of inferred. An un-armed runtime is a
+**retry state, not a latch**: it re-attempts the arm every second, so fixing the cue map re-attaches without
+restarting the app, and a live config apply re-arms immediately.
 
 #### ONE command that produces a weapon-capable package (W11-DEV, t_91b7005a)
 
