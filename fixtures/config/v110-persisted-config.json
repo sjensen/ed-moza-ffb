@@ -1,0 +1,2402 @@
+{
+  "configSchemaVersion": 1,
+  "recipeVersion": 4,
+  "telemetryDir": "%USERPROFILE%\\Saved Games\\Frontier Developments\\Elite Dangerous",
+  "masterGain": 1,
+  "engine": {
+    "continuousUpdateIntervalMs": 20,
+    "burstCoalesceMs": 50,
+    "maxContinuousMs": 0,
+    "indexStart": 1,
+    "indexEnd": 80
+  },
+  "device": {
+    "preferredName": "",
+    "autoReconnectMs": [
+      1000,
+      5000
+    ],
+    "ffbEnableParam": "Main_CtrlFfbEnable"
+  },
+  "logging": {
+    "file": "%LOCALAPPDATA%\\EDMozaBridge\\bridge.log",
+    "level": "warn",
+    "maxBytes": 1048576,
+    "backupCount": 3,
+    "traceAdapterSuccesses": false
+  },
+  "memoryTelemetry": {
+    "enabled": true,
+    "processName": "EliteDangerous64",
+    "sampleHz": 30,
+    "gameVersion": "",
+    "source": "wagnard-xml",
+    "survivorBases": "",
+    "autoUpdateOffsets": true,
+    "offsetsSource": "https://api.github.com/repos/Wagnard/EliteDangerous-Motion-Pointer"
+  },
+  "thrustVectors": {
+    "enabled": true,
+    "channel": "Surge",
+    "axis": "both",
+    "threshold": 0.15,
+    "scale": 0.35,
+    "maxForce": 0.65,
+    "damping": 0.6,
+    "attackMs": 120,
+    "decayMs": 350,
+    "enableThrustX": true,
+    "enableThrustY": true,
+    "exponent": 0.5,
+    "gMax": 4,
+    "surgeGain": 1,
+    "swayGain": 0.6,
+    "srvSurgeScale": 0.6,
+    "srvSwayScale": 0.6,
+    "fsdThrustScale": 0.6
+  },
+  "mozaEvents": {
+    "fsdStartup": true,
+    "hyperspaceJump": true,
+    "fsdShutdown": true,
+    "orbitalCruise": true,
+    "landingGear": true,
+    "overheatWarning": true,
+    "systemShutdown": true,
+    "weaponHardpoint": true
+  },
+  "weapons": {
+    "enabled": false,
+    "tapLog": "",
+    "journalDir": "",
+    "cueMap": "data/cue-map-20261219.json",
+    "voicesFile": "data/weapons-voices.json"
+  },
+  "effects": [
+    {
+      "id": "StartJump",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.13,
+      "durationMs": 0,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "FSDCharge",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.13,
+      "durationMs": 0,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "FSDJump",
+      "enabled": true,
+      "type": 1,
+      "mag": 0.85,
+      "durationMs": 800,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "SpaceTurbulence",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.22,
+      "durationMs": 0,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "SupercruiseEntry",
+      "enabled": true,
+      "type": 1,
+      "mag": 0.85,
+      "durationMs": 800,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "SupercruiseExit",
+      "enabled": true,
+      "type": 1,
+      "mag": 0.85,
+      "durationMs": 600,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "HullDamage",
+      "enabled": true,
+      "type": 2,
+      "mag": 0.51,
+      "durationMs": 140,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0.4,
+        "fadeLevel": 0.2,
+        "attackMs": 30,
+        "fadeMs": 60
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "HeatDamage",
+      "enabled": true,
+      "type": 2,
+      "mag": 0.1,
+      "durationMs": 100,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "UnderAttack",
+      "enabled": true,
+      "type": 2,
+      "mag": 0.15,
+      "durationMs": 100,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Interdicted",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.5,
+      "durationMs": 400,
+      "axis": 0,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Interdiction",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.5,
+      "durationMs": 400,
+      "axis": 0,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "EscapeInterdiction",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.55,
+      "durationMs": 500,
+      "axis": 0,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Died",
+      "enabled": true,
+      "type": 8,
+      "mag": 0.9,
+      "durationMs": 1200,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "CockpitBreached",
+      "enabled": true,
+      "type": 8,
+      "mag": 0.85,
+      "durationMs": 1000,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "LaunchSRV",
+      "enabled": true,
+      "type": 0,
+      "mag": 0.35,
+      "durationMs": 200,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "DockSRV",
+      "enabled": true,
+      "type": 0,
+      "mag": 0.35,
+      "durationMs": 200,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "MaterialCollected",
+      "enabled": true,
+      "type": 2,
+      "mag": 0.25,
+      "durationMs": 60,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "LaunchDrone",
+      "enabled": true,
+      "type": 2,
+      "mag": 0.28,
+      "durationMs": 100,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "LaunchFighter",
+      "enabled": true,
+      "type": 4,
+      "mag": 0.12,
+      "durationMs": 4500,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "DockFighter",
+      "enabled": true,
+      "type": 2,
+      "mag": 0.2,
+      "durationMs": 120,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "DockingRequested",
+      "enabled": true,
+      "type": 0,
+      "mag": 0.2,
+      "durationMs": 150,
+      "axis": 0,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "DockingGranted",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.4,
+      "durationMs": 250,
+      "axis": 0,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "DockingDenied",
+      "enabled": true,
+      "type": 2,
+      "mag": 0.45,
+      "durationMs": 300,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "DockingCancelled",
+      "enabled": true,
+      "type": 0,
+      "mag": 0.25,
+      "durationMs": 150,
+      "axis": 0,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "DockingTimeout",
+      "enabled": true,
+      "type": 0,
+      "mag": 0.3,
+      "durationMs": 200,
+      "axis": 0,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "FuelScoop",
+      "enabled": true,
+      "type": 0,
+      "mag": 0.25,
+      "durationMs": 150,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "ApproachSettlement",
+      "enabled": true,
+      "type": 1,
+      "mag": 0.3,
+      "durationMs": 500,
+      "axis": 0,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "ApproachBody",
+      "enabled": true,
+      "type": 1,
+      "mag": 0.3,
+      "durationMs": 500,
+      "axis": 0,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Touchdown",
+      "enabled": true,
+      "type": 0,
+      "mag": 0.5,
+      "durationMs": 180,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Liftoff",
+      "enabled": true,
+      "type": 1,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Docked",
+      "enabled": true,
+      "type": 2,
+      "mag": 0.35,
+      "durationMs": 200,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Undocked",
+      "enabled": true,
+      "type": 2,
+      "mag": 0.3,
+      "durationMs": 250,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "SystemsShutdown",
+      "enabled": true,
+      "type": 0,
+      "mag": 0.4,
+      "durationMs": 400,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Gear",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.18,
+      "durationMs": 2000,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Shields",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.06,
+      "durationMs": 500,
+      "axis": 0,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Supercruise",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.02,
+      "durationMs": 0,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Hardpoints",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.35,
+      "durationMs": 1500,
+      "axis": 0,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "CargoScoop",
+      "enabled": true,
+      "type": 2,
+      "mag": 0.3,
+      "durationMs": 70,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Scooping",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.15,
+      "durationMs": 0,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "MassLocked",
+      "enabled": true,
+      "type": 9,
+      "mag": 0.35,
+      "durationMs": 0,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "FsdCharging",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.13,
+      "durationMs": 0,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "FsdCooldown",
+      "enabled": true,
+      "type": 3,
+      "mag": 0.04,
+      "durationMs": 0,
+      "axis": 0,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "LowFuel",
+      "enabled": true,
+      "type": 2,
+      "mag": 0.5,
+      "durationMs": 200,
+      "axis": 1,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    {
+      "id": "Overheating",
+      "enabled": true,
+      "type": 2,
+      "mag": 0.1,
+      "durationMs": 120,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    }
+  ],
+  "voices": {
+    "cargo_scoop_down": {
+      "name": "Cargo Scoop Down",
+      "block": "auto",
+      "tracks": [
+        {
+          "seq": [
+            {
+              "type": "square",
+              "mag": 0.3,
+              "dur_ms": 70,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            },
+            {
+              "type": "triangle",
+              "mag": 0.14,
+              "dur_ms": 2000,
+              "period_ms": 150,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            },
+            {
+              "type": "square",
+              "mag": 0.65,
+              "dur_ms": 50,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            }
+          ]
+        }
+      ],
+      "sweepSeam": false
+    },
+    "cargo_scoop_up": {
+      "name": "Cargo Scoop Up",
+      "block": "auto",
+      "tracks": [
+        {
+          "seq": [
+            {
+              "type": "square",
+              "mag": 0.3,
+              "dur_ms": 70,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 18000,
+              "phase": 0
+            },
+            {
+              "type": "triangle",
+              "mag": 0.14,
+              "dur_ms": 2000,
+              "period_ms": 150,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 18000,
+              "phase": 0
+            }
+          ]
+        }
+      ],
+      "sweepSeam": false
+    },
+    "hardpoints_down": {
+      "name": "Hardpoints Down",
+      "block": "auto",
+      "tracks": [
+        {
+          "seq": [
+            {
+              "type": "ramp",
+              "mag": 0.2,
+              "dur_ms": 500,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            },
+            {
+              "type": "triangle",
+              "mag": 0.11,
+              "dur_ms": 3900,
+              "period_ms": 140,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            },
+            {
+              "type": "square",
+              "mag": 0.45,
+              "dur_ms": 40,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            },
+            {
+              "type": "constant",
+              "mag": 0,
+              "dur_ms": 280,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            },
+            {
+              "type": "constant",
+              "mag": 0.2,
+              "dur_ms": 100,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            }
+          ]
+        }
+      ],
+      "sweepSeam": false
+    },
+    "hardpoints_up": {
+      "name": "Hardpoints Up",
+      "block": "auto",
+      "tracks": [
+        {
+          "seq": [
+            {
+              "type": "constant",
+              "mag": 0.2,
+              "dur_ms": 100,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 18000,
+              "dir_y": 18000,
+              "phase": 0
+            },
+            {
+              "type": "constant",
+              "mag": 0,
+              "dur_ms": 280,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 18000,
+              "dir_y": 18000,
+              "phase": 0
+            },
+            {
+              "type": "square",
+              "mag": 0.45,
+              "dur_ms": 40,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 18000,
+              "dir_y": 18000,
+              "phase": 0
+            },
+            {
+              "type": "triangle",
+              "mag": 0.11,
+              "dur_ms": 3900,
+              "period_ms": 140,
+              "axis": "y",
+              "dir_x": 18000,
+              "dir_y": 18000,
+              "phase": 0
+            },
+            {
+              "type": "ramp",
+              "mag": 0.2,
+              "dur_ms": 500,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 18000,
+              "dir_y": 18000,
+              "phase": 0
+            }
+          ]
+        }
+      ],
+      "sweepSeam": false
+    },
+    "landing_gear_down": {
+      "name": "Landing Gear Down",
+      "block": "auto",
+      "tracks": [
+        {
+          "seq": [
+            {
+              "type": "triangle",
+              "mag": 0.11,
+              "dur_ms": 4500,
+              "period_ms": 165,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            },
+            {
+              "type": "constant",
+              "mag": 0.32,
+              "dur_ms": 60,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            }
+          ]
+        }
+      ],
+      "sweepSeam": false
+    },
+    "landing_gear_up": {
+      "name": "Landing Gear Up",
+      "block": "auto",
+      "tracks": [
+        {
+          "seq": [
+            {
+              "type": "triangle",
+              "mag": 0.11,
+              "dur_ms": 4500,
+              "period_ms": 165,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            },
+            {
+              "type": "constant",
+              "mag": 0.32,
+              "dur_ms": 60,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            }
+          ]
+        }
+      ],
+      "sweepSeam": false
+    },
+    "srv_deploy": {
+      "name": "SRV Deploy",
+      "block": "auto",
+      "tracks": [
+        {
+          "seq": [
+            {
+              "type": "constant",
+              "mag": 0.35,
+              "dur_ms": 200,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            }
+          ]
+        }
+      ],
+      "sweepSeam": false
+    },
+    "srv_retrieve": {
+      "name": "SRV Retrieve",
+      "block": "auto",
+      "tracks": [
+        {
+          "seq": [
+            {
+              "type": "constant",
+              "mag": 0.35,
+              "dur_ms": 200,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            }
+          ]
+        }
+      ],
+      "sweepSeam": false
+    },
+    "cargo_collect": {
+      "name": "Cargo Collect",
+      "block": "auto",
+      "tracks": [
+        {
+          "seq": [
+            {
+              "type": "square",
+              "mag": 0.25,
+              "dur_ms": 60,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 18000,
+              "phase": 0
+            },
+            {
+              "type": "constant",
+              "mag": 0,
+              "dur_ms": 500,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            },
+            {
+              "type": "triangle",
+              "mag": 0.08,
+              "dur_ms": 2400,
+              "period_ms": 30,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            },
+            {
+              "type": "square",
+              "mag": 0.18,
+              "dur_ms": 40,
+              "period_ms": 200,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            }
+          ]
+        }
+      ],
+      "sweepSeam": false
+    },
+    "hyperspace_sway": {
+      "name": "Hyperspace Sway",
+      "block": "auto",
+      "tracks": [
+        {
+          "seq": [
+            {
+              "type": "sine",
+              "mag": 0.22,
+              "dur_ms": 0,
+              "period_ms": 1800,
+              "axis": "x",
+              "dir_x": 9000,
+              "dir_y": 0,
+              "phase": 0
+            }
+          ]
+        },
+        {
+          "seq": [
+            {
+              "type": "sine",
+              "mag": 0.22,
+              "dur_ms": 0,
+              "period_ms": 900,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            }
+          ]
+        }
+      ],
+      "sweepSeam": false
+    },
+    "fsd_charge": {
+      "name": "FSD Charge Sweep",
+      "block": "auto",
+      "tracks": [
+        {
+          "seq": [
+            {
+              "type": "sine",
+              "mag": 0.13,
+              "dur_ms": 0,
+              "period_ms": 50,
+              "axis": "both",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            }
+          ]
+        }
+      ],
+      "sweepSeam": true
+    },
+    "glide_sway": {
+      "name": "Glide Sway",
+      "block": "auto",
+      "tracks": [
+        {
+          "seq": [
+            {
+              "type": "sine",
+              "mag": 0.09,
+              "dur_ms": 15000,
+              "period_ms": 600,
+              "axis": "x",
+              "dir_x": 9000,
+              "dir_y": 0,
+              "phase": 0
+            }
+          ]
+        },
+        {
+          "seq": [
+            {
+              "type": "sine",
+              "mag": 0.09,
+              "dur_ms": 15000,
+              "period_ms": 300,
+              "axis": "y",
+              "dir_x": 0,
+              "dir_y": 0,
+              "phase": 0
+            }
+          ]
+        }
+      ],
+      "sweepSeam": false
+    }
+  },
+  "statusFlagTriggers": {
+    "Docked": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "Landed": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "Gear": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "Shields": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "Supercruise": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "FlightAssistOff": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "Hardpoints": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "InWing": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "Lights": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "CargoScoop": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "SilentRunning": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "Scooping": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "SrvHandbrake": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "SrvUsingTurretView": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "SrvTurretRetracted": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "SrvDriveAssist": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "MassLocked": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "FsdCharging": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "FsdCooldown": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "LowFuel": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "Overheating": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "HasLatLong": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "IsInDanger": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "BeingInterdicted": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "InMainShip": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "InFighter": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "InSRV": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "HudAnalysisMode": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "NightVision": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "AltitudeFromAverageRadius": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "fsdJump": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "srvHighBeam": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "OnFoot": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "InTaxi": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "InMulticrew": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "OnFootInStation": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "OnFootOnPlanet": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "AimDownSight": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "LowOxygen": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "LowHealth": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "Cold": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "Hot": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "VeryCold": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "VeryHot": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "GlideMode": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "OnFootInHangar": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "OnFootSocialSpace": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "OnFootExterior": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "BreathableAtmosphere": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    },
+    "FsdHyperdriveCharging": {
+      "enabled": false,
+      "edge": 2,
+      "type": 3,
+      "mag": 0.3,
+      "durationMs": 300,
+      "axis": 2,
+      "direction": [
+        0,
+        0
+      ],
+      "envelope": {
+        "attackLevel": 0,
+        "fadeLevel": 0,
+        "attackMs": 0,
+        "fadeMs": 0
+      },
+      "frequencyHz": 0,
+      "voiceOverride": null
+    }
+  },
+  "voiceBindings": {}
+}

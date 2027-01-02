@@ -19,13 +19,20 @@ namespace EdMoza.Harness.Tests;
 public class DockingCueBindingTests : IDisposable
 {
     private readonly List<Signal> _signals = new();
+    // Wall-clock arrival of each signal, so a timing contract (the pause between the
+    // two refusal buzzes) can be asserted — counts alone cannot see a lost pause.
+    private readonly List<(DateTime At, Signal Signal)> _timed = new();
     private readonly EffectEngine _engine;
 
     public DockingCueBindingTests()
     {
         EffectTuning.ClearRecordedDefaults();
         _engine = new EffectEngine();
-        _engine.Subscribe(s => { lock (_signals) _signals.Add(s); });
+        _engine.Subscribe(s =>
+        {
+            var at = DateTime.UtcNow;
+            lock (_signals) { _signals.Add(s); _timed.Add((at, s)); }
+        });
         _engine.SetVoices(VoiceLibrary.Seed());
         _engine.SetVoiceBindings(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -88,5 +95,22 @@ public class DockingCueBindingTests : IDisposable
         Assert.All(buzzing, s => Assert.Equal("y", s.Axis));
 
         Assert.DoesNotContain(Sends(), s => s.EffectName == "DockingDenied");  // flat recipe replaced
+
+        // The PAUSE is half the cue, and a count-only assertion cannot see it: deleting
+        // the middle mag:0 step still produces two buzzes (mutation-verified by the
+        // judge, 2027-01-01). Pin the emit gap instead — buzz(140 ms) + pause(90 ms).
+        List<(DateTime At, Signal Signal)> timed;
+        lock (_signals)
+            timed = _timed
+                .Where(t => t.Signal.Operation == "send"
+                         && t.Signal.EffectName == VoiceLibrary.Ids.DockingRejected
+                         && t.Signal.Magnitude > 0)
+                .ToList();
+
+        Assert.Equal(2, timed.Count);
+        var gapMs = (timed[1].At - timed[0].At).TotalMilliseconds;
+        Assert.True(gapMs >= 200,
+            $"the refusal must HOLD the silence between its two buzzes (>= ~200 ms); " +
+            $"the second buzz arrived only {gapMs:F0} ms after the first — the pause step is gone");
     }
 }

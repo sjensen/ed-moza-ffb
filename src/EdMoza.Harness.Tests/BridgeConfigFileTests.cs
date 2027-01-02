@@ -53,6 +53,21 @@ public class BridgeConfigFileTests
         Assert.Equal("data/cue-map-20261219.json", cfg.CueMap);   // the shipped default
     }
 
+    // The GUI and the CLI read the SAME config.json, so a `weapons:` section that omits
+    // `enabled` must mean the same thing in both bridges. The GUI record defaults it ON
+    // (operator directive 2027-01-01), so the CLI's view of the section must too — this
+    // was a real split (GUI ON / CLI OFF) while this record still said "false" under a
+    // doc claiming it "mirrors ... exactly".
+    [Fact]
+    public void OmittedEnabled_Reads_On_Like_The_Gui()
+    {
+        var cfg = BridgeConfigFile.Load(TempFile("""{"weapons":{"cueMap":"data/custom.json"}}"""));
+        Assert.NotNull(cfg);
+        Assert.True(cfg!.Enabled, "a weapons section with no 'enabled' must read ON in the CLI too");
+        Assert.Equal("data/custom.json", cfg.CueMap);
+        Assert.True(new WeaponsConfig().Enabled);   // the record default itself
+    }
+
     [Fact]
     public void MissingFile_ReturnsNull_Silent()
     {
