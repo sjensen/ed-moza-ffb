@@ -1,3 +1,4 @@
+using System;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -82,15 +83,45 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 UpgradeV1ToV2(obj, ref migrated);
                 v = 2;
             }
-            if (!obj.ContainsKey(VersionKey) || obj[VersionKey]!.GetValue<int>() < CurrentSchemaVersion)
+            if (!obj.ContainsKey(VersionKey))
             {
                 obj[VersionKey] = CurrentSchemaVersion;
                 migrated = true;
             }
+            else if (TryReadIntVersion(obj, out int declared) && declared < CurrentSchemaVersion)
+            {
+                obj[VersionKey] = CurrentSchemaVersion;
+                migrated = true;
+            }
+            // An unparseable/hand-edited version ("1", null, 1.5) is left EXACTLY as it is:
+            // this method is called unguarded by the single loader (Config.FromPersistedJson)
+            // and its contract is "Never throws" — the base build returned such JSON unchanged.
             // Future version steps would be appended here (2->3, 3->4, ...) as
             // separate methods, keeping the chain additive and per-step testable.
 
             return obj.ToJsonString();
+        }
+
+        /// <summary>
+        /// Read the schema version from the in-memory object. False when the key is absent
+        /// or holds a non-integer value (string / null / fractional) — such a value is never
+        /// rewritten and never thrown on, so a hand-edited config cannot crash the loader.
+        /// </summary>
+        private static bool TryReadIntVersion(JsonObject obj, out int version)
+        {
+            version = 0;
+            if (!obj.TryGetPropertyValue(VersionKey, out var node) || node is not JsonValue value)
+                return false;
+            try
+            {
+                if (value.TryGetValue(out int n))
+                {
+                    version = n;
+                    return true;
+                }
+            }
+            catch { /* "1" / 1.5 / null => unparseable, left untouched */ }
+            return false;
         }
 
         /// <summary>
@@ -102,6 +133,13 @@ namespace EdMoza.AvaloniaUI.ViewModels
         ///  * the two docking-request outcome cues are BOUND when the config has no
         ///    binding for them: DockingGranted → the single "confirmed" buzz,
         ///    DockingDenied → the double buzz. An explicit operator binding is kept.
+        ///  * the VOICES those bindings name are seeded into the carrier's own
+        ///    <c>voices</c> object when it is missing them. A real v1.1.0 config
+        ///    persists the whole (then 12-entry) library, and deserialization REPLACES
+        ///    Config.Voices with that dict — so binding without seeding would ship a
+        ///    binding that points at nothing: PlayVoice refuses an unknown id
+        ///    (DroppedNoEffect++), the bound branch returns before the flat recipe, and
+        ///    the docking answer is SILENT. Additive only: an existing entry wins.
         /// Any other binding the operator set is untouched.
         /// </summary>
         private static void UpgradeV1ToV2(JsonObject obj, ref bool migrated)
@@ -110,6 +148,14 @@ namespace EdMoza.AvaloniaUI.ViewModels
             {
                 weapons["enabled"] = true;
                 migrated = true;
+            }
+
+            // Seed the voices FIRST so the binding added below always resolves inside the
+            // same config (acceptance: "both voices exist in that same config").
+            if (obj["voices"] is JsonObject voices)
+            {
+                if (SeedVoice(voices, EdMoza.Harness.Engine.VoiceLibrary.Ids.DockingConfirmed)) migrated = true;
+                if (SeedVoice(voices, EdMoza.Harness.Engine.VoiceLibrary.Ids.DockingRejected)) migrated = true;
             }
 
             if (obj["voiceBindings"] is JsonObject bindings)
@@ -125,6 +171,24 @@ namespace EdMoza.AvaloniaUI.ViewModels
                 Bind("DockingDenied", EdMoza.Harness.Engine.VoiceLibrary.Ids.DockingRejected);
                 if (added) migrated = true;
             }
+        }
+
+        /// <summary>
+        /// Add <paramref name="id"/> from the authoritative seed library into the persisted
+        /// <c>voices</c> object when it is absent. Never overwrites: an existing entry (any
+        /// casing — the engine's voice library is OrdinalIgnoreCase) is the operator's and
+        /// wins. Returns true when a voice was added.
+        /// </summary>
+        private static bool SeedVoice(JsonObject voices, string id)
+        {
+            foreach (var existing in voices)
+                if (string.Equals(existing.Key, id, StringComparison.OrdinalIgnoreCase))
+                    return false;
+
+            if (!EdMoza.Harness.Engine.VoiceLibrary.Seed().TryGetValue(id, out var voice))
+                return false;                              // never invent a voice we do not ship
+            voices[id] = JsonSerializer.SerializeToNode(voice);
+            return true;
         }
 
         /// <summary>
